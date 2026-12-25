@@ -72,7 +72,8 @@ class StaticDesktopApp:
         ttk.Label(
             shell,
             text=(
-                "Local API • Model output is text only • Desktop actions require separate confirmation"
+                "Local API • Model output is text only • "
+                "Desktop actions require separate confirmation"
             ),
         ).pack(anchor=tk.W, pady=(8, 0))
 
