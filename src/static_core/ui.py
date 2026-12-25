@@ -55,11 +55,13 @@ class StaticDesktopApp:
         self.history: list[dict[str, str]] = []
         self.session_id: str | None = None
         self.persist_memory = tk.BooleanVar(value=False)
+        self.model_var = tk.StringVar()
+        self.desktop_app_var = tk.StringVar(value="calculator")
         self.generation = 0
         self.busy = False
         self._build()
         self.root.after(100, self._drain_events)
-        self._background("status", lambda: self.client.request("/v1/status"))
+        self.refresh()
 
     def _build(self) -> None:
         shell = ttk.Frame(self.root, padding=12)
@@ -69,6 +71,24 @@ class StaticDesktopApp:
         ttk.Label(header, text="STATIC", font=("Segoe UI", 20, "bold")).pack(side=tk.LEFT)
         self.status = tk.StringVar(value="Connecting to local STATIC API…")
         ttk.Label(header, textvariable=self.status).pack(side=tk.RIGHT)
+        toolbar = ttk.Frame(shell)
+        toolbar.pack(fill=tk.X, pady=(8, 0))
+        ttk.Label(toolbar, text="Model").pack(side=tk.LEFT)
+        self.model_box = ttk.Combobox(
+            toolbar, textvariable=self.model_var, state="readonly", width=28
+        )
+        self.model_box.pack(side=tk.LEFT, padx=(6, 6))
+        ttk.Button(toolbar, text="Select", command=self.select_model).pack(side=tk.LEFT)
+        ttk.Label(toolbar, text="App").pack(side=tk.LEFT, padx=(18, 0))
+        self.desktop_app_box = ttk.Combobox(
+            toolbar,
+            textvariable=self.desktop_app_var,
+            state="readonly",
+            values=("calculator", "notepad", "paint"),
+            width=14,
+        )
+        self.desktop_app_box.pack(side=tk.LEFT, padx=(6, 6))
+        ttk.Button(toolbar, text="Preview launch", command=self.preview_desktop).pack(side=tk.LEFT)
         self.chat = tk.Text(shell, wrap=tk.WORD, state=tk.DISABLED, font=("Segoe UI", 10))
         self.chat.pack(fill=tk.BOTH, expand=True, pady=(12, 8))
         controls = ttk.Frame(shell)
@@ -120,6 +140,21 @@ class StaticDesktopApp:
 
     def refresh(self) -> None:
         self._background("status", lambda: self.client.request("/v1/status"))
+        self._background("models", lambda: self.client.request("/v1/models"))
+
+    def select_model(self) -> None:
+        name = self.model_var.get().strip()
+        if name:
+            self._background(
+                "model", lambda: self.client.request("/v1/models/select", {"name": name})
+            )
+
+    def preview_desktop(self) -> None:
+        app_id = self.desktop_app_var.get()
+        self._background(
+            "desktop_preview",
+            lambda: self.client.request("/v1/desktop/preview", {"app_id": app_id}),
+        )
 
     def research(self) -> None:
         query = self.entry.get().strip()
@@ -206,6 +241,29 @@ class StaticDesktopApp:
                 )
             elif kind == "status_error":
                 self.status.set("API unavailable — start STATIC first")
+            elif kind == "models":
+                names = [item["name"] for item in value.get("models", [])]
+                self.model_box.configure(values=names)
+                selected = value.get("selected", "")
+                if selected:
+                    self.model_var.set(selected)
+            elif kind == "model":
+                self.status.set(f"Selected local model: {value.get('selected', '')}")
+            elif kind == "desktop_preview":
+                description = value.get("description", "Launch the selected app")
+                if messagebox.askyesno(
+                    "Confirm desktop action",
+                    f"{description}. STATIC will launch this allowlisted app. Continue?",
+                ):
+                    token = value["token"]
+                    self._background(
+                        "desktop_execute",
+                        lambda: self.client.request(
+                            "/v1/desktop/execute", {"token": token}
+                        ),
+                    )
+            elif kind == "desktop_execute":
+                self.status.set(f"Launched: {value.get('launched', 'application')}")
             elif kind.startswith("chat:") and not kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1])
                 if generation == self.generation:
