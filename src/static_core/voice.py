@@ -7,6 +7,7 @@ import base64
 import binascii
 import os
 import tempfile
+import threading
 import wave
 from pathlib import Path
 from typing import Protocol
@@ -40,6 +41,7 @@ class VoiceStatus(BaseModel):
     capture_mode: str = "push_to_talk"
     audio_retention: bool = False
     recognition_device: str | None = None
+    model_loaded: bool = False
 
 
 class SpeechRecognizer(Protocol):
@@ -81,48 +83,78 @@ class FasterWhisperRecognizer:
         path = Path(model_path).expanduser()
         if not path.is_dir():
             raise VoiceError("The configured local speech model directory is unavailable.")
-        try:
-            from faster_whisper import WhisperModel
-        except ImportError as exc:
-            raise VoiceError("Install the optional local voice dependencies first.") from exc
+        if device not in {"auto", "cpu", "cuda"}:
+            raise VoiceError("Voice device must be auto, cpu, or cuda.")
+        self._model_path = path
+        self._requested_device = device
+        self._model = None
+        self._load_lock = threading.Lock()
+        self.device = device
+        self.compute_type: str | None = None
 
-        requested_device = device
-        if requested_device == "auto":
-            try:
-                from ctranslate2 import get_cuda_device_count
+    @property
+    def loaded(self) -> bool:
+        return self._model is not None
 
-                requested_device = "cuda" if get_cuda_device_count() > 0 else "cpu"
-            except Exception:
-                requested_device = "cpu"
-
-        if requested_device == "cuda":
-            try:
-                self._model = WhisperModel(str(path), device="cuda", compute_type="float16")
-                self.device = "cuda"
-                self.compute_type = "float16"
+    def ensure_loaded(self) -> None:
+        """Load the local speech model once, off the UI/API event loop."""
+        if self._model is not None:
+            return
+        with self._load_lock:
+            if self._model is not None:
                 return
-            except Exception as exc:
-                if device != "auto":
-                    raise VoiceError("CUDA speech recognition could not be initialized.") from exc
+            try:
+                from faster_whisper import WhisperModel
+            except ImportError as exc:
+                raise VoiceError("Install the optional local voice dependencies first.") from exc
+
+            requested_device = self._requested_device
+            if requested_device == "auto":
                 try:
-                    self._model = WhisperModel(str(path), device="cpu", compute_type="int8")
-                except Exception as fallback_exc:
-                    raise VoiceError(
-                        "The local speech model could not be loaded."
-                    ) from fallback_exc
-                self.device = "cpu"
-                self.compute_type = "int8"
-                return
+                    from ctranslate2 import get_cuda_device_count
 
-        try:
-            self._model = WhisperModel(str(path), device="cpu", compute_type="int8")
-        except Exception as exc:
-            raise VoiceError("The local speech model could not be loaded.") from exc
-        self.device = "cpu"
-        self.compute_type = "int8"
+                    requested_device = "cuda" if get_cuda_device_count() > 0 else "cpu"
+                except Exception:
+                    requested_device = "cpu"
+
+            if requested_device == "cuda":
+                try:
+                    model = WhisperModel(
+                        str(self._model_path), device="cuda", compute_type="float16"
+                    )
+                    self.device = "cuda"
+                    self.compute_type = "float16"
+                    self._model = model
+                    return
+                except Exception as exc:
+                    if self._requested_device != "auto":
+                        raise VoiceError(
+                            "CUDA speech recognition could not be initialized."
+                        ) from exc
+                    try:
+                        model = WhisperModel(
+                            str(self._model_path), device="cpu", compute_type="int8"
+                        )
+                    except Exception as fallback_exc:
+                        raise VoiceError(
+                            "The local speech model could not be loaded."
+                        ) from fallback_exc
+                    self.device = "cpu"
+                    self.compute_type = "int8"
+                    self._model = model
+                    return
+
+            try:
+                model = WhisperModel(str(self._model_path), device="cpu", compute_type="int8")
+            except Exception as exc:
+                raise VoiceError("The local speech model could not be loaded.") from exc
+            self.device = "cpu"
+            self.compute_type = "int8"
+            self._model = model
 
     def transcribe(self, wav_data: bytes) -> Transcription:
         validate_wav(wav_data)
+        self.ensure_loaded()
         path = None
         try:
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as audio_file:
@@ -193,11 +225,15 @@ class VoiceController:
             input_available=self._recognizer is not None,
             output_available=self._synthesizer is not None,
             recognition_device=getattr(self._recognizer, "device", None),
+            model_loaded=bool(getattr(self._recognizer, "loaded", self._recognizer is not None)),
         )
 
     async def start(self) -> VoiceSession:
         if self._recognizer is None:
             raise VoiceError("Local speech recognition is not configured.")
+        ensure_loaded = getattr(self._recognizer, "ensure_loaded", None)
+        if ensure_loaded is not None:
+            await asyncio.to_thread(ensure_loaded)
         async with self._lock:
             if self._active_session is not None:
                 raise VoiceError("A voice session is already active.")
