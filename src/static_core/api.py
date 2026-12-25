@@ -30,7 +30,9 @@ from static_core.research import (
     ResearchQuery,
     WebHunter,
 )
-from static_core.safety import safety_controller\nfrom static_core.system_api import activity_log, router as system_router\nfrom static_core.voice import (
+from static_core.safety import safety_controller
+from static_core.system_api import activity_log, router as system_router
+from static_core.voice import (
     AudioInput,
     FasterWhisperRecognizer,
     Pyttsx3Synthesizer,
