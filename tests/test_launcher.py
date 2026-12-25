@@ -3,10 +3,12 @@ from static_core.launcher import _wait_until_ready
 
 class ReadyServer:
     started = True
+    should_exit = False
 
 
 class StartingServer:
     started = False
+    should_exit = False
 
 
 class HealthyResponse:
