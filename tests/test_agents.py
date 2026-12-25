@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from static_core.agents import AgentManager, AgentOutput
 from static_core.research import ResearchQuery
 
