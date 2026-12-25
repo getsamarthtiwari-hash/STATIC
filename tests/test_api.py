@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from static_core.api import app, model_manager
+from static_core.api import app, assistant_service, model_manager
 from static_core.model_manager import ModelInfo
 
 
