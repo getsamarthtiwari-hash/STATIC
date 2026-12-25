@@ -142,6 +142,10 @@ def test_voice_auto_selects_cuda_when_available(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "ctranslate2", ctranslate_module)
 
     recognizer = FasterWhisperRecognizer(str(tmp_path), device="auto")
+    assert not recognizer.loaded
+    assert calls == []
+    recognizer.ensure_loaded()
+    assert recognizer.loaded
     assert recognizer.device == "cuda"
     assert recognizer.compute_type == "float16"
     assert calls == [{"device": "cuda", "compute_type": "float16"}]
@@ -169,6 +173,7 @@ def test_voice_auto_falls_back_to_cpu_if_cuda_model_fails(monkeypatch, tmp_path)
     monkeypatch.setitem(sys.modules, "ctranslate2", ctranslate_module)
 
     recognizer = FasterWhisperRecognizer(str(tmp_path), device="auto")
+    recognizer.ensure_loaded()
     assert recognizer.device == "cpu"
     assert recognizer.compute_type == "int8"
     assert [call["device"] for call in calls] == ["cuda", "cpu"]
