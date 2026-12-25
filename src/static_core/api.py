@@ -21,13 +21,13 @@ from static_core.model_manager import ModelManager
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.providers.base import ChatMessage, ProviderError
 from static_core.providers.ollama import OllamaProvider
+from static_core.request_router import RequestUnderstanding
 from static_core.research import (
     DuckDuckGoSearchBackend,
     FileHunter,
     ResearchQuery,
     WebHunter,
 )
-from static_core.request_router import RequestUnderstanding
 
 settings = get_settings()
 logging.basicConfig(level=settings.log_level.upper())
