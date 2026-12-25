@@ -103,6 +103,7 @@ def test_audio_input_validates_base64_and_wav() -> None:
     with pytest.raises(ValueError):
         AudioInput(session_id=uuid4(), audio_base64="not-base64")
 
+
 @pytest.mark.asyncio
 async def test_stop_interrupts_in_flight_transcription_result() -> None:
     class SlowRecognizer:
@@ -117,6 +118,7 @@ async def test_stop_interrupts_in_flight_transcription_result() -> None:
     await controller.stop(session.session_id)
     with pytest.raises(VoiceError, match="cancelled"):
         await task
+
 
 def test_missing_local_speech_model_directory_fails_closed(tmp_path) -> None:
     from static_core.voice import FasterWhisperRecognizer
