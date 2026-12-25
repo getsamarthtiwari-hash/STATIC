@@ -1,0 +1,899 @@
+"""Polished local JARVIS desktop console with explicit push-to-talk controls."""
+
+from __future__ import annotations
+
+import base64
+import json
+import queue
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
+
+
+class StaticClient:
+    def __init__(self, base_url: str = "http://127.0.0.1:8765") -> None:
+        self.base_url = base_url.rstrip("/")
+
+    def request(
+        self,
+        path: str,
+        payload: dict | None = None,
+        *,
+        timeout: float = 65,
+        method: str | None = None,
+    ) -> object:
+        data = None if payload is None else json.dumps(payload).encode("utf-8")
+        request = Request(
+            self.base_url + path,
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method=method or ("GET" if payload is None else "POST"),
+        )
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            try:
+                detail = json.loads(exc.read().decode("utf-8")).get("detail", str(exc))
+            except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+                detail = str(exc)
+            raise RuntimeError(f"STATIC API {exc.code}: {detail}") from exc
+
+    def speak(self, text: str) -> bool:
+        request = Request(
+            self.base_url + "/v1/voice/speak",
+            data=json.dumps({"text": text}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=30) as response:
+            audio = response.read()
+        import winsound
+
+        winsound.PlaySound(audio, winsound.SND_MEMORY)
+        return True
+
+
+class StaticDesktopApp:
+    def __init__(self, root: tk.Tk, client: StaticClient | None = None) -> None:
+        self.root = root
+        self.root.title("STATIC | Private Intelligence")
+        self.root.geometry("1120x780")
+        self.root.minsize(860, 620)
+        self.root.configure(background="#0b1020")
+        self.client = client or StaticClient()
+        self.events: queue.Queue[tuple[str, object]] = queue.Queue()
+        self.history: list[dict[str, str]] = []
+        self.session_id: str | None = None
+        self.persist_memory = tk.BooleanVar(value=False)
+        self.model_var = tk.StringVar()
+        self.desktop_app_var = tk.StringVar(value="calculator")
+        self.generation = 0
+        self.busy = False
+        self.safety_stopped = False
+        self.emergency_pending = False
+        self.memory_enabled = False
+        self.research_enabled = False
+        self.desktop_enabled = False
+        self.voice_input_available = False
+        self.voice_output_available = False
+        self.models_available = False
+        self.saved_conversations: list[dict[str, str]] = []
+        self.conversation_window: tk.Toplevel | None = None
+        self.conversation_listbox: tk.Listbox | None = None
+        self._ptt_held = False
+        self._voice_session_id: str | None = None
+        self._capture: MicrophoneCapture | None = None
+        self._build()
+        self._sync_controls()
+        self.root.after(100, self._drain_events)
+        self.refresh()
+
+    def _build(self) -> None:
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure("TFrame", background="#0b1020")
+        style.configure("TLabel", background="#0b1020", foreground="#dbe4f0")
+        style.configure("Subtle.TLabel", foreground="#94a3b8")
+        style.configure(
+            "TButton",
+            background="#1e293b",
+            foreground="#e2e8f0",
+            borderwidth=0,
+            padding=(11, 7),
+        )
+        style.map(
+            "TButton",
+            background=[("active", "#334155"), ("disabled", "#172033")],
+            foreground=[("disabled", "#64748b")],
+        )
+        style.configure(
+            "Accent.TButton",
+            background="#2563eb",
+            foreground="#ffffff",
+            font=("Segoe UI Semibold", 10),
+        )
+        style.map("Accent.TButton", background=[("active", "#1d4ed8")])
+        style.configure(
+            "Danger.TButton",
+            background="#7f1d1d",
+            foreground="#ffffff",
+            font=("Segoe UI Semibold", 9),
+        )
+        style.map("Danger.TButton", background=[("active", "#991b1b")])
+        style.configure(
+            "TEntry",
+            fieldbackground="#111b2e",
+            foreground="#e2e8f0",
+            insertcolor="#e2e8f0",
+            padding=9,
+        )
+        style.configure(
+            "TCombobox",
+            fieldbackground="#111b2e",
+            background="#1e293b",
+            foreground="#e2e8f0",
+            arrowcolor="#cbd5e1",
+            padding=6,
+        )
+        style.configure("TCheckbutton", background="#0b1020", foreground="#cbd5e1")
+        style.map("TCheckbutton", background=[("active", "#0b1020")])
+
+        shell = ttk.Frame(self.root, padding=20)
+        shell.pack(fill=tk.BOTH, expand=True)
+        header = ttk.Frame(shell)
+        header.pack(fill=tk.X)
+        brand = ttk.Frame(header)
+        brand.pack(side=tk.LEFT)
+        ttk.Label(brand, text="STATIC", font=("Segoe UI", 24, "bold")).pack(anchor=tk.W)
+        ttk.Label(
+            brand,
+            text="PRIVATE INTELLIGENCE • RUNNING LOCALLY",
+            style="Subtle.TLabel",
+            font=("Segoe UI", 8, "bold"),
+        ).pack(anchor=tk.W, pady=(1, 0))
+        self.status = tk.StringVar(value="Connecting to your local assistant…")
+        ttk.Label(
+            header, textvariable=self.status, style="Subtle.TLabel", font=("Segoe UI", 9)
+        ).pack(side=tk.RIGHT, anchor=tk.CENTER)
+
+        toolbar = ttk.Frame(shell)
+        toolbar.pack(fill=tk.X, pady=(20, 12))
+        ttk.Label(toolbar, text="MODEL", style="Subtle.TLabel").pack(side=tk.LEFT)
+        self.model_box = ttk.Combobox(
+            toolbar, textvariable=self.model_var, state="readonly", width=25
+        )
+        self.model_box.pack(side=tk.LEFT, padx=(8, 6))
+        self.model_button = ttk.Button(toolbar, text="Use model", command=self.select_model)
+        self.model_button.pack(side=tk.LEFT)
+        ttk.Label(toolbar, text="WINDOWS APP", style="Subtle.TLabel").pack(
+            side=tk.LEFT, padx=(22, 8)
+        )
+        self.desktop_app_box = ttk.Combobox(
+            toolbar,
+            textvariable=self.desktop_app_var,
+            state="readonly",
+            values=("calculator", "notepad", "paint"),
+            width=13,
+        )
+        self.desktop_app_box.pack(side=tk.LEFT, padx=(0, 6))
+        self.launch_button = ttk.Button(
+            toolbar, text="Preview launch", command=self.preview_desktop
+        )
+        self.launch_button.pack(side=tk.LEFT)
+
+        conversation = ttk.Frame(shell)
+        conversation.pack(fill=tk.BOTH, expand=True)
+        self.chat = tk.Text(
+            conversation,
+            wrap=tk.WORD,
+            state=tk.DISABLED,
+            font=("Segoe UI", 10),
+            background="#101a2c",
+            foreground="#dbe4f0",
+            insertbackground="#e2e8f0",
+            selectbackground="#1d4ed8",
+            relief=tk.FLAT,
+            padx=18,
+            pady=16,
+            spacing1=3,
+            spacing3=12,
+            borderwidth=0,
+        )
+        scrollbar = ttk.Scrollbar(conversation, orient=tk.VERTICAL, command=self.chat.yview)
+        self.chat.configure(yscrollcommand=scrollbar.set)
+        self.chat.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.chat.tag_configure("speaker_user", foreground="#60a5fa", font=("Segoe UI", 9, "bold"))
+        self.chat.tag_configure(
+            "speaker_static", foreground="#a78bfa", font=("Segoe UI", 9, "bold")
+        )
+        self.chat.tag_configure("speaker_info", foreground="#34d399", font=("Segoe UI", 9, "bold"))
+        self.chat.tag_configure("body", foreground="#dbe4f0")
+
+        composer = ttk.Frame(shell)
+        composer.pack(fill=tk.X, pady=(14, 0))
+        self.entry = ttk.Entry(composer, font=("Segoe UI", 11))
+        self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=5)
+        self.entry.bind("<Return>", lambda _event: self.send())
+        self.send_button = ttk.Button(
+            composer, text="Send message", style="Accent.TButton", command=self.send
+        )
+        self.send_button.pack(side=tk.LEFT, padx=(10, 0))
+        self.research_button = ttk.Button(composer, text="Research", command=self.research)
+        self.research_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.cancel_button = ttk.Button(
+            composer,
+            text="Cancel",
+            command=self.cancel_display,
+            state=tk.DISABLED,
+        )
+        self.cancel_button.pack(side=tk.LEFT, padx=(8, 0))
+
+        voice_row = ttk.Frame(shell)
+        voice_row.pack(fill=tk.X, pady=(10, 0))
+        self.mic_button = ttk.Button(voice_row, text="Hold to talk", command=lambda: None)
+        self.mic_button.pack(side=tk.LEFT)
+        self.mic_button.bind("<ButtonPress-1>", self.begin_push_to_talk)
+        self.mic_button.bind("<ButtonRelease-1>", self.end_push_to_talk)
+        ttk.Label(
+            voice_row,
+            text=(
+                "Microphone is active only while this button is held. "
+                "Transcripts are not sent automatically."
+            ),
+            style="Subtle.TLabel",
+            font=("Segoe UI", 9),
+        ).pack(side=tk.LEFT, padx=(10, 0))
+        self.voice_state = tk.StringVar(value="Voice idle")
+        ttk.Label(voice_row, textvariable=self.voice_state, style="Subtle.TLabel").pack(
+            side=tk.RIGHT
+        )
+
+        footer = ttk.Frame(shell)
+        footer.pack(fill=tk.X, pady=(16, 0))
+        ttk.Button(footer, text="Refresh", command=self.refresh).pack(side=tk.LEFT)
+        self.speak_button = ttk.Button(footer, text="Speak last reply", command=self.speak_last)
+        self.speak_button.pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(footer, text="Activity", command=self.show_activity).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        self.history_button = ttk.Button(
+            footer,
+            text="Conversations",
+            command=self.open_conversations,
+        )
+        self.history_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.export_button = ttk.Button(footer, text="Export memory", command=self.export_memory)
+        self.export_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.memory_checkbox = ttk.Checkbutton(
+            footer, text="Save conversation locally", variable=self.persist_memory
+        )
+        self.memory_checkbox.pack(side=tk.LEFT, padx=(14, 0))
+        ttk.Button(footer, text="Re-arm", command=self.resume_safety).pack(
+            side=tk.RIGHT, padx=(8, 0)
+        )
+        self.emergency_button = ttk.Button(
+            footer, text="Emergency stop", style="Danger.TButton", command=self.emergency_stop
+        )
+        self.emergency_button.pack(side=tk.RIGHT)
+        ttk.Label(
+            shell,
+            text=(
+                "LOCAL-FIRST  •  MODEL OUTPUT IS TEXT ONLY  •  DESKTOP ACTIONS REQUIRE "
+                "VISIBLE CONFIRMATION  •  MEMORY SAVING IS OFF BY DEFAULT"
+            ),
+            style="Subtle.TLabel",
+            font=("Segoe UI", 8),
+        ).pack(anchor=tk.W, pady=(14, 0))
+
+    @staticmethod
+    def _format_research(value: dict) -> str:
+        lines = [f"Question: {value.get('query', '')}", ""]
+        for agent in value.get("agents", []):
+            lines.append(
+                f"{agent.get('agent', 'agent')} — {agent.get('status', 'unknown')}: "
+                f"{agent.get('summary', '')}"
+            )
+            for warning in agent.get("warnings", []):
+                lines.append(f"  Note: {warning}")
+        sources = value.get("sources", [])
+        if sources:
+            lines.extend(["", "SOURCES"])
+            for source in sources:
+                lines.extend(
+                    [
+                        f"• {source.get('title', 'Untitled source')} "
+                        f"({source.get('source_type', 'source')})",
+                        f"  {source.get('uri', '')}",
+                    ]
+                )
+                snippet = source.get("snippet", "").strip()
+                if snippet:
+                    lines.append(f"  {snippet}")
+        else:
+            lines.extend(["", "No sources were returned. Check enabled research sources."])
+        lines.extend(["", value.get("note", "")])
+        return "\n".join(lines)
+
+    def _append(self, speaker: str, text: str) -> None:
+        self.chat.configure(state=tk.NORMAL)
+        if speaker == "You":
+            tag = "speaker_user"
+        elif speaker in {"Research", "Activity"}:
+            tag = "speaker_info"
+        else:
+            tag = "speaker_static"
+        self.chat.insert(tk.END, f"{speaker}\n", tag)
+        self.chat.insert(tk.END, f"{text}\n\n", "body")
+        self.chat.see(tk.END)
+        self.chat.configure(state=tk.DISABLED)
+
+    def _background(self, kind: str, operation) -> None:
+        def run() -> None:
+            try:
+                self.events.put((kind, operation()))
+            except Exception as exc:
+                self.events.put((kind + "_error", str(exc)))
+
+        threading.Thread(target=run, name=f"static-{kind}", daemon=True).start()
+
+    def refresh(self) -> None:
+        self._background("status", lambda: self.client.request("/v1/status"))
+        self._background("models", lambda: self.client.request("/v1/models"))
+        self._background("safety", lambda: self.client.request("/v1/system/safety"))
+        self._background("voice_status", lambda: self.client.request("/v1/voice/status"))
+        self._background("desktop_status", lambda: self.client.request("/v1/desktop/status"))
+
+    def _sync_controls(self) -> None:
+        self.send_button.configure(
+            state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+        )
+        self.research_button.configure(
+            state=tk.NORMAL if self.research_enabled and not self.safety_stopped else tk.DISABLED
+        )
+        self.launch_button.configure(
+            state=tk.NORMAL if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
+        )
+        voice_output_state = tk.DISABLED
+        if self.voice_output_available and not self.safety_stopped:
+            voice_output_state = tk.NORMAL
+        self.speak_button.configure(state=voice_output_state)
+        microphone_state = tk.DISABLED
+        if self.voice_input_available and not self.safety_stopped:
+            microphone_state = tk.NORMAL
+        self.mic_button.configure(state=microphone_state)
+        self.model_button.configure(
+            state=tk.NORMAL if self.models_available and not self.safety_stopped else tk.DISABLED
+        )
+        self.model_box.configure(
+            state="readonly" if self.models_available and not self.safety_stopped else tk.DISABLED
+        )
+        self.desktop_app_box.configure(
+            state="readonly" if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
+        )
+        self.memory_checkbox.configure(state=tk.NORMAL if self.memory_enabled else tk.DISABLED)
+        memory_state = tk.DISABLED
+        if self.memory_enabled and not self.safety_stopped:
+            memory_state = tk.NORMAL
+        self.history_button.configure(state=memory_state)
+        self.export_button.configure(state=memory_state)
+
+    def _apply_safety_state(self, stopped: bool) -> None:
+        self.safety_stopped = stopped
+        if stopped:
+            self.generation += 1
+            if self.busy and self.history and self.history[-1]["role"] == "user":
+                self.history.pop()
+            self.busy = False
+            self.cancel_button.configure(state=tk.DISABLED)
+            self._discard_active_voice()
+        self._sync_controls()
+        self.status.set("EMERGENCY STOP ACTIVE" if stopped else "Safety armed")
+
+    def _discard_active_voice(self) -> None:
+        self._ptt_held = False
+        session_id, self._voice_session_id = self._voice_session_id, None
+        if self._capture is not None:
+            try:
+                self._capture.stop()
+            except AudioCaptureError as exc:
+                self.voice_state.set(f"Microphone cleanup: {exc}")
+            self._capture = None
+        self.mic_button.configure(text="Hold to talk")
+        self.voice_state.set("Voice stopped by emergency lock")
+        if session_id is not None:
+            self._background(
+                "voice_stop",
+                lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
+            )
+
+    def open_conversations(self) -> None:
+        if not self.memory_enabled:
+            self._append(
+                "Memory", "Enable local memory in configuration to use saved conversations."
+            )
+            return
+        window = tk.Toplevel(self.root)
+        self.conversation_window = window
+        window.title("STATIC | Saved conversations")
+        window.geometry("560x420")
+        window.configure(background="#0b1020")
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(frame, text="SAVED CONVERSATIONS", font=("Segoe UI", 12, "bold")).pack(
+            anchor=tk.W, pady=(0, 10)
+        )
+        self.conversation_listbox = tk.Listbox(
+            frame,
+            background="#101a2c",
+            foreground="#dbe4f0",
+            selectbackground="#1d4ed8",
+            relief=tk.FLAT,
+            borderwidth=0,
+            font=("Segoe UI", 10),
+        )
+        self.conversation_listbox.pack(fill=tk.BOTH, expand=True)
+        window.protocol("WM_DELETE_WINDOW", self._close_conversation_window)
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill=tk.X, pady=(10, 0))
+        ttk.Button(buttons, text="Refresh", command=self.refresh_conversations).pack(side=tk.LEFT)
+        ttk.Button(buttons, text="Load", command=self.load_selected_conversation).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(buttons, text="Delete", command=self.delete_selected_conversation).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        self.refresh_conversations()
+
+    def _close_conversation_window(self) -> None:
+        if self.conversation_window is not None:
+            self.conversation_window.destroy()
+        self.conversation_window = None
+        self.conversation_listbox = None
+
+    def refresh_conversations(self) -> None:
+        self._background("conversations", lambda: self.client.request("/v1/conversations?limit=50"))
+
+    def load_selected_conversation(self) -> None:
+        if self.conversation_listbox is None:
+            return
+        selection = self.conversation_listbox.curselection()
+        if not selection:
+            return
+        session_id = self.saved_conversations[selection[0]]["session_id"]
+        self._background(
+            "conversation_loaded",
+            lambda session_id=session_id: self.client.request(f"/v1/conversations/{session_id}"),
+        )
+
+    def delete_selected_conversation(self) -> None:
+        if self.conversation_listbox is None:
+            return
+        selection = self.conversation_listbox.curselection()
+        if not selection:
+            return
+        record = self.saved_conversations[selection[0]]
+        if not messagebox.askyesno(
+            "Delete conversation", f"Delete '{record['title']}' from local memory?"
+        ):
+            return
+        session_id = record["session_id"]
+        self._background(
+            "conversation_deleted",
+            lambda session_id=session_id: (
+                session_id,
+                self.client.request(f"/v1/conversations/{session_id}", method="DELETE"),
+            ),
+        )
+
+    def export_memory(self) -> None:
+        if not self.memory_enabled:
+            return
+        destination = filedialog.asksaveasfilename(
+            title="Export STATIC memory",
+            defaultextension=".json",
+            filetypes=(("JSON files", "*.json"),),
+        )
+        if destination:
+            self._background(
+                "memory_export",
+                lambda destination=destination: (
+                    destination,
+                    self.client.request("/v1/memory/export"),
+                ),
+            )
+
+    def show_activity(self) -> None:
+        self._background("activity", lambda: self.client.request("/v1/system/activity"))
+
+    def resume_safety(self) -> None:
+        if not messagebox.askyesno(
+            "Re-arm STATIC",
+            "Clear the emergency-stop latch and re-enable protected capabilities?",
+        ):
+            return
+        self._background(
+            "resume", lambda: self.client.request("/v1/system/resume", {"confirmed": True})
+        )
+
+    def select_model(self) -> None:
+        name = self.model_var.get().strip()
+        if name and not self.safety_stopped:
+            self._background(
+                "model", lambda: self.client.request("/v1/models/select", {"name": name})
+            )
+
+    def preview_desktop(self) -> None:
+        if self.safety_stopped:
+            return
+        app_id = self.desktop_app_var.get()
+        self._background(
+            "desktop_preview",
+            lambda: self.client.request("/v1/desktop/preview", {"app_id": app_id}),
+        )
+
+    def research(self) -> None:
+        if self.safety_stopped:
+            return
+        query = self.entry.get().strip()
+        if not query and self.history:
+            query = next(
+                (item["content"] for item in reversed(self.history) if item["role"] == "user"),
+                "",
+            )
+        if len(query) < 2:
+            self._append("Research", "Enter a research question first.")
+            return
+        self.entry.delete(0, tk.END)
+        self._append("Research", f"Searching for: {query}")
+        self._background("research", lambda: self.client.request("/v1/research", {"query": query}))
+
+    def speak_last(self) -> None:
+        if self.safety_stopped:
+            return
+        text = next(
+            (
+                message["content"]
+                for message in reversed(self.history)
+                if message["role"] == "assistant"
+            ),
+            "",
+        )
+        if not text:
+            self._append("STATIC", "There is no assistant response to speak yet.")
+            return
+        self._background("speak", lambda: self.client.speak(text))
+
+    def begin_push_to_talk(self, _event=None):
+        if self.safety_stopped or self._ptt_held:
+            return "break"
+        self._ptt_held = True
+        self.voice_state.set("Preparing microphone…")
+        self.mic_button.configure(text="Release to stop")
+        self._background(
+            "voice_started",
+            lambda: self.client.request("/v1/voice/session/start", {}),
+        )
+        return "break"
+
+    def end_push_to_talk(self, _event=None):
+        self._ptt_held = False
+        if self._capture is not None and self._voice_session_id is not None:
+            self._finish_push_to_talk()
+        self.mic_button.configure(text="Hold to talk")
+        return "break"
+
+    def _finish_push_to_talk(self) -> None:
+        capture, self._capture = self._capture, None
+        session_id, self._voice_session_id = self._voice_session_id, None
+        if capture is None or session_id is None:
+            return
+        try:
+            wav_data = capture.stop()
+        except AudioCaptureError as exc:
+            self.voice_state.set("Voice idle")
+            self._append("Voice", str(exc))
+            self._background(
+                "voice_stop",
+                lambda session_id=session_id: self.client.request(
+                    f"/v1/voice/session/{session_id}/stop", {}
+                ),
+            )
+            return
+        self.voice_state.set("Transcribing locally…")
+        encoded = base64.b64encode(wav_data).decode("ascii")
+        self._background(
+            "voice_transcription",
+            lambda: self.client.request(
+                "/v1/voice/transcribe",
+                {"session_id": session_id, "audio_base64": encoded},
+                timeout=90,
+            ),
+        )
+
+    def send(self) -> None:
+        prompt = self.entry.get().strip()
+        if not prompt or self.busy or self.safety_stopped:
+            return
+        self.entry.delete(0, tk.END)
+        self.history.append({"role": "user", "content": prompt})
+        self._append("You", prompt)
+        self.busy = True
+        self.generation += 1
+        generation = self.generation
+        self.send_button.configure(state=tk.DISABLED)
+        self.cancel_button.configure(state=tk.NORMAL)
+        messages = list(self.history)
+        session_id = self.session_id
+        persist = bool(self.persist_memory.get())
+        self._background(
+            f"chat:{generation}",
+            lambda: self.client.request(
+                "/v1/assistant/respond",
+                {"messages": messages, "session_id": session_id, "persist": persist},
+            ),
+        )
+
+    def cancel_display(self) -> None:
+        self.generation += 1
+        self.busy = False
+        if self.history and self.history[-1]["role"] == "user":
+            self.history.pop()
+        self._sync_controls()
+        self.cancel_button.configure(state=tk.DISABLED)
+        self._append("STATIC", "Response hidden. The local provider request may still finish.")
+
+    def emergency_stop(self) -> None:
+        if not messagebox.askyesno(
+            "Emergency stop",
+            "Stop protected capabilities and lock them until you explicitly re-arm STATIC?",
+        ):
+            return
+        self.emergency_pending = True
+        self._apply_safety_state(True)
+        self._background("emergency", lambda: self.client.request("/v1/system/emergency-stop", {}))
+
+    def close(self) -> None:
+        self._ptt_held = False
+        if self._capture is not None:
+            try:
+                self._capture.stop()
+            except AudioCaptureError as exc:
+                self.voice_state.set(f"Microphone cleanup: {exc}")
+            self._capture = None
+        if self._voice_session_id is not None:
+            session_id = self._voice_session_id
+            self._background(
+                "voice_stop",
+                lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
+            )
+            self._voice_session_id = None
+        self.root.destroy()
+
+    def _drain_events(self) -> None:
+        while True:
+            try:
+                kind, value = self.events.get_nowait()
+            except queue.Empty:
+                break
+            if kind == "status":
+                if not self.safety_stopped:
+                    self.status.set(
+                        f"LOCAL API ONLINE  •  {value.get('model', 'model unknown')}  •  "
+                        f"MEMORY {'ON' if value.get('memory_enabled') else 'OFF'}"
+                    )
+            elif kind == "status_error":
+                self.memory_enabled = False
+                self.research_enabled = False
+                self.desktop_enabled = False
+                self.voice_input_available = False
+                self.voice_output_available = False
+                self.models_available = False
+                self._sync_controls()
+                self.status.set("Local API unavailable — check STATIC startup")
+            elif kind == "safety":
+                if not self.emergency_pending:
+                    self._apply_safety_state(bool(value.get("emergency_stop")))
+            elif kind == "emergency":
+                self.emergency_pending = False
+                self._apply_safety_state(True)
+            elif kind == "emergency_error":
+                self.emergency_pending = False
+                self._append(
+                    "STATIC",
+                    f"Emergency-stop request failed. UI remains locked locally: {value}",
+                )
+            elif kind == "resume":
+                self.emergency_pending = False
+                self._apply_safety_state(False)
+            elif kind == "activity":
+                entries = value.get("entries", [])
+                lines = [
+                    f"{item.get('timestamp', '')}  {item.get('event', '')}  "
+                    f"{item.get('outcome', '')}"
+                    for item in entries
+                ]
+                self._append("Activity", "\n".join(lines) or "No recent activity.")
+            elif kind == "conversations":
+                self.saved_conversations = value
+                if (
+                    self.conversation_listbox is not None
+                    and self.conversation_listbox.winfo_exists()
+                ):
+                    self.conversation_listbox.delete(0, tk.END)
+                    for item in self.saved_conversations:
+                        self.conversation_listbox.insert(
+                            tk.END, f"{item['title']}  •  {item['updated_at']}"
+                        )
+            elif kind == "conversation_loaded":
+                self.session_id = value["session_id"]
+                self.history = list(value.get("messages", []))
+                self.chat.configure(state=tk.NORMAL)
+                self.chat.delete("1.0", tk.END)
+                self.chat.configure(state=tk.DISABLED)
+                for item in self.history:
+                    speaker = "You" if item["role"] == "user" else "STATIC"
+                    self._append(speaker, item["content"])
+                if self.conversation_window is not None:
+                    self._close_conversation_window()
+            elif kind == "conversation_deleted":
+                deleted_id, _result = value
+                if self.session_id == deleted_id:
+                    self.session_id = None
+                self._append("Memory", "Saved conversation deleted.")
+                self.refresh_conversations()
+            elif kind == "memory_export":
+                destination, payload = value
+                try:
+                    Path(destination).write_text(
+                        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+                    )
+                    self._append("Memory", f"Export saved to {destination}")
+                except OSError as exc:
+                    self._append("Memory", f"Could not write export: {exc}")
+            elif kind == "models":
+                names = [item["name"] for item in value.get("models", [])]
+                self.models_available = bool(names)
+                self.model_box.configure(values=names)
+                selected = value.get("selected", "")
+                if selected:
+                    self.model_var.set(selected)
+                self._sync_controls()
+            elif kind == "desktop_status":
+                apps = value.get("available_apps", [])
+                self.desktop_enabled = bool(value.get("enabled")) and bool(apps)
+                self.desktop_app_box.configure(values=apps)
+                if apps and self.desktop_app_var.get() not in apps:
+                    self.desktop_app_var.set(apps[0])
+                self._sync_controls()
+            elif kind == "model":
+                self.status.set(f"Selected local model: {value.get('selected', '')}")
+            elif kind == "voice_status":
+                self.voice_input_available = bool(value.get("input_available"))
+                self.voice_output_available = bool(value.get("output_available"))
+                if self.voice_input_available and value.get("model_loaded"):
+                    device = value.get("recognition_device") or "local"
+                    self.voice_state.set(f"Push-to-talk ready • {device.upper()}")
+                elif self.voice_input_available:
+                    self.voice_state.set("Push-to-talk ready • local model loads on first use")
+                elif self.voice_output_available:
+                    self.voice_state.set("Speech output ready • microphone not configured")
+                else:
+                    self.voice_state.set("Voice is disabled")
+                self._sync_controls()
+            elif kind == "voice_started":
+                session_id = value["session_id"]
+                if not self._ptt_held:
+                    self._background(
+                        "voice_stop",
+                        lambda session_id=session_id: self.client.request(
+                            f"/v1/voice/session/{session_id}/stop", {}
+                        ),
+                    )
+                    self.mic_button.configure(text="Hold to talk")
+                    self.voice_state.set("Voice idle")
+                    continue
+                try:
+                    self._capture = MicrophoneCapture()
+                    self._capture.start()
+                    self._voice_session_id = session_id
+                    self.voice_state.set("Recording • release to transcribe")
+                except AudioCaptureError as exc:
+                    self._voice_session_id = session_id
+                    self._append("Voice", str(exc))
+                    self._background(
+                        "voice_stop",
+                        lambda session_id=session_id: self.client.request(
+                            f"/v1/voice/session/{session_id}/stop", {}
+                        ),
+                    )
+                    self._voice_session_id = None
+                    self.mic_button.configure(text="Hold to talk")
+                    self.voice_state.set("Voice unavailable")
+            elif kind == "voice_transcription":
+                transcript = value.get("text", "").strip()
+                self.voice_state.set("Push-to-talk ready")
+                if transcript:
+                    self.entry.delete(0, tk.END)
+                    self.entry.insert(0, transcript)
+                    self.entry.focus_set()
+                    self._append("Voice transcript", transcript)
+                else:
+                    self._append("Voice", "No speech was recognized. Try again.")
+                self._background("voice_status", lambda: self.client.request("/v1/voice/status"))
+            elif kind == "desktop_preview":
+                description = value.get("description", "Launch the selected app")
+                if not self.safety_stopped and messagebox.askyesno(
+                    "Confirm desktop action",
+                    f"{description}. STATIC will launch this allowlisted app. Continue?",
+                ):
+                    token = value["token"]
+                    self._background(
+                        "desktop_execute",
+                        lambda token=token: self.client.request(
+                            "/v1/desktop/execute", {"token": token}
+                        ),
+                    )
+            elif kind == "desktop_execute":
+                self.status.set(f"Launched: {value.get('launched', 'application')}")
+            elif kind.startswith("chat:") and not kind.endswith("_error"):
+                generation = int(kind.split(":", 1)[1])
+                if generation == self.generation:
+                    answer = value.get("content", "")
+                    self.session_id = value.get("session_id") or self.session_id
+                    self.history.append({"role": "assistant", "content": answer})
+                    self._append("STATIC", answer)
+                    if value.get("saved"):
+                        self._append("STATIC", "Conversation saved locally by your request.")
+                    elif value.get("save_error"):
+                        self._append("STATIC", value["save_error"])
+                    self.busy = False
+                    self._sync_controls()
+                    self.cancel_button.configure(state=tk.DISABLED)
+            elif kind.startswith("chat:") and kind.endswith("_error"):
+                generation = int(kind.split(":", 1)[1].split("_", 1)[0])
+                if generation == self.generation:
+                    self._append("STATIC", f"Request failed: {value}")
+                    if self.history and self.history[-1]["role"] == "user":
+                        self.history.pop()
+                    self.busy = False
+                    self._sync_controls()
+                    self.cancel_button.configure(state=tk.DISABLED)
+            elif kind == "research":
+                self._append("Research", self._format_research(value)[:12000])
+            elif kind == "speak":
+                self.status.set("Local speech playback finished")
+            elif kind == "models_error":
+                self.models_available = False
+                self._sync_controls()
+                self._append("STATIC", f"Models unavailable: {value}")
+            elif kind == "desktop_status_error":
+                self.desktop_enabled = False
+                self._sync_controls()
+            elif kind == "voice_status_error":
+                self.voice_input_available = False
+                self.voice_output_available = False
+                self.voice_state.set("Voice unavailable")
+                self._sync_controls()
+            elif kind.endswith("_error"):
+                if kind.startswith("voice_"):
+                    self.voice_state.set("Voice unavailable")
+                self._append("STATIC", f"{kind}: {value}")
+        self.root.after(100, self._drain_events)
+
+
+def main() -> None:
+    root = tk.Tk()
+    app = StaticDesktopApp(root)
+    root.protocol("WM_DELETE_WINDOW", app.close)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

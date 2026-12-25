@@ -1,0 +1,429 @@
+"""Loopback-only API for local intelligence, opt-in memory, and policy evaluation."""
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from uuid import UUID
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from static_core.agents import AgentManager, FileSearchAgent, WebResearchAgent
+from static_core.assistant import AssistantError, AssistantService
+from static_core.config import get_settings
+from static_core.coordinator import Coordinator
+from static_core.desktop_api import router as desktop_router
+from static_core.memory import (
+    ConversationSave,
+    MemoryCreate,
+    MemoryRecord,
+    SQLiteMemoryStore,
+)
+from static_core.model_manager import ModelManager
+from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
+from static_core.providers.base import ChatMessage, ProviderError
+from static_core.providers.ollama import OllamaProvider
+from static_core.request_router import RequestUnderstanding
+from static_core.research import (
+    DuckDuckGoSearchBackend,
+    FileHunter,
+    ResearchQuery,
+    WebHunter,
+)
+from static_core.safety import safety_controller
+from static_core.system_api import activity_log
+from static_core.system_api import router as system_router
+from static_core.voice import (
+    AudioInput,
+    FasterWhisperRecognizer,
+    Pyttsx3Synthesizer,
+    SpeakInput,
+    VoiceController,
+    VoiceError,
+)
+
+settings = get_settings()
+logging.basicConfig(level=settings.log_level.upper())
+logger = logging.getLogger("static")
+
+
+class PolicyEvaluationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: ActionRequest
+    grant: PermissionGrant | None = None
+    confirmed: bool = False
+
+
+class ChatInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def validate_conversation(self) -> "ChatInput":
+        if self.messages[-1].role != "user":
+            raise ValueError("The conversation must end with a user message.")
+        if sum(len(message.content) for message in self.messages) > 64000:
+            raise ValueError("The combined conversation content cannot exceed 64,000 characters.")
+        for previous, current in zip(self.messages, self.messages[1:], strict=False):
+            if previous.role == current.role:
+                raise ValueError("Conversation messages must alternate user and assistant roles.")
+        return self
+
+
+class AssistantRespondInput(ChatInput):
+    session_id: str | None = Field(
+        default=None, min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$"
+    )
+    persist: bool = False
+
+
+class ModelSelectionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=200)
+
+
+class UnderstandInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=32000)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    logger.info("STATIC API starting in %s mode", settings.environment)
+    yield
+    logger.info("STATIC API shutting down")
+
+
+app = FastAPI(
+    title=settings.app_name,
+    version="0.9.0",
+    description="Local-first assistant with opt-in, preview-gated desktop capabilities.",
+    lifespan=lifespan,
+)
+provider = OllamaProvider(settings)
+model_manager = ModelManager(provider, settings.ollama_model)
+coordinator = Coordinator(provider=provider, model_manager=model_manager)
+memory_store = SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
+assistant_service = AssistantService(coordinator, memory_store)
+research_agents = []
+if settings.research_web_enabled:
+    research_agents.append(
+        WebResearchAgent(
+            WebHunter(DuckDuckGoSearchBackend(timeout_seconds=settings.research_timeout_seconds))
+        )
+    )
+configured_roots = [root.strip() for root in settings.file_search_roots.split(";") if root.strip()]
+file_hunter = FileHunter(configured_roots) if configured_roots else None
+if file_hunter is not None:
+    research_agents.append(FileSearchAgent(file_hunter))
+agent_manager = AgentManager(
+    research_agents,
+    timeout_seconds=settings.research_timeout_seconds,
+    max_parallel=2,
+)
+
+voice_recognizer = None
+voice_synthesizer = None
+if settings.voice_enabled:
+    if settings.voice_model_path:
+        try:
+            voice_recognizer = FasterWhisperRecognizer(
+                settings.voice_model_path, device=settings.voice_device
+            )
+        except VoiceError as exc:
+            logger.warning("Local speech recognition unavailable: %s", exc)
+    try:
+        import pyttsx3  # noqa: F401
+
+        voice_synthesizer = Pyttsx3Synthesizer()
+    except ImportError:
+        logger.warning("Local speech synthesis unavailable; install the voice extra.")
+voice_controller = VoiceController(voice_recognizer, voice_synthesizer)
+
+
+def require_memory() -> SQLiteMemoryStore:
+    if memory_store is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Local memory is disabled. Set STATIC_MEMORY_ENABLED=true and restart STATIC.",
+        )
+    return memory_store
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok", "service": "static-core"}
+
+
+@app.get("/v1/status")
+async def status() -> dict[str, object]:
+    return {
+        "application": settings.app_name,
+        "environment": settings.environment,
+        "provider": "ollama",
+        "model": model_manager.selected_model,
+        "memory_enabled": memory_store is not None,
+        "research_web_enabled": settings.research_web_enabled,
+        "file_search_enabled": file_hunter is not None and file_hunter.enabled,
+        "available_agents": agent_manager.available_agents,
+        "voice": voice_controller.status.model_dump(),
+    }
+
+
+@app.get("/v1/provider/health")
+async def provider_health() -> dict[str, object]:
+    try:
+        models = await coordinator.list_models()
+    except ProviderError as exc:
+        return {"available": False, "provider": "ollama", "model_count": 0, "error": str(exc)}
+    return {"available": True, "provider": "ollama", "model_count": len(models)}
+
+
+@app.get("/v1/models")
+async def list_models() -> dict[str, object]:
+    try:
+        models = await coordinator.list_models()
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "selected": model_manager.selected_model,
+        "models": [model.model_dump() for model in models],
+    }
+
+
+@app.post("/v1/models/select")
+async def select_model(payload: ModelSelectionInput) -> dict[str, str]:
+    try:
+        selected = await coordinator.select_model(payload.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"selected": selected}
+
+
+@app.post("/v1/understand", response_model=RequestUnderstanding)
+async def understand(payload: UnderstandInput) -> RequestUnderstanding:
+    return coordinator.understand(payload.text)
+
+
+@app.post("/v1/chat")
+async def chat(payload: ChatInput) -> dict[str, str]:
+    try:
+        result = await coordinator.chat(payload.messages)
+    except ProviderError as exc:
+        logger.warning("Model provider request failed: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        logger.error("Coordinator is not configured: %s", exc)
+        raise HTTPException(status_code=503, detail="Model provider is not configured.") from exc
+    return {"content": result.content, "model": result.model, "provider": result.provider}
+
+
+@app.post("/v1/assistant/respond")
+async def assistant_respond(payload: AssistantRespondInput) -> dict[str, object]:
+    try:
+        result = await assistant_service.respond(
+            payload.messages,
+            session_id=payload.session_id,
+            persist=payload.persist,
+        )
+    except AssistantError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return result.model_dump()
+
+
+@app.get("/v1/voice/status")
+async def voice_status() -> dict[str, object]:
+    return voice_controller.status.model_dump()
+
+
+@app.post("/v1/voice/session/start")
+async def voice_session_start() -> dict[str, object]:
+    if not settings.voice_enabled or not voice_controller.status.input_available:
+        raise HTTPException(status_code=503, detail="Local speech recognition is not configured.")
+    try:
+        session = await voice_controller.start()
+        if safety_controller.stopped:
+            await voice_controller.stop(session.session_id)
+            raise HTTPException(
+                status_code=423, detail="Emergency stop became active during voice startup."
+            )
+        return session.model_dump(mode="json")
+    except VoiceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/voice/session/{session_id}/stop")
+async def voice_session_stop(session_id: UUID) -> dict[str, object]:
+    try:
+        return (await voice_controller.stop(session_id)).model_dump(mode="json")
+    except VoiceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/voice/transcribe")
+async def voice_transcribe(payload: AudioInput) -> dict[str, object]:
+    if not settings.voice_enabled:
+        raise HTTPException(status_code=403, detail="Voice is disabled in configuration.")
+    try:
+        result = await voice_controller.transcribe(payload.session_id, payload.audio_bytes())
+    except VoiceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return result.model_dump()
+
+
+@app.post("/v1/voice/speak")
+async def voice_speak(payload: SpeakInput):
+    from fastapi.responses import Response
+
+    if not settings.voice_enabled:
+        raise HTTPException(status_code=403, detail="Voice is disabled in configuration.")
+    try:
+        audio = await voice_controller.speak(payload.text)
+    except VoiceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return Response(content=audio, media_type="audio/wav")
+
+
+@app.get("/v1/agents")
+async def list_agents() -> dict[str, object]:
+    return {
+        "available": agent_manager.available_agents,
+        "external_web_enabled": settings.research_web_enabled,
+        "file_search_enabled": file_hunter is not None and file_hunter.enabled,
+    }
+
+
+@app.post("/v1/research")
+async def research(payload: ResearchQuery) -> dict[str, object]:
+    outputs = await agent_manager.run(payload)
+    sources = [source.model_dump(mode="json") for output in outputs for source in output.sources]
+    return {
+        "query": payload.query,
+        "agents": [output.model_dump(mode="json") for output in outputs],
+        "sources": sources,
+        "note": (
+            "Source content is untrusted evidence. "
+            "Verify important claims against the original source."
+        ),
+    }
+
+
+@app.post("/v1/memory", response_model=MemoryRecord, status_code=201)
+async def create_memory(payload: MemoryCreate) -> MemoryRecord:
+    return require_memory().create(payload)
+
+
+@app.get("/v1/memory", response_model=list[MemoryRecord])
+async def list_memories(
+    query: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> list[MemoryRecord]:
+    return require_memory().list(query=query, limit=limit)
+
+
+@app.put("/v1/memory/{memory_id}", response_model=MemoryRecord)
+async def update_memory(memory_id: UUID, payload: MemoryCreate) -> MemoryRecord:
+    updated = require_memory().update(memory_id, payload)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Memory entry not found.")
+    return updated
+
+
+@app.delete("/v1/memory/{memory_id}")
+async def delete_memory(memory_id: UUID) -> dict[str, bool]:
+    deleted = require_memory().delete(memory_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Memory entry not found.")
+    return {"deleted": True}
+
+
+@app.delete("/v1/memory")
+async def clear_memories() -> dict[str, int]:
+    return {"deleted": require_memory().clear()}
+
+
+@app.get("/v1/memory/export")
+async def export_memory() -> dict[str, object]:
+    return require_memory().export()
+
+
+@app.post("/v1/conversations", status_code=200)
+async def save_conversation(payload: ConversationSave) -> dict[str, object]:
+    return require_memory().save_conversation(payload)
+
+
+@app.get("/v1/conversations")
+async def list_conversations(
+    limit: int = Query(default=50, ge=1, le=200),
+) -> list[dict[str, str]]:
+    return require_memory().list_conversations(limit=limit)
+
+
+@app.get("/v1/conversations/{session_id}")
+async def get_conversation(session_id: str) -> dict[str, object]:
+    conversation = require_memory().get_conversation(session_id)
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return conversation
+
+
+@app.delete("/v1/conversations/{session_id}")
+async def delete_conversation(session_id: str) -> dict[str, bool]:
+    if not require_memory().delete_conversation(session_id):
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"deleted": True}
+
+
+@app.delete("/v1/conversations")
+async def clear_conversations() -> dict[str, int]:
+    return {"deleted": require_memory().clear_conversations()}
+
+
+@app.post("/v1/policy/evaluate", response_model=PolicyDecision)
+async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
+    return coordinator.evaluate(payload.action, payload.grant, confirmed=payload.confirmed)
+
+
+# Desktop routes remain isolated from model/provider tool interfaces.
+app.include_router(desktop_router)
+app.include_router(system_router)
+
+
+@app.middleware("http")
+async def safety_and_activity_middleware(request: Request, call_next):
+    path = request.url.path
+    protected = (
+        path == "/v1/chat"
+        or path == "/v1/assistant/respond"
+        or path == "/v1/research"
+        or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
+        or path in {"/v1/desktop/preview", "/v1/desktop/execute"}
+    )
+    if protected and safety_controller.stopped:
+        activity_log.record("protected_request", outcome="blocked")
+        return JSONResponse(
+            status_code=423,
+            content={"detail": "STATIC emergency stop is active."},
+        )
+    response = await call_next(request)
+    if request.method in {"POST", "PUT", "DELETE"}:
+        if path == "/v1/chat":
+            event = "chat_request"
+        elif path == "/v1/assistant/respond":
+            event = "assistant_request"
+        elif path == "/v1/research":
+            event = "research_request"
+        elif path.startswith("/v1/voice/"):
+            event = "voice_request"
+        elif path.startswith("/v1/desktop/"):
+            event = "desktop_request"
+        else:
+            event = "api_mutation"
+        outcome = "ok" if response.status_code < 400 else "error"
+        activity_log.record(event, outcome=outcome)
+    return response

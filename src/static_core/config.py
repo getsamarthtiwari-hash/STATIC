@@ -1,0 +1,86 @@
+"""Environment-backed application settings."""
+
+import os
+import sys
+from functools import lru_cache
+from ipaddress import ip_address
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _user_data_dir() -> Path:
+    if os.name == "nt":
+        configured = os.environ.get("LOCALAPPDATA")
+        base = Path(configured) if configured else Path.home() / "AppData" / "Local"
+    else:
+        configured = os.environ.get("XDG_DATA_HOME")
+        base = Path(configured) if configured else Path.home() / ".local" / "share"
+    return base / "STATIC"
+
+
+def _settings_env_file() -> str | Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / ".env"
+    return ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="STATIC_", env_file=_settings_env_file(), extra="ignore"
+    )
+
+    app_name: str = "STATIC"
+    environment: Literal["development", "test", "production"] = "development"
+    host: str = "127.0.0.1"
+    port: int = Field(default=8765, ge=1024, le=65535)
+    log_level: str = "INFO"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.2"
+    request_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
+    memory_enabled: bool = False
+    memory_db_path: str = Field(default_factory=lambda: str(_user_data_dir() / "static_memory.db"))
+    research_web_enabled: bool = False
+    research_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
+    file_search_roots: str = ""
+    voice_enabled: bool = False
+    voice_model_path: str = ""
+    voice_device: Literal["auto", "cpu", "cuda"] = "auto"
+    desktop_enabled: bool = False
+    activity_log_path: str = Field(default_factory=lambda: str(_user_data_dir() / "activity.jsonl"))
+    emergency_stop_path: str = Field(
+        default_factory=lambda: str(_user_data_dir() / "emergency_stop.flag")
+    )
+
+    @field_validator("host")
+    @classmethod
+    def require_loopback_host(cls, value: str) -> str:
+        if value not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("STATIC currently supports loopback hosts only")
+        return value
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def validate_ollama_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("OLLAMA_BASE_URL must be an absolute HTTP(S) URL")
+        if parsed.username or parsed.password:
+            raise ValueError("Credentials must not be embedded in OLLAMA_BASE_URL")
+        hostname = parsed.hostname.lower()
+        if hostname != "localhost":
+            try:
+                address = ip_address(hostname)
+            except ValueError as exc:
+                raise ValueError("Ollama must be hosted on this device in Phase 1") from exc
+            if not address.is_loopback:
+                raise ValueError("Ollama must be hosted on this device in Phase 1")
+        return value.rstrip("/")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

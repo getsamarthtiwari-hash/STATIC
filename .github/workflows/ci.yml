@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "work/**"]
+  pull_request:
+    branches: ["main", "work/**"]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Format check
+        run: ruff format --check .
+      - name: Tests
+        run: pytest --cov=static_core --cov-report=term-missing
+
+  windows-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install Windows desktop dependencies
+        run: python -m pip install -e ".[dev,desktop]"
+      - name: Lint
+        run: ruff check .
+      - name: Format check
+        run: ruff format --check .
+      - name: Automated tests
+        run: pytest
+      - name: Import desktop launcher and microphone adapter
+        run: python -c "from static_core.launcher import main; from static_core.audio_capture import MicrophoneCapture; print('Windows desktop modules imported')"

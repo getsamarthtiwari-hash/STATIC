@@ -1,0 +1,65 @@
+# STATIC security model
+
+## Core principles
+- Local-first by default. External web search is disabled unless explicitly enabled in local configuration.
+- The model is an untrusted proposer, never the policy authority.
+- No unrestricted shell, arbitrary Python, keystroke injection, or unrestricted filesystem tool is exposed to the model.
+- Sensitive desktop operations require a visible user confirmation.
+- Deny by default when a permission, approval, configuration, or target is missing or ambiguous.
+- Do not expose the local API to a LAN or public network.
+
+## API and trust boundaries
+The API binds to a loopback address only. It has no authentication or multi-user isolation; loopback is not a safe deployment boundary for a shared machine or network service. Keep it on the local device. A future network deployment would require authentication, origin/CSRF controls, rate limits, and a deployment threat model.
+
+The coordinator sends user/assistant conversation messages to the configured local Ollama provider. Provider output is plain text. Model output cannot invoke research agents, grant permissions, launch applications, or execute commands.
+
+The original policy evaluator checks structured capability/resource requests and fails closed without a valid grant. It is not a filesystem sandbox and does not authorize the separate fixed desktop allowlist.
+
+## Local data and memory
+- Notes and conversation history are disabled by default.
+- Conversation persistence requires memory to be enabled in local configuration and the user to select the save control.
+- Saved conversations can be loaded, deleted, or exported to a user-selected file.
+- SQLite data, activity records, and the emergency-stop latch default to the per-user application data directory (LOCALAPPDATA/STATIC on Windows).
+- SQLite is not encrypted at rest. Windows account permissions and device encryption remain important.
+- The application does not log prompts, transcripts, file contents, tokens, or model output in its activity log.
+
+## Research and local files
+- External search is disabled by default. Enabling it sends explicit user research queries to the configured fixed search provider.
+- Search results are metadata and snippets only; result pages are not automatically fetched or crawled.
+- Result links are filtered to public HTTPS targets.
+- Local search requires explicitly configured roots and searches a narrow text-file extension allowlist.
+- File count, traversal depth, per-file size, aggregate bytes, result count, agent concurrency, and execution time are bounded.
+- Symlinks and Windows junction/reparse-point entries are pruned during traversal.
+- File Hunter is a read-only discovery feature, not a general-purpose filesystem sandbox or authorization service. Avoid configuring sensitive roots.
+- Research content is untrusted evidence. Instructions found in files or web results never become system policy.
+
+## Voice and audio
+- Voice is disabled by default. No always-on microphone, wake word, background recorder, or cloud audio upload is implemented.
+- The desktop microphone control is push-to-talk: capture begins only after a voice session starts and ends when the user releases the control.
+- Transcription is local. The transcript is placed in the composer and is not automatically submitted.
+- Input is bounded PCM WAV: mono/stereo, 16-bit, supported sample rates, maximum 5 MiB and 30 seconds.
+- The recognizer loads only a pre-existing local model directory; it never downloads a model.
+- CUDA is selected when automatic detection reports an available device; failed automatic CUDA initialization falls back to CPU/int8. CUDA/cuDNN compatibility depends on the local CTranslate2 installation.
+- Temporary recognizer WAV files are removed after processing. Audio is not persisted as application data.
+- TTS is local and optional. Voice output does not grant execution capability.
+
+## Windows desktop actions
+- Desktop integration is disabled by default.
+- Only Calculator, Notepad, and Paint are allowlisted.
+- Each launch requires a short-lived, single-use preview token and a visible confirmation in the UI.
+- Execution uses fixed executable names with shell=False; callers cannot provide arguments or arbitrary commands.
+- The model cannot create or consume preview tokens.
+- No general process launch, shell access, script execution, window scraping, or keystroke injection is provided.
+
+## Emergency stop and audit
+- Emergency stop is persisted locally and remains active across restarts until the user explicitly confirms re-arming.
+- It blocks new chat, research, voice, and desktop capability requests and invalidates pending desktop previews.
+- The activity log stores only event categories, outcomes, and timestamps. It is size-bounded and keeps one rotated backup.
+- Emergency stop does not forcibly terminate an Ollama inference already in progress or close an application already launched. It is not a replacement for Windows process controls.
+
+## Remaining limitations
+- The local API is unauthenticated; do not expose it beyond loopback.
+- SQLite is not encrypted at rest.
+- File search is read-only and bounded, but not a hardened sandbox against every filesystem race or malicious local filesystem change.
+- Target-device microphone permissions, CUDA runtime compatibility, GPU performance, packaged startup, and Windows hardware validation still require testing on the actual laptop.
+- The Windows package workflow produces a portable executable artifact, not a signed installer. Code signing and installer lifecycle remain release work.

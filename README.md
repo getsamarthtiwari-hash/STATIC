@@ -1,1 +1,54 @@
 # STATIC
+
+A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 11, with a polished desktop console and explicit push-to-talk voice input.
+
+## Eight-phase roadmap
+1. Core foundation — API, coordinator, provider boundary, configuration, policy, tests, CI.
+2. Local AI intelligence — Ollama model discovery/selection, trusted prompts, request understanding.
+3. Memory and personalization — opt-in local notes and explicit conversation history, search, export, deletion.
+4. Research and multi-agent — optional web research, bounded local file search, specialist agents, provenance.
+5. Voice intelligence — optional local speech recognition/synthesis and explicit push-to-talk sessions.
+6. Windows desktop integration — fixed allowlisted app launching with preview and one-time confirmation.
+7. JARVIS interface — polished local chat console, model selector, explicit research, confirmed app launch, hold-to-talk microphone capture, local speech playback, and emergency stop.
+8. Security and integration — persistent emergency-stop latch, API safety middleware, privacy-minimizing activity log.
+
+## Safety architecture
+The model is an untrusted proposer, not an authority. It cannot grant itself permissions or execute operating-system actions. The desktop controller accepts only fixed application IDs (Calculator, Notepad, Paint), requires a short-lived preview token and explicit confirmation, and never invokes a shell or caller-supplied command. Memory, web research, voice, and desktop integration are opt-in.
+
+The assistant endpoint connects the chat coordinator to optional conversation persistence. Saving is off by default and requires the UI checkbox plus STATIC_MEMORY_ENABLED=true. The desktop includes a saved-conversation library and explicit user-selected memory export. The model cannot invoke research or desktop tools.
+
+The API binds to loopback by default. Do not expose it to a network until authentication and a deployment threat model are implemented.
+
+## Run (PowerShell)
+Requires Python 3.11+. Install Ollama locally for model-backed chat, then pull the configured default model with `ollama pull llama3.2`.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev,desktop,voice]"
+Copy-Item .env.example .env
+pytest
+ruff check .
+ruff format --check .
+python -m static_core.launcher
+```
+
+The launcher starts the loopback API and desktop console together. Close the STATIC window to stop both. For API-only development, use `python -m static_core`.
+
+Hold **Hold to talk** to capture microphone audio. Releasing the button ends capture and inserts a local transcript into the message box; it is never sent automatically. Enable voice in `.env` and configure an already-downloaded local speech model before using recognition.
+
+OpenAPI docs: http://127.0.0.1:8765/docs
+
+Windows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable STATIC.exe and a per-user Windows installer with Start Menu and optional desktop shortcuts. The installer is not code-signed; microphone, GPU, and device-specific validation still require the target laptop.
+
+## Configuration defaults
+- Memory: disabled; conversation saving is opt-in.
+- External web research: disabled.
+- Voice: disabled until explicitly enabled; microphone capture requires the optional desktop extra and local recognizer model.
+- User data: stored under `%LOCALAPPDATA%\STATIC` on Windows by default; override paths only when needed.
+- Desktop actions: disabled.
+- API host: loopback only.
+- Emergency stop: persisted locally until explicitly re-armed.
+
+See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHASE_GATES.md, docs/INTEGRATION.md, docs/PACKAGED_WINDOWS.md, and docs/PHASE_6.md through docs/PHASE_8.md.
