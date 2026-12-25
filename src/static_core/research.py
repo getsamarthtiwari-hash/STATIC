@@ -1,0 +1,211 @@
+"""Read-only research and local-file discovery adapters."""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import os
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ResearchSource(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source_type: str
+    title: str = Field(min_length=1, max_length=500)
+    uri: str = Field(min_length=1, max_length=2048)
+    snippet: str = Field(default="", max_length=4000)
+    retrieved_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class ResearchQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    query: str = Field(min_length=2, max_length=1000)
+    include_web: bool = True
+    include_files: bool = True
+    max_results: int = Field(default=5, ge=1, le=10)
+
+
+class SearchBackend:
+    """Structural interface for a bounded web search backend."""
+
+    async def search(self, query: str, limit: int) -> list[ResearchSource]:
+        raise NotImplementedError
+
+
+class _DuckDuckGoParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.results: list[dict[str, str]] = []
+        self._current: dict[str, str] | None = None
+        self._capture: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        classes = (values.get("class") or "").split()
+        if tag == "a" and "result__a" in classes:
+            self._current = {"url": values.get("href") or "", "title": ""}
+            self._capture = "title"
+        elif tag in {"a", "div", "td"} and "result__snippet" in classes:
+            if self._current is not None:
+                self._capture = "snippet"
+
+    def handle_data(self, data: str) -> None:
+        if self._current is not None and self._capture:
+            key = self._capture
+            self._current[key] = (self._current.get(key, "") + data).strip()
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._capture == "title" and self._current is not None:
+            self.results.append(self._current)
+            self._current = None
+            self._capture = None
+        elif tag in {"div", "td"} and self._capture == "snippet":
+            self._capture = None
+
+
+def _safe_public_https_url(raw_url: str) -> str | None:
+    candidate = unquote(raw_url)
+    parsed = urlsplit(candidate)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return None
+    hostname = parsed.hostname.lower()
+    if hostname == "localhost" or hostname.endswith(".localhost"):
+        return None
+    try:
+        address = ipaddress.ip_address(hostname)
+    except ValueError:
+        return candidate if "." in hostname else None
+    return candidate if address.is_global else None
+
+
+class DuckDuckGoSearchBackend(SearchBackend):
+    """Optional external search; it contacts one fixed search host and never follows redirects."""
+
+    endpoint = "https://html.duckduckgo.com/html/"
+
+    def __init__(self, *, timeout_seconds: float = 12.0) -> None:
+        self._timeout = timeout_seconds
+
+    async def search(self, query: str, limit: int) -> list[ResearchSource]:
+        try:
+            async with httpx.AsyncClient(
+                timeout=self._timeout,
+                follow_redirects=False,
+                headers={"User-Agent": "STATIC-Research/1.0"},
+            ) as client:
+                response = await client.get(self.endpoint, params={"q": query})
+                response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise RuntimeError("The configured web search service is unavailable.") from exc
+
+        parser = _DuckDuckGoParser()
+        parser.feed(response.text)
+        sources: list[ResearchSource] = []
+        for item in parser.results:
+            raw_url = item.get("url", "")
+            if raw_url.startswith("//duckduckgo.com/l/"):
+                raw_url = parse_qs(urlsplit(raw_url).query).get("uddg", [""])[0]
+            safe_url = _safe_public_https_url(raw_url)
+            title = " ".join(item.get("title", "").split())
+            snippet = " ".join(item.get("snippet", "").split())
+            if safe_url and title:
+                sources.append(
+                    ResearchSource(
+                        source_type="web",
+                        title=title[:500],
+                        uri=safe_url[:2048],
+                        snippet=snippet[:4000],
+                    )
+                )
+            if len(sources) >= limit:
+                break
+        return sources
+
+
+class WebHunter:
+    def __init__(self, backend: SearchBackend) -> None:
+        self._backend = backend
+
+    async def search(self, query: str, limit: int) -> list[ResearchSource]:
+        return await self._backend.search(query, limit)
+
+
+class FileHunter:
+    """Search text files under explicitly configured roots without following links."""
+
+    ALLOWED_SUFFIXES = {".txt", ".md", ".rst", ".py", ".json", ".toml", ".yaml", ".yml", ".csv"}
+
+    def __init__(
+        self,
+        roots: Iterable[str | Path],
+        *,
+        max_files: int = 500,
+        max_file_bytes: int = 512_000,
+        max_depth: int = 8,
+    ) -> None:
+        self._roots = tuple(Path(root).expanduser().resolve() for root in roots if str(root).strip())
+        self._max_files = max_files
+        self._max_file_bytes = max_file_bytes
+        self._max_depth = max_depth
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self._roots)
+
+    async def search(self, query: str, limit: int) -> list[ResearchSource]:
+        return await asyncio.to_thread(self._search_sync, query, limit)
+
+    def _search_sync(self, query: str, limit: int) -> list[ResearchSource]:
+        needle = query.casefold().strip()
+        found: list[ResearchSource] = []
+        visited = 0
+        for root_index, root in enumerate(self._roots, start=1):
+            if not root.is_dir():
+                continue
+            for current, directories, filenames in os.walk(root, followlinks=False):
+                current_path = Path(current)
+                depth = len(current_path.relative_to(root).parts)
+                directories[:] = [
+                    name
+                    for name in directories
+                    if depth < self._max_depth and not (current_path / name).is_symlink()
+                ]
+                for filename in filenames:
+                    path = current_path / filename
+                    if path.suffix.lower() not in self.ALLOWED_SUFFIXES or path.is_symlink():
+                        continue
+                    visited += 1
+                    if visited > self._max_files:
+                        return found
+                    try:
+                        resolved = path.resolve(strict=True)
+                        resolved.relative_to(root)
+                        if not resolved.is_file() or resolved.stat().st_size > self._max_file_bytes:
+                            continue
+                        content = resolved.read_text(encoding="utf-8", errors="replace")
+                    except (OSError, RuntimeError, ValueError):
+                        continue
+                    lines = content.splitlines()
+                    matches = [line.strip() for line in lines if needle in line.casefold()]
+                    if matches:
+                        relative = resolved.relative_to(root).as_posix()
+                        found.append(
+                            ResearchSource(
+                                source_type="file",
+                                title=relative,
+                                uri=f"local-file://root-{root_index}/{relative}",
+                                snippet=" … ".join(matches[:3])[:4000],
+                            )
+                        )
+                    if len(found) >= limit:
+                        return found
+        return found
