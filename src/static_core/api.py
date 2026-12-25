@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from static_core.agents import AgentManager, FileSearchAgent, WebResearchAgent
 from static_core.config import get_settings
 from static_core.coordinator import Coordinator
 from static_core.memory import (
@@ -20,6 +21,12 @@ from static_core.model_manager import ModelManager
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.providers.base import ChatMessage, ProviderError
 from static_core.providers.ollama import OllamaProvider
+from static_core.research import (
+    DuckDuckGoSearchBackend,
+    FileHunter,
+    ResearchQuery,
+    WebHunter,
+)
 from static_core.request_router import RequestUnderstanding
 
 settings = get_settings()
@@ -77,6 +84,24 @@ provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
 coordinator = Coordinator(provider=provider, model_manager=model_manager)
 memory_store = SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
+research_agents = []
+if settings.research_web_enabled:
+    research_agents.append(
+        WebResearchAgent(
+            WebHunter(
+                DuckDuckGoSearchBackend(timeout_seconds=settings.research_timeout_seconds)
+            )
+        )
+    )
+configured_roots = [root.strip() for root in settings.file_search_roots.split(";") if root.strip()]
+file_hunter = FileHunter(configured_roots) if configured_roots else None
+if file_hunter is not None:
+    research_agents.append(FileSearchAgent(file_hunter))
+agent_manager = AgentManager(
+    research_agents,
+    timeout_seconds=settings.research_timeout_seconds,
+    max_parallel=2,
+)
 
 
 def require_memory() -> SQLiteMemoryStore:
@@ -101,6 +126,9 @@ async def status() -> dict[str, object]:
         "provider": "ollama",
         "model": model_manager.selected_model,
         "memory_enabled": memory_store is not None,
+        "research_web_enabled": settings.research_web_enabled,
+        "file_search_enabled": file_hunter is not None and file_hunter.enabled,
+        "available_agents": agent_manager.available_agents,
     }
 
 
@@ -152,6 +180,27 @@ async def chat(payload: ChatInput) -> dict[str, str]:
         logger.error("Coordinator is not configured: %s", exc)
         raise HTTPException(status_code=503, detail="Model provider is not configured.") from exc
     return {"content": result.content, "model": result.model, "provider": result.provider}
+
+
+@app.get("/v1/agents")
+async def list_agents() -> dict[str, object]:
+    return {
+        "available": agent_manager.available_agents,
+        "external_web_enabled": settings.research_web_enabled,
+        "file_search_enabled": file_hunter is not None and file_hunter.enabled,
+    }
+
+
+@app.post("/v1/research")
+async def research(payload: ResearchQuery) -> dict[str, object]:
+    outputs = await agent_manager.run(payload)
+    sources = [source.model_dump(mode="json") for output in outputs for source in output.sources]
+    return {
+        "query": payload.query,
+        "agents": [output.model_dump(mode="json") for output in outputs],
+        "sources": sources,
+        "note": "Source content is untrusted evidence. Verify important claims against the original source.",
+    }
 
 
 @app.post("/v1/memory", response_model=MemoryRecord, status_code=201)
