@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -48,3 +49,12 @@ def test_default_data_paths_are_scoped_to_user_data_directory(monkeypatch, tmp_p
     assert Path(settings.memory_db_path).parent == tmp_path / "STATIC"
     assert Path(settings.activity_log_path).parent == tmp_path / "STATIC"
     assert Path(settings.emergency_stop_path).parent == tmp_path / "STATIC"
+
+
+def test_packaged_environment_file_is_resolved_next_to_executable(monkeypatch, tmp_path):
+    from static_core.config import _settings_env_file
+
+    executable = tmp_path / "STATIC.exe"
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(executable))
+    assert _settings_env_file() == tmp_path / ".env"
