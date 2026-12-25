@@ -258,7 +258,7 @@ class StaticDesktopApp:
                     token = value["token"]
                     self._background(
                         "desktop_execute",
-                        lambda: self.client.request(
+                        lambda token=token: self.client.request(
                             "/v1/desktop/execute", {"token": token}
                         ),
                     )
