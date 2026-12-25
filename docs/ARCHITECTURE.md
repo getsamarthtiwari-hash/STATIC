@@ -6,7 +6,7 @@
 - Coordinator: separates request routing from policy and provider implementations.
 - Provider protocol: a small interface so Ollama can be replaced without changing the coordinator.
 - Ollama adapter: sends ordinary chat messages to the local Ollama HTTP API. No tool/function execution is enabled.
-- Policy engine: evaluates capability, operation, exact resource scope, expiry, timestamps, risk, and confirmation.
+- Policy engine: evaluates capability, exact resource scope, expiry, timestamps, risk, and confirmation.
 - Models: immutable Pydantic contracts shared across boundaries.
 
 ## Phase 2 components
@@ -15,13 +15,22 @@
 - Request router: deterministic intent hints for UI/routing. It is heuristic, non-authoritative, and never executes actions.
 - Provider health: checks Ollama availability through its local model-list endpoint.
 
+## Phase 3 components
+- SQLite memory store: opt-in storage for user-authored notes and explicitly saved conversation sessions.
+- Memory API: bounded search, export, individual deletion, and bulk deletion.
+- Conversation API: explicit save/upsert, list, retrieve, and deletion.
+- Storage is disabled by default; no automatic chat persistence or model-output memory writes occur.
+
 ## Trust boundaries
 The model provider is untrusted. Its output is plain text and is not interpreted as executable instructions. The coordinator has no general-purpose shell, Python execution, or filesystem adapter. The policy engine returns a decision only; no code path in these phases turns an approval into an OS action.
 
-User-supplied messages cannot create a system role. The trusted prompt explicitly says that STATIC has no tools and cannot claim external actions. Prompt text is defense-in-depth, not a security boundary; actual safety comes from not exposing execution tools.
+User-supplied messages cannot create a system role. Saved conversation history accepts only user/assistant roles. Memory content is user-authored and remains untrusted data: retrieval does not grant permissions, alter policy, or become executable instructions. Prompt text is defense-in-depth, not a security boundary; actual safety comes from not exposing execution tools.
+
+## Data protection
+Memory is disabled by default. SQLite storage is local and parameterized. POSIX file permissions are restricted where supported; Windows access relies on directory ACLs. The current implementation does not encrypt SQLite data at rest, provide automatic expiry, or sync to cloud services.
 
 ## Future extension points
-1. Opt-in memory with explicit retention controls.
+1. Privacy-reviewed semantic memory retrieval with explicit source provenance.
 2. Research and file-search agents behind narrow service interfaces.
 3. Voice input/output adapters.
 4. Desktop capability adapters with OS-level isolation and per-action approvals.
