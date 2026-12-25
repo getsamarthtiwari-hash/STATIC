@@ -18,7 +18,7 @@ STATIC_VOICE_ENABLED=false
 STATIC_VOICE_MODEL_PATH=
 ```
 
-Install the optional dependencies with `pip install -e ".[voice,desktop,dev]"`. Download and place a compatible faster-whisper model locally before setting the model path. Speech recognition currently uses CPU/int8 for predictable local execution. TTS uses the locally installed system voice engine.
+Install the optional dependencies with `pip install -e ".[voice,desktop,dev]"`. Download and place a compatible faster-whisper model locally before setting the model path. Speech recognition automatically selects CUDA/float16 when CTranslate2 reports an available CUDA device, and falls back to CPU/int8 if automatic CUDA initialization fails. Set `STATIC_VOICE_DEVICE=cpu` or `cuda` to override auto selection. CUDA runtime and cuDNN compatibility depend on the installed CTranslate2 build and local Windows environment. TTS uses the locally installed system voice engine.
 
 ## Push-to-talk flow
 1. The client checks voice status and requests a session start after the user presses the microphone control.
