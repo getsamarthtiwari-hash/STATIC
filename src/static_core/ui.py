@@ -719,9 +719,7 @@ class StaticDesktopApp:
                     f"{item.get('outcome', '')}"
                     for item in entries
                 ]
-                self._append(
-                    "Activity", "\n".join(lines) or "No recent activity."
-                )
+                self._append("Activity", "\n".join(lines) or "No recent activity.")
             elif kind == "conversations":
                 self.saved_conversations = value
                 if (
