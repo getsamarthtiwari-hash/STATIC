@@ -1,4 +1,5 @@
 """Typed contracts shared by STATIC's coordinator and policy layer."""
+
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
@@ -14,6 +15,7 @@ class RiskLevel(StrEnum):
 
 class ActionRequest(BaseModel):
     """A proposed action; this model does not execute anything."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     action_id: UUID = Field(default_factory=uuid4)
@@ -33,6 +35,7 @@ class ActionRequest(BaseModel):
 
 class PermissionGrant(BaseModel):
     """An explicit, expiring grant for a capability/operation/resource tuple."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     grant_id: UUID = Field(default_factory=uuid4)
