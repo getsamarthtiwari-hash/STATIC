@@ -58,3 +58,11 @@ def test_packaged_environment_file_is_resolved_next_to_executable(monkeypatch, t
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(executable))
     assert _settings_env_file() == tmp_path / ".env"
+
+
+def test_example_environment_has_separate_voice_settings() -> None:
+    example = Path(__file__).resolve().parents[1] / ".env.example"
+    lines = example.read_text(encoding="utf-8").splitlines()
+    assert "STATIC_VOICE_MODEL_PATH=" in lines
+    assert "STATIC_VOICE_DEVICE=auto" in lines
+    assert not any(r"\\nSTATIC_VOICE_DEVICE" in line for line in lines)
