@@ -184,6 +184,11 @@ class SQLiteMemoryStore:
             cursor = db.execute("DELETE FROM conversations WHERE session_id = ?", (session_id,))
         return cursor.rowcount > 0
 
+    def clear_conversations(self) -> int:
+        with self._connect() as db:
+            cursor = db.execute("DELETE FROM conversations")
+        return cursor.rowcount
+
     def export(self) -> dict[str, object]:
         with self._connect() as db:
             memories = db.execute("SELECT * FROM memories ORDER BY created_at").fetchall()
