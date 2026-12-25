@@ -350,3 +350,9 @@ async def clear_conversations() -> dict[str, int]:
 @app.post("/v1/policy/evaluate", response_model=PolicyDecision)
 async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
     return coordinator.evaluate(payload.action, payload.grant, confirmed=payload.confirmed)
+
+
+# Desktop routes remain isolated from model/provider tool interfaces.
+from static_core.desktop_api import router as desktop_router  # noqa: E402
+
+app.include_router(desktop_router)
