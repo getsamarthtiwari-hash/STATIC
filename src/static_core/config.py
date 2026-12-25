@@ -1,4 +1,5 @@
 """Environment-backed application settings."""
+
 from functools import lru_cache
 from ipaddress import ip_address
 from typing import Literal
