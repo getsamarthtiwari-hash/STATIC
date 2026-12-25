@@ -4,7 +4,8 @@
 - FastAPI exposes a loopback-only API; the coordinator routes text to Ollama through a text-only provider protocol.
 - Model manager selects only exact installed local models; STATIC adds its trusted system prompt.
 - Request understanding is heuristic and non-authoritative.
-- SQLite memory is opt-in; notes and conversation history are explicit user operations.
+- The assistant service provides one normalized response path from validated chat history through coordinator/model manager/provider.
+- SQLite memory is opt-in; notes and conversation history are explicit user operations. The assistant only persists a conversation when the request explicitly sets persist=true.
 - Web and file research agents are bounded and provenance-bearing. External search is disabled by default.
 - Voice uses optional local faster-whisper and pyttsx3 adapters with explicit push-to-talk sessions; no always-on capture or audio retention.
 
@@ -13,10 +14,11 @@
 - Every launch uses a short-lived preview and a one-use confirmation token.
 - Launches use a fixed executable name with shell disabled; no arbitrary command or argument input exists.
 - Tkinter desktop console communicates with the loopback API, keeps chat history in process memory, and discards stale displayed responses when cancelled.
-- The model has no desktop tool interface and cannot mint approval tokens.
+- Conversation saving is controlled by an unchecked UI option and requires memory to be enabled.
+- The model has no desktop or research tool interface and cannot mint approval tokens.
 
 ## Safety and audit
-- Emergency stop is a persistent local latch. When active, middleware blocks chat, research, voice, and desktop action routes.
+- Emergency stop is a persistent local latch. When active, middleware blocks assistant/chat, research, voice, and desktop action routes.
 - Re-arming requires a separate explicit confirmation request.
 - Activity log stores only event category, outcome, and timestamp. It excludes prompts, transcripts, model output, file contents, and credentials.
 - Activity log is bounded and rotates one backup.

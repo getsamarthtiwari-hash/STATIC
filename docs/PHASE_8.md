@@ -14,7 +14,7 @@
 - GET /v1/system/safety reports latch state.
 - GET /v1/system/activity returns a bounded recent event view.
 
-The emergency-stop flag is local application state, not a replacement for OS-level process termination. A user can always close STATIC itself. The local API remains loopback-only.
+The emergency-stop flag is local application state, not a replacement for OS-level process termination. It blocks new protected requests and invalidates pending desktop previews, but it does not forcibly interrupt an Ollama request already in progress or close an application already launched. A user can always close STATIC itself. The local API remains loopback-only.
 
 ## Final integration limits
 - No unrestricted shell, arbitrary process execution, keylogging, hidden screen capture, or model-directed desktop control.

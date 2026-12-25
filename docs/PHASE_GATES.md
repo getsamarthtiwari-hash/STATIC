@@ -18,4 +18,5 @@ A phase is accepted only when implementation, documentation, automated tests, an
 - High-impact actions remain denied.
 - No automatic memory writes, hidden recording, or unrestricted operating-system control.
 - The API remains loopback-only until authentication is designed and reviewed.
+- Conversation persistence requires explicit user opt-in on each assistant request.
 - Automated tests/CI run during development; target-machine validation is deferred until the eight phases are implemented.

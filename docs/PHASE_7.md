@@ -1,12 +1,16 @@
 # Phase 7 — JARVIS Interface and Experience
 
 ## Delivered
-- Standard-library Windows-compatible desktop chat console (run with python -m static_core.ui).
-- Local API connection, chat history within the current UI session, status indicator, refresh, and response-display cancellation.
-- Explicit emergency-stop confirmation control.
+- Standard-library Windows-compatible desktop console (run with python -m static_core.ui).
+- Local API chat, model discovery/selection, status refresh, and in-session chat history.
+- Explicit research requests through the bounded agent API.
+- Allowlisted desktop application preview and visible confirmation before launch.
+- Optional local text-to-speech playback through the voice API and Windows playback support.
+- Response-display cancellation and an unchecked "Save conversation locally" control.
+- Emergency-stop and explicit re-arm controls, plus a recent activity-log view.
 - No hidden microphone capture, background listening, model-generated tool execution, or automatic memory writes.
 
 ## User experience boundaries
-The UI uses a background worker so network calls do not block the window. Cancelling a response invalidates its UI generation and hides stale output; it does not claim to cancel Ollama inference. Chat history remains in the UI process and is not automatically persisted. Memory and research remain explicit API features.
+The UI uses background workers so network calls do not block the window. Cancelling a response invalidates its UI generation and hides stale output; it does not claim to cancel Ollama inference. Research runs only after the user presses its button. Desktop app launches require a preview and an explicit confirmation dialog. Speech playback uses the local voice endpoint and Windows playback support; voice must be enabled and configured separately. Chat history remains in process memory unless the user explicitly opts to save it.
 
-The desktop console is intentionally minimal and uses Tkinter from the Python standard library. A richer Qt visualizer, native Windows microphone capture, notifications, and packaged installer remain future presentation enhancements rather than prerequisites for safe local chat.
+The desktop console is intentionally minimal and uses Tkinter from the Python standard library. Native microphone capture, rich voice visualizers, notifications, and packaged installer remain future presentation enhancements.

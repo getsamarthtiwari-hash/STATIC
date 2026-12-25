@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from static_core.agents import AgentManager, FileSearchAgent, WebResearchAgent
+from static_core.assistant import AssistantError, AssistantService
 from static_core.config import get_settings
 from static_core.coordinator import Coordinator
 from static_core.desktop_api import router as desktop_router
@@ -70,6 +71,13 @@ class ChatInput(BaseModel):
         return self
 
 
+class AssistantRespondInput(ChatInput):
+    session_id: str | None = Field(
+        default=None, min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$"
+    )
+    persist: bool = False
+
+
 class ModelSelectionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=200)
@@ -97,6 +105,7 @@ provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
 coordinator = Coordinator(provider=provider, model_manager=model_manager)
 memory_store = SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
+assistant_service = AssistantService(coordinator, memory_store)
 research_agents = []
 if settings.research_web_enabled:
     research_agents.append(
@@ -208,6 +217,21 @@ async def chat(payload: ChatInput) -> dict[str, str]:
         logger.error("Coordinator is not configured: %s", exc)
         raise HTTPException(status_code=503, detail="Model provider is not configured.") from exc
     return {"content": result.content, "model": result.model, "provider": result.provider}
+
+
+@app.post("/v1/assistant/respond")
+async def assistant_respond(payload: AssistantRespondInput) -> dict[str, object]:
+    try:
+        result = await assistant_service.respond(
+            payload.messages,
+            session_id=payload.session_id,
+            persist=payload.persist,
+        )
+    except AssistantError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return result.model_dump()
 
 
 @app.get("/v1/voice/status")
@@ -367,6 +391,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
     path = request.url.path
     protected = (
         path == "/v1/chat"
+        or path == "/v1/assistant/respond"
         or path == "/v1/research"
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
         or path in {"/v1/desktop/preview", "/v1/desktop/execute"}
@@ -381,6 +406,8 @@ async def safety_and_activity_middleware(request: Request, call_next):
     if request.method in {"POST", "PUT", "DELETE"}:
         if path == "/v1/chat":
             event = "chat_request"
+        elif path == "/v1/assistant/respond":
+            event = "assistant_request"
         elif path == "/v1/research":
             event = "research_request"
         elif path.startswith("/v1/voice/"):
