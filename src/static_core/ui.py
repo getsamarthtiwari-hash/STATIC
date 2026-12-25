@@ -45,13 +45,13 @@ class StaticClient:
 
 
 class StaticDesktopApp:
-    def __init__(self, root: tk.Tk) -> None:
+    def __init__(self, root: tk.Tk, client: StaticClient | None = None) -> None:
         self.root = root
         self.root.title("STATIC | Private Intelligence")
         self.root.geometry("1120x780")
         self.root.minsize(860, 620)
         self.root.configure(background="#0b1020")
-        self.client = StaticClient()
+        self.client = client or StaticClient()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.history: list[dict[str, str]] = []
         self.session_id: str | None = None
@@ -288,6 +288,8 @@ class StaticDesktopApp:
 
     def _apply_safety_state(self, stopped: bool) -> None:
         self.safety_stopped = stopped
+        if stopped:
+            self._discard_active_voice()
         state = tk.DISABLED if stopped else tk.NORMAL
         for control in (
             self.send_button,
@@ -299,6 +301,23 @@ class StaticDesktopApp:
         ):
             control.configure(state=state)
         self.status.set("EMERGENCY STOP ACTIVE" if stopped else "Safety armed")
+
+    def _discard_active_voice(self) -> None:
+        self._ptt_held = False
+        session_id, self._voice_session_id = self._voice_session_id, None
+        if self._capture is not None:
+            try:
+                self._capture.stop()
+            except AudioCaptureError:
+                pass
+            self._capture = None
+        self.mic_button.configure(text="Hold to talk")
+        self.voice_state.set("Voice stopped by emergency lock")
+        if session_id is not None:
+            self._background(
+                "voice_stop",
+                lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
+            )
 
     def show_activity(self) -> None:
         self._background("activity", lambda: self.client.request("/v1/system/activity"))
