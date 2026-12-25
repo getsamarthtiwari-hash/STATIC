@@ -21,10 +21,17 @@
 - Conversation API: explicit save/upsert, list, retrieve, and deletion.
 - Storage is disabled by default; no automatic chat persistence or model-output memory writes occur.
 
+## Phase 4 components
+- Web Hunter: optional external search adapter, disabled by default; fixed search host, HTTPS-only public result URLs, no automatic page fetching.
+- File Hunter: read-only text search under explicit local roots, with extension, traversal, size, and result bounds.
+- Specialist agents: web research and local file search; each returns provenance-bearing source records.
+- Agent Manager: selects requested agents, bounds concurrency and time, and isolates failures.
+- Research API: exposes agent availability and source-backed results without adding tool execution.
+
 ## Trust boundaries
 The model provider is untrusted. Its output is plain text and is not interpreted as executable instructions. The coordinator has no general-purpose shell, Python execution, or filesystem adapter. The policy engine returns a decision only; no code path in these phases turns an approval into an OS action.
 
-User-supplied messages cannot create a system role. Saved conversation history accepts only user/assistant roles. Memory content is user-authored and remains untrusted data: retrieval does not grant permissions, alter policy, or become executable instructions. Prompt text is defense-in-depth, not a security boundary; actual safety comes from not exposing execution tools.
+User-supplied messages cannot create a system role. Saved conversation history accepts only user/assistant roles. Memory content is user-authored and remains untrusted data: retrieval does not grant permissions, alter policy, or become executable instructions. Web results and local file contents are also untrusted; agents only collect evidence and have no write or execution tools. Prompt text is defense-in-depth, not a security boundary; actual safety comes from not exposing execution tools.
 
 ## Data protection
 Memory is disabled by default. SQLite storage is local and parameterized. POSIX file permissions are restricted where supported; Windows access relies on directory ACLs. The current implementation does not encrypt SQLite data at rest, provide automatic expiry, or sync to cloud services.
