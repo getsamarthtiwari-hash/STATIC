@@ -1,11 +1,8 @@
-"""Small local JARVIS-style desktop console using the Python standard library.
-
-Run with: python -m static_core.ui
-The UI talks only to STATIC's loopback HTTP API and never runs model-generated commands.
-"""
+"""Polished local JARVIS desktop console with explicit push-to-talk controls."""
 
 from __future__ import annotations
 
+import base64
 import json
 import queue
 import threading
@@ -13,6 +10,8 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+
+from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
 
 
 class StaticClient:
@@ -48,8 +47,10 @@ class StaticClient:
 class StaticDesktopApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("STATIC — Local Assistant")
-        self.root.geometry("920x680")
+        self.root.title("STATIC | Private Intelligence")
+        self.root.geometry("1120x780")
+        self.root.minsize(860, 620)
+        self.root.configure(background="#0b1020")
         self.client = StaticClient()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.history: list[dict[str, str]] = []
@@ -59,77 +60,214 @@ class StaticDesktopApp:
         self.desktop_app_var = tk.StringVar(value="calculator")
         self.generation = 0
         self.busy = False
+        self.safety_stopped = False
+        self._ptt_held = False
+        self._voice_session_id: str | None = None
+        self._capture: MicrophoneCapture | None = None
         self._build()
         self.root.after(100, self._drain_events)
         self.refresh()
 
     def _build(self) -> None:
-        shell = ttk.Frame(self.root, padding=12)
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure("TFrame", background="#0b1020")
+        style.configure("TLabel", background="#0b1020", foreground="#dbe4f0")
+        style.configure("Subtle.TLabel", foreground="#94a3b8")
+        style.configure(
+            "TButton",
+            background="#1e293b",
+            foreground="#e2e8f0",
+            borderwidth=0,
+            padding=(11, 7),
+        )
+        style.map(
+            "TButton",
+            background=[("active", "#334155"), ("disabled", "#172033")],
+            foreground=[("disabled", "#64748b")],
+        )
+        style.configure(
+            "Accent.TButton",
+            background="#2563eb",
+            foreground="#ffffff",
+            font=("Segoe UI Semibold", 10),
+        )
+        style.map("Accent.TButton", background=[("active", "#1d4ed8")])
+        style.configure(
+            "Danger.TButton",
+            background="#7f1d1d",
+            foreground="#ffffff",
+            font=("Segoe UI Semibold", 9),
+        )
+        style.map("Danger.TButton", background=[("active", "#991b1b")])
+        style.configure(
+            "TEntry",
+            fieldbackground="#111b2e",
+            foreground="#e2e8f0",
+            insertcolor="#e2e8f0",
+            padding=9,
+        )
+        style.configure(
+            "TCombobox",
+            fieldbackground="#111b2e",
+            background="#1e293b",
+            foreground="#e2e8f0",
+            arrowcolor="#cbd5e1",
+            padding=6,
+        )
+        style.configure("TCheckbutton", background="#0b1020", foreground="#cbd5e1")
+        style.map("TCheckbutton", background=[("active", "#0b1020")])
+
+        shell = ttk.Frame(self.root, padding=20)
         shell.pack(fill=tk.BOTH, expand=True)
         header = ttk.Frame(shell)
         header.pack(fill=tk.X)
-        ttk.Label(header, text="STATIC", font=("Segoe UI", 20, "bold")).pack(side=tk.LEFT)
-        self.status = tk.StringVar(value="Connecting to local STATIC API…")
-        ttk.Label(header, textvariable=self.status).pack(side=tk.RIGHT)
+        brand = ttk.Frame(header)
+        brand.pack(side=tk.LEFT)
+        ttk.Label(brand, text="STATIC", font=("Segoe UI", 24, "bold")).pack(anchor=tk.W)
+        ttk.Label(
+            brand,
+            text="PRIVATE INTELLIGENCE • RUNNING LOCALLY",
+            style="Subtle.TLabel",
+            font=("Segoe UI", 8, "bold"),
+        ).pack(anchor=tk.W, pady=(1, 0))
+        self.status = tk.StringVar(value="Connecting to your local assistant…")
+        ttk.Label(
+            header, textvariable=self.status, style="Subtle.TLabel", font=("Segoe UI", 9)
+        ).pack(side=tk.RIGHT, anchor=tk.CENTER)
+
         toolbar = ttk.Frame(shell)
-        toolbar.pack(fill=tk.X, pady=(8, 0))
-        ttk.Label(toolbar, text="Model").pack(side=tk.LEFT)
+        toolbar.pack(fill=tk.X, pady=(20, 12))
+        ttk.Label(toolbar, text="MODEL", style="Subtle.TLabel").pack(side=tk.LEFT)
         self.model_box = ttk.Combobox(
-            toolbar, textvariable=self.model_var, state="readonly", width=28
+            toolbar, textvariable=self.model_var, state="readonly", width=25
         )
-        self.model_box.pack(side=tk.LEFT, padx=(6, 6))
-        ttk.Button(toolbar, text="Select", command=self.select_model).pack(side=tk.LEFT)
-        ttk.Label(toolbar, text="App").pack(side=tk.LEFT, padx=(18, 0))
+        self.model_box.pack(side=tk.LEFT, padx=(8, 6))
+        self.model_button = ttk.Button(toolbar, text="Use model", command=self.select_model)
+        self.model_button.pack(side=tk.LEFT)
+        ttk.Label(toolbar, text="WINDOWS APP", style="Subtle.TLabel").pack(
+            side=tk.LEFT, padx=(22, 8)
+        )
         self.desktop_app_box = ttk.Combobox(
             toolbar,
             textvariable=self.desktop_app_var,
             state="readonly",
             values=("calculator", "notepad", "paint"),
-            width=14,
+            width=13,
         )
-        self.desktop_app_box.pack(side=tk.LEFT, padx=(6, 6))
-        ttk.Button(toolbar, text="Preview launch", command=self.preview_desktop).pack(side=tk.LEFT)
-        self.chat = tk.Text(shell, wrap=tk.WORD, state=tk.DISABLED, font=("Segoe UI", 10))
-        self.chat.pack(fill=tk.BOTH, expand=True, pady=(12, 8))
-        controls = ttk.Frame(shell)
-        controls.pack(fill=tk.X)
-        self.entry = ttk.Entry(controls)
-        self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self.desktop_app_box.pack(side=tk.LEFT, padx=(0, 6))
+        self.launch_button = ttk.Button(
+            toolbar, text="Preview launch", command=self.preview_desktop
+        )
+        self.launch_button.pack(side=tk.LEFT)
+
+        conversation = ttk.Frame(shell)
+        conversation.pack(fill=tk.BOTH, expand=True)
+        self.chat = tk.Text(
+            conversation,
+            wrap=tk.WORD,
+            state=tk.DISABLED,
+            font=("Segoe UI", 10),
+            background="#101a2c",
+            foreground="#dbe4f0",
+            insertbackground="#e2e8f0",
+            selectbackground="#1d4ed8",
+            relief=tk.FLAT,
+            padx=18,
+            pady=16,
+            spacing1=3,
+            spacing3=12,
+            borderwidth=0,
+        )
+        scrollbar = ttk.Scrollbar(conversation, orient=tk.VERTICAL, command=self.chat.yview)
+        self.chat.configure(yscrollcommand=scrollbar.set)
+        self.chat.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.chat.tag_configure("speaker_user", foreground="#60a5fa", font=("Segoe UI", 9, "bold"))
+        self.chat.tag_configure(
+            "speaker_static", foreground="#a78bfa", font=("Segoe UI", 9, "bold")
+        )
+        self.chat.tag_configure("speaker_info", foreground="#34d399", font=("Segoe UI", 9, "bold"))
+        self.chat.tag_configure("body", foreground="#dbe4f0")
+
+        composer = ttk.Frame(shell)
+        composer.pack(fill=tk.X, pady=(14, 0))
+        self.entry = ttk.Entry(composer, font=("Segoe UI", 11))
+        self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=5)
         self.entry.bind("<Return>", lambda _event: self.send())
-        self.send_button = ttk.Button(controls, text="Send", command=self.send)
-        self.send_button.pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(controls, text="Research", command=self.research).pack(side=tk.LEFT, padx=(8, 0))
+        self.send_button = ttk.Button(
+            composer, text="Send message", style="Accent.TButton", command=self.send
+        )
+        self.send_button.pack(side=tk.LEFT, padx=(10, 0))
+        self.research_button = ttk.Button(
+            composer, text="Research", command=self.research
+        )
+        self.research_button.pack(side=tk.LEFT, padx=(8, 0))
         self.cancel_button = ttk.Button(
-            controls, text="Cancel response", command=self.cancel_display, state=tk.DISABLED
+            composer,
+            text="Cancel",
+            command=self.cancel_display,
+            state=tk.DISABLED,
         )
         self.cancel_button.pack(side=tk.LEFT, padx=(8, 0))
+
+        voice_row = ttk.Frame(shell)
+        voice_row.pack(fill=tk.X, pady=(10, 0))
+        self.mic_button = ttk.Button(
+            voice_row, text="Hold to talk", command=lambda: None
+        )
+        self.mic_button.pack(side=tk.LEFT)
+        self.mic_button.bind("<ButtonPress-1>", self.begin_push_to_talk)
+        self.mic_button.bind("<ButtonRelease-1>", self.end_push_to_talk)
+        ttk.Label(
+            voice_row,
+            text="Microphone is active only while this button is held. Transcripts are not sent automatically.",
+            style="Subtle.TLabel",
+            font=("Segoe UI", 9),
+        ).pack(side=tk.LEFT, padx=(10, 0))
+        self.voice_state = tk.StringVar(value="Voice idle")
+        ttk.Label(voice_row, textvariable=self.voice_state, style="Subtle.TLabel").pack(
+            side=tk.RIGHT
+        )
+
         footer = ttk.Frame(shell)
-        footer.pack(fill=tk.X, pady=(8, 0))
-        ttk.Button(footer, text="Refresh status", command=self.refresh).pack(side=tk.LEFT)
-        ttk.Button(footer, text="Speak last", command=self.speak_last).pack(
+        footer.pack(fill=tk.X, pady=(16, 0))
+        ttk.Button(footer, text="Refresh", command=self.refresh).pack(side=tk.LEFT)
+        self.speak_button = ttk.Button(footer, text="Speak last reply", command=self.speak_last)
+        self.speak_button.pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(footer, text="Activity", command=self.show_activity).pack(
             side=tk.LEFT, padx=(8, 0)
         )
-        ttk.Button(footer, text="Activity log", command=self.show_activity).pack(
-            side=tk.LEFT, padx=(8, 0)
-        )
-        ttk.Button(footer, text="Re-arm", command=self.resume_safety).pack(
-            side=tk.RIGHT, padx=(8, 0)
-        )
-        ttk.Button(footer, text="Emergency stop", command=self.emergency_stop).pack(side=tk.RIGHT)
         ttk.Checkbutton(
             footer, text="Save conversation locally", variable=self.persist_memory
-        ).pack(side=tk.LEFT, padx=(12, 0))
+        ).pack(side=tk.LEFT, padx=(14, 0))
+        ttk.Button(
+            footer, text="Re-arm", command=self.resume_safety
+        ).pack(side=tk.RIGHT, padx=(8, 0))
+        self.emergency_button = ttk.Button(
+            footer, text="Emergency stop", style="Danger.TButton", command=self.emergency_stop
+        )
+        self.emergency_button.pack(side=tk.RIGHT)
         ttk.Label(
             shell,
             text=(
-                "Local API • Model output is text only • "
-                "Desktop actions require separate confirmation"
+                "LOCAL-FIRST  •  MODEL OUTPUT IS TEXT ONLY  •  DESKTOP ACTIONS REQUIRE "
+                "VISIBLE CONFIRMATION  •  MEMORY SAVING IS OFF BY DEFAULT"
             ),
-        ).pack(anchor=tk.W, pady=(8, 0))
+            style="Subtle.TLabel",
+            font=("Segoe UI", 8),
+        ).pack(anchor=tk.W, pady=(14, 0))
 
     def _append(self, speaker: str, text: str) -> None:
         self.chat.configure(state=tk.NORMAL)
-        self.chat.insert(tk.END, f"{speaker}: {text}\n\n")
+        tag = "speaker_user" if speaker == "You" else (
+            "speaker_info" if speaker in {"Research", "Activity"} else "speaker_static"
+        )
+        self.chat.insert(tk.END, f"{speaker}\n", tag)
+        self.chat.insert(tk.END, f"{text}\n\n", "body")
         self.chat.see(tk.END)
         self.chat.configure(state=tk.DISABLED)
 
@@ -137,15 +275,30 @@ class StaticDesktopApp:
         def run() -> None:
             try:
                 self.events.put((kind, operation()))
-            except (URLError, TimeoutError, ValueError, OSError, ImportError, RuntimeError) as exc:
+            except Exception as exc:
                 self.events.put((kind + "_error", str(exc)))
 
-        threading.Thread(target=run, daemon=True).start()
+        threading.Thread(target=run, name=f"static-{kind}", daemon=True).start()
 
     def refresh(self) -> None:
         self._background("status", lambda: self.client.request("/v1/status"))
         self._background("models", lambda: self.client.request("/v1/models"))
         self._background("safety", lambda: self.client.request("/v1/system/safety"))
+        self._background("voice_status", lambda: self.client.request("/v1/voice/status"))
+
+    def _apply_safety_state(self, stopped: bool) -> None:
+        self.safety_stopped = stopped
+        state = tk.DISABLED if stopped else tk.NORMAL
+        for control in (
+            self.send_button,
+            self.research_button,
+            self.launch_button,
+            self.speak_button,
+            self.mic_button,
+            self.model_button,
+        ):
+            control.configure(state=state)
+        self.status.set("EMERGENCY STOP ACTIVE" if stopped else "Safety armed")
 
     def show_activity(self) -> None:
         self._background("activity", lambda: self.client.request("/v1/system/activity"))
@@ -162,12 +315,14 @@ class StaticDesktopApp:
 
     def select_model(self) -> None:
         name = self.model_var.get().strip()
-        if name:
+        if name and not self.safety_stopped:
             self._background(
                 "model", lambda: self.client.request("/v1/models/select", {"name": name})
             )
 
     def preview_desktop(self) -> None:
+        if self.safety_stopped:
+            return
         app_id = self.desktop_app_var.get()
         self._background(
             "desktop_preview",
@@ -175,6 +330,8 @@ class StaticDesktopApp:
         )
 
     def research(self) -> None:
+        if self.safety_stopped:
+            return
         query = self.entry.get().strip()
         if not query and self.history:
             query = next(
@@ -185,10 +342,12 @@ class StaticDesktopApp:
             self._append("Research", "Enter a research question first.")
             return
         self.entry.delete(0, tk.END)
-        self._append("Research query", query)
+        self._append("Research", f"Searching for: {query}")
         self._background("research", lambda: self.client.request("/v1/research", {"query": query}))
 
     def speak_last(self) -> None:
+        if self.safety_stopped:
+            return
         text = next(
             (
                 message["content"]
@@ -202,9 +361,52 @@ class StaticDesktopApp:
             return
         self._background("speak", lambda: self.client.speak(text))
 
+    def begin_push_to_talk(self, _event=None):
+        if self.safety_stopped or self._ptt_held:
+            return "break"
+        self._ptt_held = True
+        self.voice_state.set("Preparing microphone…")
+        self.mic_button.configure(text="Release to stop")
+        self._background("voice_started", lambda: self.client.request("/v1/voice/session/start", {}))
+        return "break"
+
+    def end_push_to_talk(self, _event=None):
+        self._ptt_held = False
+        if self._capture is not None and self._voice_session_id is not None:
+            self._finish_push_to_talk()
+        self.mic_button.configure(text="Hold to talk")
+        return "break"
+
+    def _finish_push_to_talk(self) -> None:
+        capture, self._capture = self._capture, None
+        session_id, self._voice_session_id = self._voice_session_id, None
+        if capture is None or session_id is None:
+            return
+        try:
+            wav_data = capture.stop()
+        except AudioCaptureError as exc:
+            self.voice_state.set("Voice idle")
+            self._append("Voice", str(exc))
+            self._background(
+                "voice_stop", lambda: self.client.request(
+                    f"/v1/voice/session/{session_id}/stop", {}
+                )
+            )
+            return
+        self.voice_state.set("Transcribing locally…")
+        encoded = base64.b64encode(wav_data).decode("ascii")
+        self._background(
+            "voice_transcription",
+            lambda: self.client.request(
+                "/v1/voice/transcribe",
+                {"session_id": session_id, "audio_base64": encoded},
+                timeout=90,
+            ),
+        )
+
     def send(self) -> None:
         prompt = self.entry.get().strip()
-        if not prompt or self.busy:
+        if not prompt or self.busy or self.safety_stopped:
             return
         self.entry.delete(0, tk.END)
         self.history.append({"role": "user", "content": prompt})
@@ -215,20 +417,17 @@ class StaticDesktopApp:
         self.send_button.configure(state=tk.DISABLED)
         self.cancel_button.configure(state=tk.NORMAL)
         messages = list(self.history)
+        session_id = self.session_id
+        persist = bool(self.persist_memory.get())
         self._background(
             f"chat:{generation}",
             lambda: self.client.request(
                 "/v1/assistant/respond",
-                {
-                    "messages": messages,
-                    "session_id": self.session_id,
-                    "persist": self.persist_memory.get(),
-                },
+                {"messages": messages, "session_id": session_id, "persist": persist},
             ),
         )
 
     def cancel_display(self) -> None:
-        # This invalidates the UI result; it does not claim to stop provider inference.
         self.generation += 1
         self.busy = False
         if self.history and self.history[-1]["role"] == "user":
@@ -239,31 +438,49 @@ class StaticDesktopApp:
 
     def emergency_stop(self) -> None:
         if not messagebox.askyesno(
-            "Emergency stop", "Stop permission-gated desktop actions and lock them until re-armed?"
+            "Emergency stop",
+            "Stop protected capabilities and lock them until you explicitly re-arm STATIC?",
         ):
             return
-        self._background(
-            "emergency",
-            lambda: self.client.request("/v1/system/emergency-stop", {}),
-        )
+        self._background("emergency", lambda: self.client.request("/v1/system/emergency-stop", {}))
+
+    def close(self) -> None:
+        self._ptt_held = False
+        if self._capture is not None:
+            try:
+                self._capture.stop()
+            except AudioCaptureError:
+                pass
+            self._capture = None
+        if self._voice_session_id is not None:
+            session_id = self._voice_session_id
+            self._background(
+                "voice_stop",
+                lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
+            )
+            self._voice_session_id = None
+        self.root.destroy()
 
     def _drain_events(self) -> None:
-        while not self.events.empty():
-            kind, value = self.events.get()
+        while True:
+            try:
+                kind, value = self.events.get_nowait()
+            except queue.Empty:
+                break
             if kind == "status":
-                self.status.set(
-                    f"API online • model: {value.get('model', 'unknown')} • "
-                    f"memory: {'on' if value.get('memory_enabled') else 'off'}"
-                )
+                if not self.safety_stopped:
+                    self.status.set(
+                        f"LOCAL API ONLINE  •  {value.get('model', 'model unknown')}  •  "
+                        f"MEMORY {'ON' if value.get('memory_enabled') else 'OFF'}"
+                    )
             elif kind == "status_error":
-                self.status.set("API unavailable — start STATIC first")
+                self.status.set("Local API unavailable — check STATIC startup")
             elif kind == "safety":
-                state = "EMERGENCY STOP ACTIVE" if value.get("emergency_stop") else "Safety armed"
-                self.status.set(state)
+                self._apply_safety_state(bool(value.get("emergency_stop")))
             elif kind == "resume":
-                self.status.set("Safety re-armed")
+                self._apply_safety_state(False)
             elif kind == "activity":
-                self._append("Activity log", json.dumps(value, ensure_ascii=False)[:12000])
+                self._append("Activity", json.dumps(value, ensure_ascii=False)[:12000])
             elif kind == "models":
                 names = [item["name"] for item in value.get("models", [])]
                 self.model_box.configure(values=names)
@@ -272,9 +489,55 @@ class StaticDesktopApp:
                     self.model_var.set(selected)
             elif kind == "model":
                 self.status.set(f"Selected local model: {value.get('selected', '')}")
+            elif kind == "voice_status":
+                if value.get("input_available"):
+                    self.voice_state.set("Push-to-talk ready")
+                elif value.get("output_available"):
+                    self.voice_state.set("Speech output ready • microphone not configured")
+                else:
+                    self.voice_state.set("Voice is disabled")
+            elif kind == "voice_started":
+                session_id = value["session_id"]
+                if not self._ptt_held:
+                    self._background(
+                        "voice_stop",
+                        lambda: self.client.request(
+                            f"/v1/voice/session/{session_id}/stop", {}
+                        ),
+                    )
+                    self.mic_button.configure(text="Hold to talk")
+                    self.voice_state.set("Voice idle")
+                    continue
+                try:
+                    self._capture = MicrophoneCapture()
+                    self._capture.start()
+                    self._voice_session_id = session_id
+                    self.voice_state.set("Recording • release to transcribe")
+                except AudioCaptureError as exc:
+                    self._voice_session_id = session_id
+                    self._append("Voice", str(exc))
+                    self._background(
+                        "voice_stop",
+                        lambda: self.client.request(
+                            f"/v1/voice/session/{session_id}/stop", {}
+                        ),
+                    )
+                    self._voice_session_id = None
+                    self.mic_button.configure(text="Hold to talk")
+                    self.voice_state.set("Voice unavailable")
+            elif kind == "voice_transcription":
+                transcript = value.get("text", "").strip()
+                self.voice_state.set("Push-to-talk ready")
+                if transcript:
+                    self.entry.delete(0, tk.END)
+                    self.entry.insert(0, transcript)
+                    self.entry.focus_set()
+                    self._append("Voice transcript", transcript)
+                else:
+                    self._append("Voice", "No speech was recognized. Try again.")
             elif kind == "desktop_preview":
                 description = value.get("description", "Launch the selected app")
-                if messagebox.askyesno(
+                if not self.safety_stopped and messagebox.askyesno(
                     "Confirm desktop action",
                     f"{description}. STATIC will launch this allowlisted app. Continue?",
                 ):
@@ -299,7 +562,7 @@ class StaticDesktopApp:
                     elif value.get("save_error"):
                         self._append("STATIC", value["save_error"])
                     self.busy = False
-                    self.send_button.configure(state=tk.NORMAL)
+                    self.send_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
                     self.cancel_button.configure(state=tk.DISABLED)
             elif kind.startswith("chat:") and kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1].split("_", 1)[0])
@@ -308,22 +571,25 @@ class StaticDesktopApp:
                     if self.history and self.history[-1]["role"] == "user":
                         self.history.pop()
                     self.busy = False
-                    self.send_button.configure(state=tk.NORMAL)
+                    self.send_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
                     self.cancel_button.configure(state=tk.DISABLED)
             elif kind == "research":
-                self._append("Research results", json.dumps(value, ensure_ascii=False)[:12000])
+                self._append("Research", json.dumps(value, ensure_ascii=False)[:12000])
             elif kind == "speak":
                 self.status.set("Local speech playback finished")
             elif kind == "emergency":
-                self.status.set("Emergency stop active")
+                self._apply_safety_state(True)
             elif kind.endswith("_error"):
+                if kind.startswith("voice_"):
+                    self.voice_state.set("Voice unavailable")
                 self._append("STATIC", f"{kind}: {value}")
         self.root.after(100, self._drain_events)
 
 
 def main() -> None:
     root = tk.Tk()
-    StaticDesktopApp(root)
+    app = StaticDesktopApp(root)
+    root.protocol("WM_DELETE_WINDOW", app.close)
     root.mainloop()
 
 
