@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from static_core.memory import ConversationSave, SQLiteMemoryStore
 from static_core.providers.base import ChatMessage
@@ -21,6 +21,7 @@ class AssistantResult(BaseModel):
     provider: str
     session_id: str | None = None
     saved: bool = False
+    save_error: str | None = None
 
 
 class AssistantService:
@@ -39,20 +40,33 @@ class AssistantService:
             raise AssistantError("Memory is disabled; enable it before saving conversations.")
         result = await self.coordinator.chat(messages)
         saved_session = session_id
+        saved = False
+        save_error = None
         if persist:
             saved_session = session_id or uuid4().hex
             first_user = next(message.content for message in messages if message.role == "user")
-            self.memory_store.save_conversation(
-                ConversationSave(
+            conversation = [
+                message.model_dump() for message in messages
+            ] + [{"role": "assistant", "content": result.content}]
+            try:
+                payload = ConversationSave(
                     session_id=saved_session,
                     title=first_user[:160],
-                    messages=[message.model_dump() for message in messages],
+                    messages=conversation,
                 )
-            )
+            except ValidationError:
+                save_error = (
+                    "The reply or conversation exceeds local memory limits; "
+                    "the response was not saved."
+                )
+            else:
+                self.memory_store.save_conversation(payload)
+                saved = True
         return AssistantResult(
             content=result.content,
             model=result.model,
             provider=result.provider,
             session_id=saved_session,
-            saved=persist,
+            saved=saved,
+            save_error=save_error,
         )
