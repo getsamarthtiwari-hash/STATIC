@@ -52,6 +52,28 @@ async def test_chat_endpoint_validates_payload(client: httpx.AsyncClient) -> Non
 
 
 @pytest.mark.asyncio
+async def test_chat_requires_user_to_speak_last(client: httpx.AsyncClient) -> None:
+    response = await client.post(
+        "/v1/chat", json={"messages": [{"role": "assistant", "content": "I am speaking first"}]}
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_chat_rejects_repeated_roles(client: httpx.AsyncClient) -> None:
+    response = await client.post(
+        "/v1/chat",
+        json={
+            "messages": [
+                {"role": "user", "content": "first"},
+                {"role": "user", "content": "second"},
+            ]
+        },
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_understand_endpoint_returns_heuristic_intent(client: httpx.AsyncClient) -> None:
     response = await client.post("/v1/understand", json={"text": "Help me debug Python code"})
     assert response.status_code == 200
