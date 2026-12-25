@@ -43,16 +43,19 @@ class OllamaProvider:
                 details = item.get("details") or {}
                 if not isinstance(details, dict):
                     details = {}
-                result.append({
-                    "name": item["name"],
-                    "size_bytes": item.get("size"),
-                    "parameter_size": details.get("parameter_size"),
-                    "quantization": details.get("quantization_level"),
-                    "family": details.get("family"),
-                })
+                result.append(
+                    {
+                        "name": item["name"],
+                        "size_bytes": item.get("size"),
+                        "parameter_size": details.get("parameter_size"),
+                        "quantization": details.get("quantization_level"),
+                        "family": details.get("family"),
+                    }
+                )
             return result
         except (KeyError, TypeError, ValueError) as exc:
-            raise ProviderError("The local model service returned an unexpected model list.") from exc
+            message = "The local model service returned an unexpected model list."
+            raise ProviderError(message) from exc
 
     async def chat(
         self, messages: list[ChatMessage], *, model: str | None = None
@@ -69,8 +72,11 @@ class OllamaProvider:
             data = response.json()
             content = data["message"]["content"]
             returned_model = data.get("model", payload["model"])
-            if not isinstance(content, str) or not content.strip() or not isinstance(returned_model, str):
+            valid_content = isinstance(content, str) and bool(content.strip())
+            if not valid_content or not isinstance(returned_model, str):
                 raise ValueError("Invalid model response")
         except (KeyError, TypeError, ValueError) as exc:
-            raise ProviderError("The local model service returned an unexpected response.") from exc
+            raise ProviderError(
+                "The local model service returned an unexpected response."
+            ) from exc
         return ChatResult(content=content, model=returned_model, provider="ollama")
