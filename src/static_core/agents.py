@@ -79,12 +79,29 @@ class AgentManager:
 
     async def run(self, request: ResearchQuery) -> list[AgentOutput]:
         selected: list[SpecialistAgent] = []
-        if request.include_web and "web_research" in self._agents:
-            selected.append(self._agents["web_research"])
-        if request.include_files and "file_search" in self._agents:
-            selected.append(self._agents["file_search"])
-        if not selected:
-            raise ValueError("No requested research agents are enabled.")
+        unavailable: list[AgentOutput] = []
+        if request.include_web:
+            if "web_research" in self._agents:
+                selected.append(self._agents["web_research"])
+            else:
+                unavailable.append(
+                    AgentOutput(
+                        agent="web_research",
+                        status="disabled",
+                        summary="External web research is disabled in configuration.",
+                    )
+                )
+        if request.include_files:
+            if "file_search" in self._agents:
+                selected.append(self._agents["file_search"])
+            else:
+                unavailable.append(
+                    AgentOutput(
+                        agent="file_search",
+                        status="disabled",
+                        summary="No local file-search roots are configured.",
+                    )
+                )
 
         async def execute(agent: SpecialistAgent) -> AgentOutput:
             async with self._semaphore:
@@ -105,4 +122,5 @@ class AgentManager:
                         warnings=["The internal error was withheld to avoid leaking local details."],
                     )
 
-        return await asyncio.gather(*(execute(agent) for agent in selected))
+        completed = await asyncio.gather(*(execute(agent) for agent in selected))
+        return [*completed, *unavailable]
