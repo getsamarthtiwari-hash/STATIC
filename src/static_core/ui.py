@@ -140,7 +140,7 @@ class StaticDesktopApp:
                 )
             elif kind == "status_error":
                 self.status.set("API unavailable — start STATIC first")
-            elif kind.startswith("chat:"):
+            elif kind.startswith("chat:") and not kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1])
                 if generation == self.generation:
                     answer = value.get("content", "")
@@ -149,8 +149,8 @@ class StaticDesktopApp:
                     self.busy = False
                     self.send_button.configure(state=tk.NORMAL)
                     self.cancel_button.configure(state=tk.DISABLED)
-            elif kind.startswith("chat_error:"):
-                generation = int(kind.split(":", 1)[1])
+            elif kind.startswith("chat:") and kind.endswith("_error"):
+                generation = int(kind.split(":", 1)[1].split("_", 1)[0])
                 if generation == self.generation:
                     self._append("STATIC", f"Request failed: {value}")
                     self.busy = False
