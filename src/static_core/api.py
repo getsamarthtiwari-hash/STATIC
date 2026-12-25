@@ -128,7 +128,7 @@ voice_synthesizer = None
 if settings.voice_enabled:
     if settings.voice_model_path:
         try:
-            voice_recognizer = FasterWhisperRecognizer(settings.voice_model_path)
+            voice_recognizer = FasterWhisperRecognizer(settings.voice_model_path, device=settings.voice_device)
         except VoiceError as exc:
             logger.warning("Local speech recognition unavailable: %s", exc)
     try:
