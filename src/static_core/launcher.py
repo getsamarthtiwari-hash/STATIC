@@ -35,7 +35,7 @@ def main() -> None:
     server = uvicorn.Server(
         uvicorn.Config(
             app,
-            host="127.0.0.1",
+            host=settings.host,
             port=settings.port,
             log_level="warning",
             access_log=False,
@@ -44,7 +44,8 @@ def main() -> None:
     api_thread = threading.Thread(target=server.run, name="static-api", daemon=True)
     api_thread.start()
     try:
-        base_url = f"http://127.0.0.1:{settings.port}"
+        url_host = f"[{settings.host}]" if ":" in settings.host else settings.host
+        base_url = f"http://{url_host}:{settings.port}"
         if not _wait_until_ready(server, base_url):
             root = tk.Tk()
             root.withdraw()
