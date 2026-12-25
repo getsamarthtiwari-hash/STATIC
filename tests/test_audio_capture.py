@@ -76,3 +76,23 @@ def test_capture_caps_audio_at_configured_duration():
 def test_capture_rejects_invalid_duration():
     with pytest.raises(ValueError, match="supported sample rate"):
         MicrophoneCapture(max_seconds=0)
+
+
+def test_capture_uses_supported_rate_near_default_microphone_rate(monkeypatch):
+    import sys
+    from types import ModuleType
+
+    class RateStream(FakeStream):
+        def start(self):
+            self.callback(b"\x03\x00" * 441, 441, None, None)
+
+    sounddevice = ModuleType("sounddevice")
+    sounddevice.query_devices = lambda kind: {"default_samplerate": 44100}
+    sounddevice.InputStream = RateStream
+    monkeypatch.setitem(sys.modules, "sounddevice", sounddevice)
+
+    capture = MicrophoneCapture()
+    capture.start()
+    payload = capture.stop()
+    with wave.open(io.BytesIO(payload), "rb") as wav_file:
+        assert wav_file.getframerate() == 44100
