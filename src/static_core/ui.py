@@ -95,10 +95,7 @@ class StaticDesktopApp:
 
     def _build(self) -> None:
         style = ttk.Style(self.root)
-        try:
-            style.theme_use("clam")
-        except tk.TclError:
-            pass
+        style.theme_use("clam")
         style.configure("TFrame", background="#0b1020")
         style.configure("TLabel", background="#0b1020", foreground="#dbe4f0")
         style.configure("Subtle.TLabel", foreground="#94a3b8")
@@ -408,8 +405,8 @@ class StaticDesktopApp:
         if self._capture is not None:
             try:
                 self._capture.stop()
-            except AudioCaptureError:
-                pass
+            except AudioCaptureError as exc:
+                self.voice_state.set(f"Microphone cleanup: {exc}")
             self._capture = None
         self.mic_button.configure(text="Hold to talk")
         self.voice_state.set("Voice stopped by emergency lock")
