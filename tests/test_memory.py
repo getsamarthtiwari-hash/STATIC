@@ -1,5 +1,3 @@
-from uuid import uuid4
-
 import pytest
 from pydantic import ValidationError
 
@@ -20,10 +18,13 @@ def test_memory_create_search_delete_and_export(tmp_path):
 def test_clear_only_removes_memories_not_conversations(tmp_path):
     store = SQLiteMemoryStore(str(tmp_path / "memory.db"))
     record = store.create(MemoryCreate(title="Note", content="Keep this"))
-    store.save_conversation(ConversationSave(
-        session_id="session_1", title="Chat",
-        messages=[{"role": "user", "content": "hello"}],
-    ))
+    store.save_conversation(
+        ConversationSave(
+            session_id="session_1",
+            title="Chat",
+            messages=[{"role": "user", "content": "hello"}],
+        )
+    )
     assert store.clear() == 1
     assert store.get_conversation("session_1") is not None
     assert store.list() == []
@@ -32,9 +33,12 @@ def test_clear_only_removes_memories_not_conversations(tmp_path):
 def test_conversation_round_trip_and_delete(tmp_path):
     store = SQLiteMemoryStore(str(tmp_path / "memory.db"))
     payload = ConversationSave(
-        session_id="chat-1", title="A chat",
-        messages=[{"role": "user", "content": "hello"},
-                  {"role": "assistant", "content": "hi"}],
+        session_id="chat-1",
+        title="A chat",
+        messages=[
+            {"role": "user", "content": "hello"},
+            {"role": "assistant", "content": "hi"},
+        ],
     )
     store.save_conversation(payload)
     assert store.get_conversation("chat-1")["messages"][1]["content"] == "hi"
@@ -45,9 +49,15 @@ def test_conversation_round_trip_and_delete(tmp_path):
 
 def test_rejects_invalid_roles_and_extra_message_fields():
     with pytest.raises(ValidationError):
-        ConversationSave(session_id="s", title="t", messages=[{"role": "system", "content": "x"}])
+        ConversationSave(
+            session_id="s", title="t", messages=[{"role": "system", "content": "x"}]
+        )
     with pytest.raises(ValidationError):
-        ConversationSave(session_id="s", title="t", messages=[{"role": "user", "content": "x", "extra": "y"}])
+        ConversationSave(
+            session_id="s",
+            title="t",
+            messages=[{"role": "user", "content": "x", "extra": "y"}],
+        )
 
 
 def test_rejects_blank_memory_and_invalid_tags():
