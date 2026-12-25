@@ -51,4 +51,4 @@ Windows packaging: run the **Windows desktop package** GitHub Actions workflow m
 - API host: loopback only.
 - Emergency stop: persisted locally until explicitly re-armed.
 
-See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHASE_GATES.md, docs/INTEGRATION.md, and docs/PHASE_6.md through docs/PHASE_8.md.
+See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHASE_GATES.md, docs/INTEGRATION.md, docs/PACKAGED_WINDOWS.md, and docs/PHASE_6.md through docs/PHASE_8.md.
