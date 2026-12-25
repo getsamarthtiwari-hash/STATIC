@@ -33,7 +33,7 @@ The chat endpoint forwards messages to configured Ollama. It does not enable mod
 
 ## Phase 5 voice controls
 - Voice is disabled by default; enabling it is an explicit local configuration change.
-- No always-on microphone capture, wake-word listener, background recorder, or audio upload is implemented.
+- Microphone capture is explicit and push-to-talk only: the desktop UI captures while the button is held, then stops on release. No always-on listener, wake word, background recorder, or audio upload is implemented.
 - Input requires an active push-to-talk session and validated PCM WAV, limited to 5 MiB and 30 seconds.
 - Speech recognition loads only a pre-existing local model directory; no model download is triggered.
 - Audio is not persisted as application data; recognizer temporary files are removed after processing.
