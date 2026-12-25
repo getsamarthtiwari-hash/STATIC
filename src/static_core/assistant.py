@@ -45,9 +45,9 @@ class AssistantService:
         if persist:
             saved_session = session_id or uuid4().hex
             first_user = next(message.content for message in messages if message.role == "user")
-            conversation = [
-                message.model_dump() for message in messages
-            ] + [{"role": "assistant", "content": result.content}]
+            conversation = [message.model_dump() for message in messages] + [
+                {"role": "assistant", "content": result.content}
+            ]
             try:
                 payload = ConversationSave(
                     session_id=saved_session,
