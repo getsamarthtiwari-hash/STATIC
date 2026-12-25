@@ -92,7 +92,7 @@ class FasterWhisperRecognizer:
                 from ctranslate2 import get_cuda_device_count
 
                 requested_device = "cuda" if get_cuda_device_count() > 0 else "cpu"
-            except (ImportError, RuntimeError):
+            except Exception:
                 requested_device = "cpu"
 
         if requested_device == "cuda":
