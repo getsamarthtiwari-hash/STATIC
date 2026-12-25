@@ -12,7 +12,7 @@ from static_core.providers.ollama import OllamaProvider
 async def test_ollama_provider_returns_chat_result() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/chat"
-        assert request.read().decode().find('"stream":false') >= 0
+        assert json.loads(request.content)["stream"] is False
         return httpx.Response(
             200,
             json={"model": "test-model", "message": {"content": "Hello from local model"}},
