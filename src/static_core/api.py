@@ -1,14 +1,21 @@
-"""Loopback-only API for local model intelligence and policy evaluation."""
+"""Loopback-only API for local intelligence, opt-in memory, and policy evaluation."""
 
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from uuid import UUID
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from static_core.config import get_settings
 from static_core.coordinator import Coordinator
+from static_core.memory import (
+    ConversationSave,
+    MemoryCreate,
+    MemoryRecord,
+    SQLiteMemoryStore,
+)
 from static_core.model_manager import ModelManager
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.providers.base import ChatMessage, ProviderError
@@ -62,13 +69,25 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.2.0",
-    description="Local-first assistant foundation. No operating-system action execution.",
+    version="0.3.0",
+    description="Local-first assistant. Memory is opt-in; no operating-system action execution.",
     lifespan=lifespan,
 )
 provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
 coordinator = Coordinator(provider=provider, model_manager=model_manager)
+memory_store = (
+    SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
+)
+
+
+def require_memory() -> SQLiteMemoryStore:
+    if memory_store is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Local memory is disabled. Set STATIC_MEMORY_ENABLED=true and restart STATIC.",
+        )
+    return memory_store
 
 
 @app.get("/health")
@@ -77,12 +96,13 @@ async def health() -> dict[str, str]:
 
 
 @app.get("/v1/status")
-async def status() -> dict[str, str]:
+async def status() -> dict[str, object]:
     return {
         "application": settings.app_name,
         "environment": settings.environment,
         "provider": "ollama",
         "model": model_manager.selected_model,
+        "memory_enabled": memory_store is not None,
     }
 
 
@@ -134,6 +154,64 @@ async def chat(payload: ChatInput) -> dict[str, str]:
         logger.error("Coordinator is not configured: %s", exc)
         raise HTTPException(status_code=503, detail="Model provider is not configured.") from exc
     return {"content": result.content, "model": result.model, "provider": result.provider}
+
+
+@app.post("/v1/memory", response_model=MemoryRecord, status_code=201)
+async def create_memory(payload: MemoryCreate) -> MemoryRecord:
+    return require_memory().create(payload)
+
+
+@app.get("/v1/memory", response_model=list[MemoryRecord])
+async def list_memories(
+    query: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> list[MemoryRecord]:
+    return require_memory().list(query=query, limit=limit)
+
+
+@app.delete("/v1/memory/{memory_id}")
+async def delete_memory(memory_id: UUID) -> dict[str, bool]:
+    deleted = require_memory().delete(memory_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Memory entry not found.")
+    return {"deleted": True}
+
+
+@app.delete("/v1/memory")
+async def clear_memories() -> dict[str, int]:
+    return {"deleted": require_memory().clear()}
+
+
+@app.get("/v1/memory/export")
+async def export_memory() -> dict[str, object]:
+    return require_memory().export()
+
+
+@app.post("/v1/conversations", status_code=200)
+async def save_conversation(payload: ConversationSave) -> dict[str, object]:
+    return require_memory().save_conversation(payload)
+
+
+@app.get("/v1/conversations")
+async def list_conversations(
+    limit: int = Query(default=50, ge=1, le=200),
+) -> list[dict[str, str]]:
+    return require_memory().list_conversations(limit=limit)
+
+
+@app.get("/v1/conversations/{session_id}")
+async def get_conversation(session_id: str) -> dict[str, object]:
+    conversation = require_memory().get_conversation(session_id)
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return conversation
+
+
+@app.delete("/v1/conversations/{session_id}")
+async def delete_conversation(session_id: str) -> dict[str, bool]:
+    if not require_memory().delete_conversation(session_id):
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"deleted": True}
 
 
 @app.post("/v1/policy/evaluate", response_model=PolicyDecision)
