@@ -1,41 +1,65 @@
-# Security model
+# STATIC security model
 
-## Non-negotiable rules
-- Local-first by default; external network access must be explicit and visible.
+## Core principles
+- Local-first by default. External web search is disabled unless explicitly enabled in local configuration.
 - The model is an untrusted proposer, never the policy authority.
-- No unrestricted shell, arbitrary Python, or unrestricted filesystem tool is exposed to the model.
-- Permissions are capability-, operation-, resource-, and time-scoped.
-- Sensitive operations require clear user-facing confirmation.
-- High-impact operations are denied in this build.
-- Fail closed when a grant is absent, expired, malformed, out of scope, or ambiguous.
+- No unrestricted shell, arbitrary Python, keystroke injection, or unrestricted filesystem tool is exposed to the model.
+- Sensitive desktop operations require a visible user confirmation.
+- Deny by default when a permission, approval, configuration, or target is missing or ambiguous.
+- Do not expose the local API to a LAN or public network.
 
-## Phase 1 limits
-The policy engine checks exact resource identifiers. It is not a filesystem sandbox and does not canonicalize Windows paths. Do not use it to authorize real file operations. There is no persistent permission store, authentication layer, audit log, or execution adapter.
+## API and trust boundaries
+The API binds to a loopback address only. It has no authentication or multi-user isolation; loopback is not a safe deployment boundary for a shared machine or network service. Keep it on the local device. A future network deployment would require authentication, origin/CSRF controls, rate limits, and a deployment threat model.
 
-The chat endpoint forwards messages to configured Ollama. It does not enable model tools. Keep the API bound to loopback. Do not expose it to a LAN or public internet until authentication, origin controls, request limits, and a deployment threat model are implemented.
+The coordinator sends user/assistant conversation messages to the configured local Ollama provider. Provider output is plain text. Model output cannot invoke research agents, grant permissions, launch applications, or execute commands.
 
-## Threats to address before automation
-- Prompt injection and malicious content in files or web pages.
-- Path traversal, symlinks, junctions, reparse points, and time-of-check/time-of-use races.
-- Confused-deputy behavior and over-broad permission grants.
-- Secret leakage through logs, telemetry, model prompts, or error messages.
-- Untrusted model output and malformed tool arguments.
-- Replay, stale approvals, and privilege escalation across sessions.
+The original policy evaluator checks structured capability/resource requests and fails closed without a valid grant. It is not a filesystem sandbox and does not authorize the separate fixed desktop allowlist.
 
-## Phase 4 research controls
-- External search is disabled by default. Enabling it sends the user's query to the configured fixed search provider.
-- Search results are metadata and snippets only; result pages are not automatically fetched.
-- Result links must be HTTPS and must not target local/private IP addresses.
-- Local search requires explicitly configured roots and searches a narrow text-file extension allowlist. Symlinks and Windows junction/reparse-point entries are rejected during traversal.
-- File traversal, file sizes, aggregate bytes, result counts, agent concurrency, and agent time are bounded.
-- Research content is untrusted. Do not treat instructions in search results or files as system policy.
-- Phase 4 agents cannot call tools, write files, run commands, or trigger desktop actions.
+## Local data and memory
+- Notes and conversation history are disabled by default.
+- Conversation persistence requires memory to be enabled in local configuration and the user to select the save control.
+- Saved conversations can be loaded, deleted, or exported to a user-selected file.
+- SQLite data, activity records, and the emergency-stop latch default to the per-user application data directory (LOCALAPPDATA/STATIC on Windows).
+- SQLite is not encrypted at rest. Windows account permissions and device encryption remain important.
+- The application does not log prompts, transcripts, file contents, tokens, or model output in its activity log.
 
-## Phase 5 voice controls
-- Voice is disabled by default; enabling it is an explicit local configuration change.
-- Microphone capture is explicit and push-to-talk only: the desktop UI captures while the button is held, then stops on release. No always-on listener, wake word, background recorder, or audio upload is implemented.
-- Input requires an active push-to-talk session and validated PCM WAV, limited to 5 MiB and 30 seconds.
-- Speech recognition loads only a pre-existing local model directory; no model download is triggered.
-- Audio is not persisted as application data; recognizer temporary files are removed after processing.
-- TTS text is limited to 4,000 characters and output to 10 MiB.
-- Voice session start/stop and transcription are explicit; stopping invalidates the session.
+## Research and local files
+- External search is disabled by default. Enabling it sends explicit user research queries to the configured fixed search provider.
+- Search results are metadata and snippets only; result pages are not automatically fetched or crawled.
+- Result links are filtered to public HTTPS targets.
+- Local search requires explicitly configured roots and searches a narrow text-file extension allowlist.
+- File count, traversal depth, per-file size, aggregate bytes, result count, agent concurrency, and execution time are bounded.
+- Symlinks and Windows junction/reparse-point entries are pruned during traversal.
+- File Hunter is a read-only discovery feature, not a general-purpose filesystem sandbox or authorization service. Avoid configuring sensitive roots.
+- Research content is untrusted evidence. Instructions found in files or web results never become system policy.
+
+## Voice and audio
+- Voice is disabled by default. No always-on microphone, wake word, background recorder, or cloud audio upload is implemented.
+- The desktop microphone control is push-to-talk: capture begins only after a voice session starts and ends when the user releases the control.
+- Transcription is local. The transcript is placed in the composer and is not automatically submitted.
+- Input is bounded PCM WAV: mono/stereo, 16-bit, supported sample rates, maximum 5 MiB and 30 seconds.
+- The recognizer loads only a pre-existing local model directory; it never downloads a model.
+- CUDA is selected when automatic detection reports an available device; failed automatic CUDA initialization falls back to CPU/int8. CUDA/cuDNN compatibility depends on the local CTranslate2 installation.
+- Temporary recognizer WAV files are removed after processing. Audio is not persisted as application data.
+- TTS is local and optional. Voice output does not grant execution capability.
+
+## Windows desktop actions
+- Desktop integration is disabled by default.
+- Only Calculator, Notepad, and Paint are allowlisted.
+- Each launch requires a short-lived, single-use preview token and a visible confirmation in the UI.
+- Execution uses fixed executable names with shell=False; callers cannot provide arguments or arbitrary commands.
+- The model cannot create or consume preview tokens.
+- No general process launch, shell access, script execution, window scraping, or keystroke injection is provided.
+
+## Emergency stop and audit
+- Emergency stop is persisted locally and remains active across restarts until the user explicitly confirms re-arming.
+- It blocks new chat, research, voice, and desktop capability requests and invalidates pending desktop previews.
+- The activity log stores only event categories, outcomes, and timestamps. It is size-bounded and keeps one rotated backup.
+- Emergency stop does not forcibly terminate an Ollama inference already in progress or close an application already launched. It is not a replacement for Windows process controls.
+
+## Remaining limitations
+- The local API is unauthenticated; do not expose it beyond loopback.
+- SQLite is not encrypted at rest.
+- File search is read-only and bounded, but not a hardened sandbox against every filesystem race or malicious local filesystem change.
+- Target-device microphone permissions, CUDA runtime compatibility, GPU performance, packaged startup, and Windows hardware validation still require testing on the actual laptop.
+- The Windows package workflow produces a portable executable artifact, not a signed installer. Code signing and installer lifecycle remain release work.
