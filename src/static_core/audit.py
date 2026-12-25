@@ -1,4 +1,5 @@
 """Privacy-minimizing local activity log; request content and secrets are never recorded."""
+
 from __future__ import annotations
 
 import json
