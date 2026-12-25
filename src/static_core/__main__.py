@@ -1,4 +1,5 @@
 """Run STATIC using validated loopback-only settings."""
+
 import uvicorn
 
 from static_core.config import get_settings
