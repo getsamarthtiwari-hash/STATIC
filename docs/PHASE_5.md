@@ -23,7 +23,7 @@ Install the optional dependencies with `pip install -e ".[voice,dev]"`. Download
 ## Push-to-talk flow
 1. The client checks voice status and requests a session start after the user presses the microphone control.
 2. The client captures audio only during that explicit session and submits a bounded PCM WAV payload to the transcription endpoint.
-3. A successful transcription consumes the session. The user can also stop the session explicitly; stale session IDs are rejected.
+3. A successful transcription consumes the session. The user can also stop the session explicitly; stale session IDs are rejected. If recognition is already running, stop invalidates the session and discards its eventual result; the underlying CPU worker may finish its bounded inference.
 4. The client may send text to the speech endpoint after the user requests spoken output. Returned WAV bytes are not stored by STATIC.
 
 ## Trust and privacy boundaries
