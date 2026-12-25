@@ -84,7 +84,10 @@ class FasterWhisperRecognizer:
             from faster_whisper import WhisperModel
         except ImportError as exc:
             raise VoiceError("Install the optional local voice dependencies first.") from exc
-        self._model = WhisperModel(str(path), device="cpu", compute_type="int8")
+        try:
+            self._model = WhisperModel(str(path), device="cpu", compute_type="int8")
+        except Exception as exc:
+            raise VoiceError("The local speech model could not be loaded.") from exc
 
     def transcribe(self, wav_data: bytes) -> Transcription:
         validate_wav(wav_data)
