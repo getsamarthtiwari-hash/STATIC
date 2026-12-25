@@ -308,10 +308,18 @@ class StaticDesktopApp:
             state=tk.NORMAL if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
         )
         self.speak_button.configure(
-            state=tk.NORMAL if self.voice_output_available and not self.safety_stopped else tk.DISABLED
+            state=(
+                tk.NORMAL
+                if self.voice_output_available and not self.safety_stopped
+                else tk.DISABLED
+            )
         )
         self.mic_button.configure(
-            state=tk.NORMAL if self.voice_input_available and not self.safety_stopped else tk.DISABLED
+            state=(
+                tk.NORMAL
+                if self.voice_input_available and not self.safety_stopped
+                else tk.DISABLED
+            )
         )
         self.model_button.configure(
             state=tk.NORMAL if self.models_available and not self.safety_stopped else tk.DISABLED
