@@ -21,3 +21,12 @@ The chat endpoint forwards messages to configured Ollama. It does not enable mod
 - Secret leakage through logs, telemetry, model prompts, or error messages.
 - Untrusted model output and malformed tool arguments.
 - Replay, stale approvals, and privilege escalation across sessions.
+
+## Phase 4 research controls
+- External search is disabled by default. Enabling it sends the user's query to the configured fixed search provider.
+- Search results are metadata and snippets only; result pages are not automatically fetched.
+- Result links must be HTTPS and must not target local/private IP addresses.
+- Local search requires explicitly configured roots and searches a narrow text-file extension allowlist.
+- File traversal, file sizes, aggregate bytes, result counts, agent concurrency, and agent time are bounded.
+- Research content is untrusted. Do not treat instructions in search results or files as system policy.
+- Phase 4 agents cannot call tools, write files, run commands, or trigger desktop actions.
