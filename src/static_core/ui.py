@@ -168,9 +168,7 @@ class StaticDesktopApp:
             return
         self.entry.delete(0, tk.END)
         self._append("Research query", query)
-        self._background(
-            "research", lambda: self.client.request("/v1/research", {"query": query})
-        )
+        self._background("research", lambda: self.client.request("/v1/research", {"query": query}))
 
     def speak_last(self) -> None:
         text = next(
