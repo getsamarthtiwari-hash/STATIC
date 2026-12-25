@@ -194,6 +194,7 @@ def test_voice_auto_uses_cpu_when_cuda_is_unavailable(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "ctranslate2", ctranslate_module)
 
     recognizer = FasterWhisperRecognizer(str(tmp_path), device="auto")
+    recognizer.ensure_loaded()
     assert recognizer.device == "cpu"
     assert recognizer.compute_type == "int8"
     assert calls == [{"device": "cpu", "compute_type": "int8"}]
