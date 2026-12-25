@@ -18,7 +18,7 @@ STATIC_VOICE_ENABLED=false
 STATIC_VOICE_MODEL_PATH=
 ```
 
-Install the optional dependencies with `pip install -e ".[voice,dev]"`. Download and place a compatible faster-whisper model locally before setting the model path. Speech recognition currently uses CPU/int8 for predictable local execution. TTS uses the locally installed system voice engine.
+Install the optional dependencies with `pip install -e ".[voice,desktop,dev]"`. Download and place a compatible faster-whisper model locally before setting the model path. Speech recognition currently uses CPU/int8 for predictable local execution. TTS uses the locally installed system voice engine.
 
 ## Push-to-talk flow
 1. The client checks voice status and requests a session start after the user presses the microphone control.
