@@ -39,6 +39,7 @@ class VoiceStatus(BaseModel):
     output_available: bool
     capture_mode: str = "push_to_talk"
     audio_retention: bool = False
+    recognition_device: str | None = None
 
 
 class SpeechRecognizer(Protocol):
@@ -76,7 +77,7 @@ def validate_wav(data: bytes, *, max_seconds: int = 30) -> None:
 class FasterWhisperRecognizer:
     """Offline recognizer; accepts only an already-present local model directory."""
 
-    def __init__(self, model_path: str) -> None:
+    def __init__(self, model_path: str, *, device: str = "auto") -> None:
         path = Path(model_path).expanduser()
         if not path.is_dir():
             raise VoiceError("The configured local speech model directory is unavailable.")
@@ -84,10 +85,39 @@ class FasterWhisperRecognizer:
             from faster_whisper import WhisperModel
         except ImportError as exc:
             raise VoiceError("Install the optional local voice dependencies first.") from exc
+
+        requested_device = device
+        if requested_device == "auto":
+            try:
+                from ctranslate2 import get_cuda_device_count
+
+                requested_device = "cuda" if get_cuda_device_count() > 0 else "cpu"
+            except (ImportError, RuntimeError):
+                requested_device = "cpu"
+
+        if requested_device == "cuda":
+            try:
+                self._model = WhisperModel(str(path), device="cuda", compute_type="float16")
+                self.device = "cuda"
+                self.compute_type = "float16"
+                return
+            except Exception as exc:
+                if device != "auto":
+                    raise VoiceError("CUDA speech recognition could not be initialized.") from exc
+                try:
+                    self._model = WhisperModel(str(path), device="cpu", compute_type="int8")
+                except Exception as fallback_exc:
+                    raise VoiceError("The local speech model could not be loaded.") from fallback_exc
+                self.device = "cpu"
+                self.compute_type = "int8"
+                return
+
         try:
             self._model = WhisperModel(str(path), device="cpu", compute_type="int8")
         except Exception as exc:
             raise VoiceError("The local speech model could not be loaded.") from exc
+        self.device = "cpu"
+        self.compute_type = "int8"
 
     def transcribe(self, wav_data: bytes) -> Transcription:
         validate_wav(wav_data)
@@ -160,6 +190,7 @@ class VoiceController:
             enabled=self._recognizer is not None or self._synthesizer is not None,
             input_available=self._recognizer is not None,
             output_available=self._synthesizer is not None,
+            recognition_device=getattr(self._recognizer, "device", None),
         )
 
     async def start(self) -> VoiceSession:
