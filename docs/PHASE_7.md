@@ -1,11 +1,13 @@
 # Phase 7 — JARVIS Interface and Experience
 
 ## Delivered
-- Standard-library Windows-compatible desktop console (run with python -m static_core.ui).
+- Windows-compatible desktop console (run with `python -m static_core.launcher` or the installed `static` command).
 - Local API chat, model discovery/selection, status refresh, and in-session chat history.
 - Explicit research requests through the bounded agent API.
 - Allowlisted desktop application preview and visible confirmation before launch.
-- Optional local text-to-speech playback through the voice API and Windows playback support.\n- Explicit hold-to-talk microphone capture through the optional sounddevice adapter; release ends capture and places the local transcript in the composer without submitting it.\n- Dark, high-contrast desktop styling, conversation tags, scrollable chat, and a one-click launcher that starts and stops the loopback API with the UI.
+- Optional local text-to-speech playback through the voice API and Windows playback support.
+- Explicit hold-to-talk microphone capture through the optional sounddevice adapter; release ends capture and places the local transcript in the composer without submitting it.
+- Dark, high-contrast desktop styling, conversation tags, scrollable chat, and a one-click launcher that starts and stops the loopback API with the UI.
 - Response-display cancellation and an unchecked "Save conversation locally" control.
 - Emergency-stop and explicit re-arm controls, plus a recent activity-log view.
 - No hidden microphone capture, background listening, model-generated tool execution, or automatic memory writes.
