@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import threading
 import time
 from urllib.error import URLError
@@ -14,13 +13,14 @@ import uvicorn
 from static_core.api import app
 from static_core.ui import StaticDesktopApp
 
-logger = logging.getLogger("static.launcher")
-
 
 def _wait_until_ready(server: uvicorn.Server, timeout_seconds: float = 20.0) -> bool:
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline and not server.should_exit:
         try:
+            if not server.started:
+                time.sleep(0.1)
+                continue
             with urlopen("http://127.0.0.1:8765/health", timeout=0.5) as response:
                 if response.status == 200:
                     return True
@@ -48,8 +48,8 @@ def main() -> None:
                 "STATIC's local API did not become ready. Check whether port 8765 is already in use."
             )
         root = tk.Tk()
-        StaticDesktopApp(root)
-        root.protocol("WM_DELETE_WINDOW", root.destroy)
+        desktop = StaticDesktopApp(root)
+        root.protocol("WM_DELETE_WINDOW", desktop.close)
         root.mainloop()
     finally:
         server.should_exit = True
