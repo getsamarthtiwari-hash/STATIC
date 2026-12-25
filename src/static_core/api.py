@@ -68,6 +68,13 @@ class ChatInput(BaseModel):
         return self
 
 
+class AssistantRespondInput(ChatInput):
+    session_id: str | None = Field(
+        default=None, min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$"
+    )
+    persist: bool = False
+
+
 class ModelSelectionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=200)
@@ -207,6 +214,21 @@ async def chat(payload: ChatInput) -> dict[str, str]:
         logger.error("Coordinator is not configured: %s", exc)
         raise HTTPException(status_code=503, detail="Model provider is not configured.") from exc
     return {"content": result.content, "model": result.model, "provider": result.provider}
+
+
+@app.post("/v1/assistant/respond")
+async def assistant_respond(payload: AssistantRespondInput) -> dict[str, object]:
+    try:
+        result = await assistant_service.respond(
+            payload.messages,
+            session_id=payload.session_id,
+            persist=payload.persist,
+        )
+    except AssistantError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return result.model_dump()
 
 
 @app.get("/v1/voice/status")
@@ -386,6 +408,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
     if request.method in {"POST", "PUT", "DELETE"}:
         event = (
             "chat_request" if path == "/v1/chat" else
+            "assistant_request" if path == "/v1/assistant/respond" else
             "research_request" if path == "/v1/research" else
             "voice_request" if path.startswith("/v1/voice/") else
             "desktop_request" if path.startswith("/v1/desktop/") else
