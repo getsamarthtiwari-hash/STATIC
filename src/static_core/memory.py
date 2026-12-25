@@ -137,6 +137,19 @@ class SQLiteMemoryStore:
                 ).fetchall()
         return [self._memory(row) for row in rows]
 
+    def update(self, memory_id: UUID, payload: MemoryCreate) -> MemoryRecord | None:
+        now = self._now()
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE memories SET title = ?, content = ?, tags = ?, updated_at = ?
+                WHERE id = ?""",
+                (payload.title, payload.content, json.dumps(payload.tags), now, str(memory_id)),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = db.execute("SELECT * FROM memories WHERE id = ?", (str(memory_id),)).fetchone()
+        return self._memory(row)
+
     def delete(self, memory_id: UUID) -> bool:
         with self._connect() as db:
             cursor = db.execute("DELETE FROM memories WHERE id = ?", (str(memory_id),))
