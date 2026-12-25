@@ -6,6 +6,10 @@ on:
     branches: ["work/premium-experience"]
     tags: ["v*"]
 
+concurrency:
+  group: windows-package-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
