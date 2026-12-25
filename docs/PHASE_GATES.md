@@ -1,16 +1,21 @@
-# Phase gates
+# Phase acceptance gates
 
-A phase is complete only when its acceptance criteria are implemented, documented, and covered by automated tests. Tests are part of development; dedicated end-to-end testing on the target Windows laptop is deferred until all eight phases are implemented.
+A phase is accepted only when implementation, documentation, automated tests, and CI are complete. Target Windows hardware validation is a final integration activity after all phases are implemented.
 
-| Phase | Scope | Exit criteria |
+| Phase | Scope | Acceptance gate |
 |---|---|---|
-| 1. Core foundation | API, coordinator, provider boundary, configuration, policy, tests, CI | Stable contracts; local provider adapter; fail-closed policy; loopback default; automated tests and CI |
-| 2. Local AI intelligence | Ollama, model selection, prompt management, request handling | Local model discovery and exact selection; provider health; trusted prompt; conservative intent hints; robust errors; no model-controlled tools |
-| 3. Memory and personalization | Opt-in local memory and conversation history | Explicit consent; local encryption/storage design; export/deletion; retention controls; privacy tests |
-| 4. Research and multi-agent | Cited web research, File Hunter, specialist agents | Source provenance; untrusted-content isolation; read-only allowlists; bounded orchestration, timeouts, and budgets |
-| 5. Voice intelligence | Speech input/output | Voice disabled by default; explicit push-to-talk session lifecycle; local processing; bounded audio; stop controls; no always-on capture or audio retention |
-| 6. Windows desktop integration | Permission-gated app/window/file/system workflows | Narrow adapters; canonical path validation; per-action previews; explicit approval; no unrestricted shell |
-| 7. JARVIS interface and experience | Desktop UI, task/model managers, settings, activity log | Accessible UI states; transparent activity; cancellable tasks; settings persistence; no hidden recording |
-| 8. Security, integration, and optimization | Audit, emergency stop, recovery, packaging, performance | Threat-model review; audit trail; emergency stop; regression suite; safe recovery; packaging and hardware validation |
+| 1 | Core foundation | Typed contracts, loopback API, provider boundary, fail-closed policy, CI |
+| 2 | Local AI intelligence | Local model discovery/selection, trusted prompt, bounded requests |
+| 3 | Memory | Opt-in storage, explicit save/search/export/delete, privacy tests |
+| 4 | Research agents | Read-only allowlists, provenance, bounded concurrency/time |
+| 5 | Voice | Opt-in local recognition/synthesis, explicit session lifecycle, bounded audio |
+| 6 | Desktop integration | Fixed app allowlist, preview, one-time confirmation, no shell |
+| 7 | Interface | Local desktop chat, status, response cancellation semantics, emergency-stop affordance |
+| 8 | Security/integration | Persistent emergency stop, route blocking, audit metadata, recovery tests |
 
-No phase is declared complete solely because a demo works. Hardware-specific model selection and performance validation happen on the target laptop after implementation is ready.
+## Global constraints
+- The model is never an authorization authority.
+- High-impact actions remain denied.
+- No automatic memory writes, hidden recording, or unrestricted operating-system control.
+- The API remains loopback-only until authentication is designed and reviewed.
+- Automated tests/CI run during development; target-machine validation is deferred until the eight phases are implemented.
