@@ -323,9 +323,12 @@ class StaticDesktopApp:
 
     def _append(self, speaker: str, text: str) -> None:
         self.chat.configure(state=tk.NORMAL)
-        tag = "speaker_user" if speaker == "You" else (
-            "speaker_info" if speaker in {"Research", "Activity"} else "speaker_static"
-        )
+        if speaker == "You":
+            tag = "speaker_user"
+        elif speaker in {"Research", "Activity"}:
+            tag = "speaker_info"
+        else:
+            tag = "speaker_static"
         self.chat.insert(tk.END, f"{speaker}\n", tag)
         self.chat.insert(tk.END, f"{text}\n\n", "body")
         self.chat.see(tk.END)
