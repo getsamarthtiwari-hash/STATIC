@@ -28,7 +28,7 @@ This branch provides a local API, typed contracts, an Ollama provider adapter, a
     Copy-Item .env.example .env
     pytest
     ruff check .
-    uvicorn static_core.api:app --host 127.0.0.1 --port 8765
+    python -m static_core
 
 OpenAPI docs: http://127.0.0.1:8765/docs
 
