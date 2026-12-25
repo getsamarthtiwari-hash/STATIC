@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from pydantic import ValidationError
 
@@ -37,5 +39,5 @@ def test_default_data_paths_are_scoped_to_user_data_directory(monkeypatch, tmp_p
     from static_core.config import _user_data_dir
 
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    if __import__("os").name != "nt":
+    if os.name != "nt":
         assert _user_data_dir() == tmp_path / "STATIC"
