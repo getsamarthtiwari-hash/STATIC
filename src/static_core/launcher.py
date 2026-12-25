@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 import tkinter as tk
+from tkinter import messagebox
 from urllib.error import URLError
 from urllib.request import urlopen
 
@@ -45,9 +46,15 @@ def main() -> None:
     try:
         base_url = f"http://127.0.0.1:{settings.port}"
         if not _wait_until_ready(server, base_url):
-            raise RuntimeError(
-                "STATIC's local API did not start. Check whether its configured port is in use."
+            root = tk.Tk()
+            root.withdraw()
+            messagebox.showerror(
+                "STATIC could not start",
+                "The local API did not become ready. Check whether the configured port "
+                "is already in use, then restart STATIC.",
             )
+            root.destroy()
+            return
         root = tk.Tk()
         desktop = StaticDesktopApp(root, client=StaticClient(base_url))
         root.protocol("WM_DELETE_WINDOW", desktop.close)
