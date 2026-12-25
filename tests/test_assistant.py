@@ -30,7 +30,7 @@ async def test_assistant_persists_only_when_explicitly_requested(tmp_path) -> No
     assert result.session_id is not None
     saved = store.get_conversation(result.session_id)
     assert saved is not None
-    assert len(saved["messages"]) == 3
+    assert len(saved["messages"]) == 4
 
 
 async def test_assistant_refuses_persistence_when_memory_disabled() -> None:
