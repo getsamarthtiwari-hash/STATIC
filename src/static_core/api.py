@@ -22,6 +22,12 @@ from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.providers.base import ChatMessage, ProviderError
 from static_core.providers.ollama import OllamaProvider
 from static_core.request_router import RequestUnderstanding
+from static_core.research import (
+    DuckDuckGoSearchBackend,
+    FileHunter,
+    ResearchQuery,
+    WebHunter,
+)
 from static_core.voice import (
     AudioInput,
     FasterWhisperRecognizer,
@@ -29,12 +35,6 @@ from static_core.voice import (
     SpeakInput,
     VoiceController,
     VoiceError,
-)
-from static_core.research import (
-    DuckDuckGoSearchBackend,
-    FileHunter,
-    ResearchQuery,
-    WebHunter,
 )
 
 settings = get_settings()
