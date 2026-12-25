@@ -27,7 +27,8 @@ class ModelManager:
         return self._selected_model
 
     async def list_models(self) -> list[ModelInfo]:
-        return await self._provider.list_models()
+        raw_models = await self._provider.list_models()
+        return [ModelInfo.model_validate(item) for item in raw_models]
 
     async def select_model(self, name: str) -> str:
         if not name or len(name) > 200:
