@@ -171,6 +171,8 @@ class StaticDesktopApp:
                 generation = int(kind.split(":", 1)[1].split("_", 1)[0])
                 if generation == self.generation:
                     self._append("STATIC", f"Request failed: {value}")
+                    if self.history and self.history[-1]["role"] == "user":
+                        self.history.pop()
                     self.busy = False
                     self.send_button.configure(state=tk.NORMAL)
                     self.cancel_button.configure(state=tk.DISABLED)
