@@ -198,3 +198,19 @@ def test_voice_auto_uses_cpu_when_cuda_is_unavailable(monkeypatch, tmp_path):
     assert recognizer.device == "cpu"
     assert recognizer.compute_type == "int8"
     assert calls == [{"device": "cpu", "compute_type": "int8"}]
+
+
+@pytest.mark.asyncio
+async def test_voice_session_loads_local_model_before_recording():
+    class LazyRecognizer(FakeRecognizer):
+        loaded = False
+
+        def ensure_loaded(self):
+            self.loaded = True
+
+    recognizer = LazyRecognizer()
+    controller = VoiceController(recognizer)
+    assert controller.status.model_loaded is False
+    await controller.start()
+    assert recognizer.loaded is True
+    assert controller.status.model_loaded is True
