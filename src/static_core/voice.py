@@ -107,7 +107,9 @@ class FasterWhisperRecognizer:
                 try:
                     self._model = WhisperModel(str(path), device="cpu", compute_type="int8")
                 except Exception as fallback_exc:
-                    raise VoiceError("The local speech model could not be loaded.") from fallback_exc
+                    raise VoiceError(
+                        "The local speech model could not be loaded."
+                    ) from fallback_exc
                 self.device = "cpu"
                 self.compute_type = "int8"
                 return
