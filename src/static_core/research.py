@@ -69,7 +69,8 @@ class _DuckDuckGoParser(HTMLParser):
             self._current = {"url": values.get("href") or "", "title": ""}
             self._capture = "title"
         elif tag in {"a", "div", "td"} and "result__snippet" in classes:
-            if self._current is not None:
+            if self.results:
+                self._current = self.results[-1]
                 self._capture = "snippet"
 
     def handle_data(self, data: str) -> None:
@@ -82,8 +83,9 @@ class _DuckDuckGoParser(HTMLParser):
             self.results.append(self._current)
             self._current = None
             self._capture = None
-        elif tag in {"div", "td"} and self._capture == "snippet":
+        elif tag in {"a", "div", "td"} and self._capture == "snippet":
             self._capture = None
+            self._current = None
 
 
 def _safe_public_https_url(raw_url: str) -> str | None:
