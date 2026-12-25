@@ -275,9 +275,9 @@ class StaticDesktopApp:
             footer, text="Save conversation locally", variable=self.persist_memory
         )
         self.memory_checkbox.pack(side=tk.LEFT, padx=(14, 0))
-        ttk.Button(
-            footer, text="Re-arm", command=self.resume_safety
-        ).pack(side=tk.RIGHT, padx=(8, 0))
+        ttk.Button(footer, text="Re-arm", command=self.resume_safety).pack(
+            side=tk.RIGHT, padx=(8, 0)
+        )
         self.emergency_button = ttk.Button(
             footer, text="Emergency stop", style="Danger.TButton", command=self.emergency_stop
         )
