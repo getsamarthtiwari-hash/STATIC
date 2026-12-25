@@ -43,7 +43,12 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Build per-user Windows installer
-        run: '& "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer\STATIC.iss'
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) {
+            $compiler = Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"
+          }
+          & $compiler installer\STATIC.iss
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
