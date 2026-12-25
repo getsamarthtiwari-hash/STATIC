@@ -1,8 +1,8 @@
 """Environment-backed application settings."""
 
+import os
 from functools import lru_cache
 from ipaddress import ip_address
-import os
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
