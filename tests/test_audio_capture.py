@@ -56,3 +56,23 @@ def test_capture_rejects_empty_audio():
     capture.start()
     with pytest.raises(AudioCaptureError, match="No microphone audio"):
         capture.stop()
+
+
+def test_capture_caps_audio_at_configured_duration():
+    class LongStream(FakeStream):
+        def start(self):
+            self.callback(b"\x02\x00" * 20000, 20000, None, None)
+
+    capture = MicrophoneCapture(
+        stream_factory=lambda **kwargs: LongStream(**kwargs),
+        max_seconds=1,
+    )
+    capture.start()
+    payload = capture.stop()
+    with wave.open(io.BytesIO(payload), "rb") as wav_file:
+        assert wav_file.getnframes() == 16000
+
+
+def test_capture_rejects_invalid_duration():
+    with pytest.raises(ValueError, match="supported sample rate"):
+        MicrophoneCapture(max_seconds=0)
