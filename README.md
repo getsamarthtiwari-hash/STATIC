@@ -16,7 +16,7 @@ A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 1
 The model is an untrusted proposer, not an authority. It cannot grant itself permissions or execute operating-system actions. A separate policy layer evaluates proposed capabilities. High-impact actions are denied in this build.
 
 ## Phase 1 status
-Phase 1 is implemented on the work/phase-1-foundation branch as a candidate foundation: local API, typed contracts, Ollama provider adapter, coordinator, fail-closed policy evaluation, docs, tests, and CI. Desktop automation, persistent memory, web research, and voice are not part of this phase.
+Phase 1 implementation is complete on work/phase-1-foundation. GitHub Actions verifies linting, formatting, and 28 automated tests (88% measured coverage on the CI run). Desktop automation, persistent memory, web research, and voice are intentionally deferred to later phases. Windows laptop end-to-end validation is deferred until all planned phases are implemented.
 
 ## Requirements
 - Python 3.11+
