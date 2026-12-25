@@ -114,6 +114,8 @@ class StaticDesktopApp:
         # This invalidates the UI result; it does not claim to stop provider inference.
         self.generation += 1
         self.busy = False
+        if self.history and self.history[-1]["role"] == "user":
+            self.history.pop()
         self.send_button.configure(state=tk.NORMAL)
         self.cancel_button.configure(state=tk.DISABLED)
         self._append("STATIC", "Response hidden. The local provider request may still finish.")
@@ -147,11 +149,13 @@ class StaticDesktopApp:
                     self.busy = False
                     self.send_button.configure(state=tk.NORMAL)
                     self.cancel_button.configure(state=tk.DISABLED)
-            elif kind == "chat_error":
-                self._append("STATIC", f"Request failed: {value}")
-                self.busy = False
-                self.send_button.configure(state=tk.NORMAL)
-                self.cancel_button.configure(state=tk.DISABLED)
+            elif kind.startswith("chat_error:"):
+                generation = int(kind.split(":", 1)[1])
+                if generation == self.generation:
+                    self._append("STATIC", f"Request failed: {value}")
+                    self.busy = False
+                    self.send_button.configure(state=tk.NORMAL)
+                    self.cancel_button.configure(state=tk.DISABLED)
             elif kind == "emergency":
                 self.status.set("Emergency stop active")
             elif kind.endswith("_error"):
