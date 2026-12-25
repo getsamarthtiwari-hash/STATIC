@@ -5,8 +5,8 @@ from static_core.providers.base import ChatMessage, ChatResult
 
 
 class FakeProvider:
-    async def chat(self, messages: list[ChatMessage]) -> ChatResult:
-        return ChatResult(content="test response", model="fake", provider="fake")
+    async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> ChatResult:
+        return ChatResult(content="test response", model=model or "fake", provider="fake")
 
 
 @pytest.mark.asyncio
