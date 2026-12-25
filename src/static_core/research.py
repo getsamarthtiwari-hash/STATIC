@@ -158,14 +158,16 @@ class FileHunter:
         self,
         roots: Iterable[str | Path],
         *,
-        max_files: int = 500,
-        max_file_bytes: int = 512_000,
-        max_depth: int = 8,
+        max_files: int = 100,
+        max_file_bytes: int = 256_000,
+        max_depth: int = 6,
+        max_total_bytes: int = 10_000_000,
     ) -> None:
         self._roots = tuple(Path(root).expanduser().resolve() for root in roots if str(root).strip())
         self._max_files = max_files
         self._max_file_bytes = max_file_bytes
         self._max_depth = max_depth
+        self._max_total_bytes = max_total_bytes
 
     @property
     def enabled(self) -> bool:
@@ -178,6 +180,7 @@ class FileHunter:
         needle = query.casefold().strip()
         found: list[ResearchSource] = []
         visited = 0
+        total_bytes = 0
         for root_index, root in enumerate(self._roots, start=1):
             if not root.is_dir():
                 continue
@@ -199,8 +202,12 @@ class FileHunter:
                     try:
                         resolved = path.resolve(strict=True)
                         resolved.relative_to(root)
-                        if not resolved.is_file() or resolved.stat().st_size > self._max_file_bytes:
+                        size = resolved.stat().st_size
+                        if not resolved.is_file() or size > self._max_file_bytes:
                             continue
+                        total_bytes += size
+                        if total_bytes > self._max_total_bytes:
+                            return found
                         content = resolved.read_text(encoding="utf-8", errors="replace")
                     except (OSError, RuntimeError, ValueError):
                         continue
