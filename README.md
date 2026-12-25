@@ -1,20 +1,22 @@
 # STATIC
 
-A local-first, privacy-conscious desktop AI assistant for Windows 11.
+A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 11.
 
-## Roadmap
-1. Core foundation: API, coordinator, provider boundary, configuration, policy, tests, and CI.
-2. Local intelligence: opt-in local memory and allowlisted file search.
-3. Research and agents: cited web research and bounded specialist-agent orchestration.
-4. Voice: speech-to-text, text-to-speech, and conversational turn management.
-5. Windows integration and experience: permission-gated desktop workflows and desktop UI.
-6. Security and release readiness: integration, packaging, regression testing, and optimization.
+## Development roadmap
+1. **Core foundation** — API, coordinator, provider boundary, configuration, policy, tests, and CI.
+2. **Local AI intelligence** — Ollama integration, model selection, prompt management, and request understanding.
+3. **Memory and personalization** — opt-in local memory, conversation history, memory search, export, and deletion controls.
+4. **Research and multi-agent system** — cited web research, File Hunter, specialist agents, and bounded orchestration.
+5. **Voice intelligence** — speech-to-text, text-to-speech, interruption handling, and microphone controls.
+6. **Windows desktop integration** — permission-gated application launching, window awareness, and safe file/system workflows.
+7. **JARVIS interface and experience** — desktop UI, chat, voice visualizer, task/model managers, settings, logs, and notifications.
+8. **Security, integration, and optimization** — permission hardening, emergency stop, audit trail, recovery, packaging, performance, and regression coverage.
 
 ## Safety architecture
 The model is an untrusted proposer, not an authority. It cannot grant itself permissions or execute operating-system actions. A separate policy layer evaluates proposed capabilities. High-impact actions are denied in this build.
 
 ## Phase 1 status
-This branch provides a local API, typed contracts, an Ollama provider adapter, and policy evaluation. It does not perform desktop automation, persistent memory, web research, or voice interaction.
+Phase 1 is implemented on the work/phase-1-foundation branch as a candidate foundation: local API, typed contracts, Ollama provider adapter, coordinator, fail-closed policy evaluation, docs, tests, and CI. Desktop automation, persistent memory, web research, and voice are not part of this phase.
 
 ## Requirements
 - Python 3.11+
@@ -28,6 +30,7 @@ This branch provides a local API, typed contracts, an Ollama provider adapter, a
     Copy-Item .env.example .env
     pytest
     ruff check .
+    ruff format --check .
     python -m static_core
 
 OpenAPI docs: http://127.0.0.1:8765/docs
