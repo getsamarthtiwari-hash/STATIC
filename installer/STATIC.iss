@@ -25,7 +25,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "..\dist\STATIC.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dist\.env.example"; DestDir: "{app}"; DestName: ".env"; Flags: onlyifdoesntexist
+Source: "..\dist\.env.example"; DestDir: "{app}"; DestName: ".env"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "..\dist\STATIC-support\README.md"; DestDir: "{app}\Support"; Flags: ignoreversion
 Source: "..\dist\STATIC-support\SECURITY_MODEL.md"; DestDir: "{app}\Support"; Flags: ignoreversion
 
