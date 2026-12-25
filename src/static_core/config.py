@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     voice_model_path: str = ""
     desktop_enabled: bool = False
     activity_log_path: str = Field(default_factory=lambda: str(_user_data_dir() / "activity.jsonl"))
+    emergency_stop_path: str = Field(default_factory=lambda: str(_user_data_dir() / "emergency_stop.flag"))
 
     @field_validator("host")
     @classmethod
