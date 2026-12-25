@@ -41,15 +41,19 @@ async def test_ollama_provider_lists_model_metadata() -> None:
         assert request.url.path == "/api/tags"
         return httpx.Response(
             200,
-            json={"models": [{
-                "name": "qwen2.5:7b",
-                "size": 1234,
-                "details": {
-                    "parameter_size": "7B",
-                    "quantization_level": "Q4_K_M",
-                    "family": "qwen2",
-                },
-            }]},
+            json={
+                "models": [
+                    {
+                        "name": "qwen2.5:7b",
+                        "size": 1234,
+                        "details": {
+                            "parameter_size": "7B",
+                            "quantization_level": "Q4_K_M",
+                            "family": "qwen2",
+                        },
+                    }
+                ]
+            },
         )
 
     client = httpx.AsyncClient(
