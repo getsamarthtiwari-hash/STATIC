@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     voice_enabled: bool = False
     voice_model_path: str = ""
     desktop_enabled: bool = False
+    activity_log_path: str = "data/activity.jsonl"
 
     @field_validator("host")
     @classmethod
