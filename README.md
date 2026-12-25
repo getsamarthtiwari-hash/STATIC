@@ -40,7 +40,7 @@ Hold **Hold to talk** to capture microphone audio. Releasing the button ends cap
 
 OpenAPI docs: http://127.0.0.1:8765/docs
 
-Windows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable `STATIC.exe` artifact; hardware-specific microphone, GPU, and packaging smoke checks are still required on the target laptop.
+Windows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable STATIC.exe and a per-user Windows installer with Start Menu and optional desktop shortcuts. The installer is not code-signed; microphone, GPU, and device-specific validation still require the target laptop.
 
 ## Configuration defaults
 - Memory: disabled; conversation saving is opt-in.
