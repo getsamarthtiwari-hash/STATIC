@@ -3,6 +3,7 @@
 Only explicitly submitted user content is persisted. Model outputs are never
 automatically promoted into durable memory.
 """
+
 from __future__ import annotations
 
 import json
@@ -107,8 +108,11 @@ class SQLiteMemoryStore:
     @staticmethod
     def _memory(row: sqlite3.Row) -> MemoryRecord:
         return MemoryRecord(
-            id=UUID(row["id"]), title=row["title"], content=row["content"],
-            tags=json.loads(row["tags"]), created_at=row["created_at"],
+            id=UUID(row["id"]),
+            title=row["title"],
+            content=row["content"],
+            tags=json.loads(row["tags"]),
+            created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
 
@@ -180,15 +184,18 @@ class SQLiteMemoryStore:
         if row is None:
             return None
         return {
-            "session_id": row["session_id"], "title": row["title"],
-            "messages": json.loads(row["messages"]), "updated_at": row["updated_at"],
+            "session_id": row["session_id"],
+            "title": row["title"],
+            "messages": json.loads(row["messages"]),
+            "updated_at": row["updated_at"],
         }
 
     def list_conversations(self, limit: int = 50) -> list[dict[str, str]]:
         with self._connect() as db:
             rows = db.execute(
                 "SELECT session_id, title, updated_at FROM conversations "
-                "ORDER BY updated_at DESC LIMIT ?", (limit,)
+                "ORDER BY updated_at DESC LIMIT ?",
+                (limit,),
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -205,17 +212,17 @@ class SQLiteMemoryStore:
     def export(self) -> dict[str, object]:
         with self._connect() as db:
             memories = db.execute("SELECT * FROM memories ORDER BY created_at").fetchall()
-            conversations = db.execute(
-                "SELECT * FROM conversations ORDER BY updated_at"
-            ).fetchall()
+            conversations = db.execute("SELECT * FROM conversations ORDER BY updated_at").fetchall()
         return {
             "format_version": 1,
             "exported_at": self._now(),
             "memories": [self._memory(row).model_dump(mode="json") for row in memories],
             "conversations": [
                 {
-                    "session_id": row["session_id"], "title": row["title"],
-                    "messages": json.loads(row["messages"]), "updated_at": row["updated_at"],
+                    "session_id": row["session_id"],
+                    "title": row["title"],
+                    "messages": json.loads(row["messages"]),
+                    "updated_at": row["updated_at"],
                 }
                 for row in conversations
             ],
