@@ -1,0 +1,27 @@
+"""Provider protocol and provider-specific errors."""
+from typing import Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ChatMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    role: str
+    content: str = Field(min_length=1, max_length=32000)
+
+
+class ChatResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    content: str
+    model: str
+    provider: str
+    done: bool = True
+
+
+class ProviderError(RuntimeError):
+    """A safe-to-report model-provider failure."""
+
+
+class ModelProvider(Protocol):
+    async def chat(self, messages: list[ChatMessage]) -> ChatResult:
+        """Generate text only; this interface has no tool execution method."""
