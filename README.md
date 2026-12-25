@@ -15,6 +15,8 @@ A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 1
 ## Safety architecture
 The model is an untrusted proposer, not an authority. It cannot grant itself permissions or execute operating-system actions. The desktop controller accepts only fixed application IDs (Calculator, Notepad, Paint), requires a short-lived preview token and explicit confirmation, and never invokes a shell or caller-supplied command. Memory, web research, voice, and desktop integration are opt-in.
 
+The assistant endpoint connects the chat coordinator to optional conversation persistence. Saving is off by default and requires the UI checkbox plus STATIC_MEMORY_ENABLED=true. The model cannot invoke research or desktop tools.
+
 The API binds to loopback by default. Do not expose it to a network until authentication and a deployment threat model are implemented.
 
 ## Run (PowerShell)
@@ -32,7 +34,7 @@ ruff format --check .
 python -m static_core
 ```
 
-In a second terminal, launch the desktop console with:
+In a second terminal, launch the desktop console:
 
 ```powershell
 python -m static_core.ui
@@ -41,11 +43,11 @@ python -m static_core.ui
 OpenAPI docs: http://127.0.0.1:8765/docs
 
 ## Configuration defaults
-- Memory: disabled.
+- Memory: disabled; conversation saving is opt-in.
 - External web research: disabled.
 - Voice: disabled.
 - Desktop actions: disabled.
 - API host: loopback only.
 - Emergency stop: persisted locally until explicitly re-armed.
 
-See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHASE_GATES.md, and docs/PHASE_6.md through docs/PHASE_8.md.
+See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHASE_GATES.md, docs/INTEGRATION.md, and docs/PHASE_6.md through docs/PHASE_8.md.
