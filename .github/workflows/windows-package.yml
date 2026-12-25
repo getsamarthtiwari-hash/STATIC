@@ -36,12 +36,17 @@ jobs:
           Copy-Item .env.example dist\.env.example
           Copy-Item docs\PACKAGED_WINDOWS.md dist\STATIC-support\README.md
           Copy-Item docs\SECURITY_MODEL.md dist\STATIC-support\SECURITY_MODEL.md
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build per-user Windows installer
+        run: '& "$env:ProgramFiles(x86)\\Inno Setup 6\\ISCC.exe" installer\\STATIC.iss'
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
           name: STATIC-Windows-x64
           path: |
             dist/STATIC.exe
+            dist/STATIC-Setup-0.9.0-x64.exe
             dist/.env.example
             dist/STATIC-support/
           if-no-files-found: error
