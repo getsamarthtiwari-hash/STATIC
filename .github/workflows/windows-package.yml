@@ -1,0 +1,45 @@
+name: Windows desktop package
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install application and packaging dependencies
+        run: python -m pip install -e ".[desktop,voice,build]"
+      - name: Build single-file Windows desktop app
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name STATIC --paths src
+          --collect-all faster_whisper
+          --collect-all ctranslate2
+          --collect-all pyttsx3
+          --collect-all sounddevice
+          --collect-all static_core
+          src/static_core/launcher.py
+      - name: Include configuration template and documentation
+        run: |
+          New-Item -ItemType Directory -Force dist\STATIC-support | Out-Null
+          Copy-Item .env.example dist\STATIC-support\.env.example
+          Copy-Item README.md dist\STATIC-support\README.md
+          Copy-Item docs\SECURITY_MODEL.md dist\STATIC-support\SECURITY_MODEL.md
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: STATIC-Windows-x64
+          path: |
+            dist/STATIC.exe
+            dist/STATIC-support/
+          if-no-files-found: error
