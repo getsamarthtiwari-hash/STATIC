@@ -39,7 +39,7 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Build per-user Windows installer
-        run: '& "$env:ProgramFiles(x86)\\Inno Setup 6\\ISCC.exe" installer\\STATIC.iss'
+        run: '& "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer\STATIC.iss'
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
