@@ -75,9 +75,7 @@ def test_research_query_is_bounded():
 
 
 @pytest.mark.asyncio
-async def test_file_hunter_prunes_windows_reparse_directories_and_files(
-    tmp_path, monkeypatch
-):
+async def test_file_hunter_prunes_windows_reparse_directories_and_files(tmp_path, monkeypatch):
     from static_core import research
 
     root = tmp_path / "root"
