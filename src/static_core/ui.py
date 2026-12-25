@@ -3,6 +3,7 @@
 Run with: python -m static_core.ui
 The UI talks only to STATIC's loopback HTTP API and never runs model-generated commands.
 """
+
 from __future__ import annotations
 
 import json
