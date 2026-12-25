@@ -1,12 +1,12 @@
 """Provider protocol and provider-specific errors."""
-from typing import Protocol
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    role: str
+    role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=32000)
 
 
