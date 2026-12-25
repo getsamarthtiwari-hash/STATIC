@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "llama3.2"
     request_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
+    memory_enabled: bool = False
+    memory_db_path: str = "data/static_memory.db"
 
     @field_validator("host")
     @classmethod
