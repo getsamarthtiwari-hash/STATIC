@@ -28,14 +28,17 @@ class PolicyEngine:
         if grant.granted_at > current_time:
             return PolicyDecision(allowed=False, reason="Permission grant is not active yet.")
         if action.risk is RiskLevel.HIGH:
-            return PolicyDecision(allowed=False, reason="High-impact actions are disabled in this build.")
+            return PolicyDecision(
+                allowed=False, reason="High-impact actions are disabled in this build."
+            )
         if action.capability != grant.capability:
             return PolicyDecision(allowed=False, reason="Capability is outside the grant.")
         if action.operation not in grant.operations:
             return PolicyDecision(allowed=False, reason="Operation is outside the grant.")
         if action.resource not in grant.resource_scope:
             return PolicyDecision(allowed=False, reason="Resource is outside the grant scope.")
-        if grant.requires_confirmation and not confirmed:
+        needs_confirmation = grant.requires_confirmation or action.risk is RiskLevel.MEDIUM
+        if needs_confirmation and not confirmed:
             return PolicyDecision(allowed=False, reason="Explicit user confirmation is required.")
 
         return PolicyDecision(
