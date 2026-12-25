@@ -38,6 +38,8 @@ class StaticDesktopApp:
         self.client = StaticClient()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.history: list[dict[str, str]] = []
+        self.session_id: str | None = None
+        self.persist_memory = tk.BooleanVar(value=False)
         self.generation = 0
         self.busy = False
         self._build()
@@ -69,6 +71,9 @@ class StaticDesktopApp:
         footer.pack(fill=tk.X, pady=(8, 0))
         ttk.Button(footer, text="Refresh status", command=self.refresh).pack(side=tk.LEFT)
         ttk.Button(footer, text="Emergency stop", command=self.emergency_stop).pack(side=tk.RIGHT)
+        ttk.Checkbutton(
+            footer, text="Save conversation locally", variable=self.persist_memory
+        ).pack(side=tk.LEFT, padx=(12, 0))
         ttk.Label(
             shell,
             text=(
@@ -110,7 +115,14 @@ class StaticDesktopApp:
         messages = list(self.history)
         self._background(
             f"chat:{generation}",
-            lambda: self.client.request("/v1/chat", {"messages": messages}),
+            lambda: self.client.request(
+                "/v1/assistant/respond",
+                {
+                    "messages": messages,
+                    "session_id": self.session_id,
+                    "persist": self.persist_memory.get(),
+                },
+            ),
         )
 
     def cancel_display(self) -> None:
@@ -147,8 +159,11 @@ class StaticDesktopApp:
                 generation = int(kind.split(":", 1)[1])
                 if generation == self.generation:
                     answer = value.get("content", "")
+                    self.session_id = value.get("session_id") or self.session_id
                     self.history.append({"role": "assistant", "content": answer})
                     self._append("STATIC", answer)
+                    if value.get("saved"):
+                        self._append("STATIC", "Conversation saved locally by your request.")
                     self.busy = False
                     self.send_button.configure(state=tk.NORMAL)
                     self.cancel_button.configure(state=tk.DISABLED)
