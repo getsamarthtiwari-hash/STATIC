@@ -150,3 +150,40 @@ async def test_voice_session_start_rejects_disabled_voice(
     monkeypatch.setattr("static_core.api.settings.voice_enabled", False)
     response = await client.post("/v1/voice/session/start")
     assert response.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_emergency_stop_blocks_capabilities_and_allows_recovery(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from static_core.desktop_api import desktop_controller
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    try:
+        stopped = await client.post("/v1/system/emergency-stop", json={})
+        assert stopped.status_code == 200
+        assert stopped.json()["emergency_stop"] is True
+
+        blocked = await client.post(
+            "/v1/chat", json={"messages": [{"role": "user", "content": "Hello"}]}
+        )
+        assert blocked.status_code == 423
+
+        # Emergency stop must never prevent a user from ending an active voice session.
+        voice_stop = await client.post(
+            "/v1/voice/session/00000000-0000-0000-0000-000000000000/stop"
+        )
+        assert voice_stop.status_code == 409
+
+        resumed = await client.post("/v1/system/resume", json={"confirmed": True})
+        assert resumed.status_code == 200
+        assert resumed.json()["emergency_stop"] is False
+        assert not safety_controller.stopped
+        assert not desktop_controller._stopped
+    finally:
+        if safety_controller.stopped:
+            safety_controller.resume(confirmed=True)
+            desktop_controller.reset_stop()
