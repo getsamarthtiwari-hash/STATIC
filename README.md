@@ -46,7 +46,7 @@ Windows packaging: run the **Windows desktop package** GitHub Actions workflow m
 - Memory: disabled; conversation saving is opt-in.
 - External web research: disabled.
 - Voice: disabled until explicitly enabled; microphone capture requires the optional desktop extra and local recognizer model.
-- User data: stored under `%LOCALAPPDATA%\\STATIC` on Windows by default; override paths only when needed.
+- User data: stored under `%LOCALAPPDATA%\STATIC` on Windows by default; override paths only when needed.
 - Desktop actions: disabled.
 - API host: loopback only.
 - Emergency stop: persisted locally until explicitly re-armed.
