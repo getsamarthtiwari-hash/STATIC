@@ -365,10 +365,6 @@ app.include_router(desktop_router)
 from fastapi import Request  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 
-from static_core.safety import safety_controller  # noqa: E402
-from static_core.system_api import activity_log, router as system_router  # noqa: E402
-
-app.include_router(system_router)
 
 
 @app.middleware("http")
