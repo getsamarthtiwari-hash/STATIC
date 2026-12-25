@@ -1,4 +1,5 @@
 """System safety and activity endpoints."""
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
