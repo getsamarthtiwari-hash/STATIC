@@ -64,7 +64,10 @@ def validate_wav(data: bytes, *, max_seconds: int = 30) -> None:
                 raise VoiceError("Audio must use 16-bit PCM samples.")
             if source.getframerate() not in {16000, 24000, 44100, 48000}:
                 raise VoiceError("Audio sample rate must be 16, 24, 44.1, or 48 kHz.")
-            if source.getnframes() <= 0 or source.getnframes() > source.getframerate() * max_seconds:
+            if (
+                source.getnframes() <= 0
+                or source.getnframes() > source.getframerate() * max_seconds
+            ):
                 raise VoiceError("Audio duration must be no more than 30 seconds.")
     except (wave.Error, EOFError) as exc:
         raise VoiceError("Audio must be a valid PCM WAV file.") from exc
