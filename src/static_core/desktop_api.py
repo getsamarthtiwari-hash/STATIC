@@ -1,4 +1,5 @@
 """HTTP surface for explicit preview-and-confirm desktop actions."""
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
