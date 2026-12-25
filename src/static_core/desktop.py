@@ -95,7 +95,5 @@ class DesktopController:
 
     def _expire(self, now: datetime) -> None:
         self._pending = {
-            token: pending
-            for token, pending in self._pending.items()
-            if pending.expires_at > now
+            token: pending for token, pending in self._pending.items() if pending.expires_at > now
         }
