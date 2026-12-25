@@ -236,9 +236,7 @@ class StaticDesktopApp:
 
         voice_row = ttk.Frame(shell)
         voice_row.pack(fill=tk.X, pady=(10, 0))
-        self.mic_button = ttk.Button(
-            voice_row, text="Hold to talk", command=lambda: None
-        )
+        self.mic_button = ttk.Button(voice_row, text="Hold to talk", command=lambda: None)
         self.mic_button.pack(side=tk.LEFT)
         self.mic_button.bind("<ButtonPress-1>", self.begin_push_to_talk)
         self.mic_button.bind("<ButtonRelease-1>", self.end_push_to_talk)
