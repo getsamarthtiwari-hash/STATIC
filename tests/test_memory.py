@@ -9,6 +9,11 @@ def test_memory_create_search_delete_and_export(tmp_path):
     record = store.create(MemoryCreate(title="Project", content="STATIC uses local storage", tags=["Work"]))
     assert record.tags == ["work"]
     assert store.list(query="local")[0].id == record.id
+    updated = store.update(
+        record.id, MemoryCreate(title="Project updated", content="New local details")
+    )
+    assert updated is not None
+    assert updated.title == "Project updated"
     exported = store.export()
     assert exported["memories"][0]["title"] == "Project"
     assert store.delete(record.id)
