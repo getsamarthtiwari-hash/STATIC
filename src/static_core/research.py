@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ResearchSource(BaseModel):
@@ -32,6 +32,20 @@ class ResearchQuery(BaseModel):
     include_web: bool = True
     include_files: bool = True
     max_results: int = Field(default=5, ge=1, le=10)
+
+    @field_validator("query")
+    @classmethod
+    def normalize_query(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 2:
+            raise ValueError("Research query must contain at least two non-space characters.")
+        return normalized
+
+    @model_validator(mode="after")
+    def require_agent(self) -> "ResearchQuery":
+        if not self.include_web and not self.include_files:
+            raise ValueError("At least one research source must be selected.")
+        return self
 
 
 class SearchBackend:
@@ -74,7 +88,10 @@ class _DuckDuckGoParser(HTMLParser):
 
 def _safe_public_https_url(raw_url: str) -> str | None:
     candidate = unquote(raw_url)
-    parsed = urlsplit(candidate)
+    try:
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return None
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         return None
     hostname = parsed.hostname.lower()
@@ -173,7 +190,7 @@ class FileHunter:
 
     @property
     def enabled(self) -> bool:
-        return bool(self._roots)
+        return any(root.is_dir() for root in self._roots)
 
     async def search(self, query: str, limit: int) -> list[ResearchSource]:
         return await asyncio.to_thread(self._search_sync, query, limit)
