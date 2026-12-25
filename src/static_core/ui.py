@@ -7,7 +7,8 @@ import json
 import queue
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 from urllib.request import Request, urlopen
 
 from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
@@ -17,13 +18,20 @@ class StaticClient:
     def __init__(self, base_url: str = "http://127.0.0.1:8765") -> None:
         self.base_url = base_url.rstrip("/")
 
-    def request(self, path: str, payload: dict | None = None, *, timeout: float = 65) -> object:
+    def request(
+        self,
+        path: str,
+        payload: dict | None = None,
+        *,
+        timeout: float = 65,
+        method: str | None = None,
+    ) -> object:
         data = None if payload is None else json.dumps(payload).encode("utf-8")
         request = Request(
             self.base_url + path,
             data=data,
             headers={"Content-Type": "application/json"},
-            method="GET" if payload is None else "POST",
+            method=method or ("GET" if payload is None else "POST"),
         )
         with urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -66,6 +74,9 @@ class StaticDesktopApp:
         self.voice_input_available = False
         self.voice_output_available = False
         self.models_available = False
+        self.saved_conversations: list[dict[str, str]] = []
+        self.conversation_window: tk.Toplevel | None = None
+        self.conversation_listbox: tk.Listbox | None = None
         self._ptt_held = False
         self._voice_session_id: str | None = None
         self._capture: MicrophoneCapture | None = None
@@ -250,6 +261,14 @@ class StaticDesktopApp:
         ttk.Button(footer, text="Activity", command=self.show_activity).pack(
             side=tk.LEFT, padx=(8, 0)
         )
+        self.history_button = ttk.Button(
+            footer, text="Conversations", command=self.open_conversations
+        )
+        self.history_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.export_button = ttk.Button(
+            footer, text="Export memory", command=self.export_memory
+        )
+        self.export_button.pack(side=tk.LEFT, padx=(8, 0))
         self.memory_checkbox = ttk.Checkbutton(
             footer, text="Save conversation locally", variable=self.persist_memory
         )
@@ -333,6 +352,11 @@ class StaticDesktopApp:
         self.memory_checkbox.configure(
             state=tk.NORMAL if self.memory_enabled else tk.DISABLED
         )
+        memory_state = (
+            tk.NORMAL if self.memory_enabled and not self.safety_stopped else tk.DISABLED
+        )
+        self.history_button.configure(state=memory_state)
+        self.export_button.configure(state=memory_state)
 
     def _apply_safety_state(self, stopped: bool) -> None:
         self.safety_stopped = stopped
@@ -356,6 +380,94 @@ class StaticDesktopApp:
             self._background(
                 "voice_stop",
                 lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
+            )
+
+    def open_conversations(self) -> None:
+        if not self.memory_enabled:
+            self._append("Memory", "Enable local memory in configuration to use saved conversations.")
+            return
+        window = tk.Toplevel(self.root)
+        self.conversation_window = window
+        window.title("STATIC | Saved conversations")
+        window.geometry("560x420")
+        window.configure(background="#0b1020")
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(frame, text="SAVED CONVERSATIONS", font=("Segoe UI", 12, "bold")).pack(
+            anchor=tk.W, pady=(0, 10)
+        )
+        self.conversation_listbox = tk.Listbox(
+            frame,
+            background="#101a2c",
+            foreground="#dbe4f0",
+            selectbackground="#1d4ed8",
+            relief=tk.FLAT,
+            borderwidth=0,
+            font=("Segoe UI", 10),
+        )
+        self.conversation_listbox.pack(fill=tk.BOTH, expand=True)
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill=tk.X, pady=(10, 0))
+        ttk.Button(buttons, text="Refresh", command=self.refresh_conversations).pack(side=tk.LEFT)
+        ttk.Button(buttons, text="Load", command=self.load_selected_conversation).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(buttons, text="Delete", command=self.delete_selected_conversation).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        self.refresh_conversations()
+
+    def refresh_conversations(self) -> None:
+        self._background("conversations", lambda: self.client.request("/v1/conversations?limit=50"))
+
+    def load_selected_conversation(self) -> None:
+        if self.conversation_listbox is None:
+            return
+        selection = self.conversation_listbox.curselection()
+        if not selection:
+            return
+        session_id = self.saved_conversations[selection[0]]["session_id"]
+        self._background(
+            "conversation_loaded",
+            lambda session_id=session_id: self.client.request(
+                f"/v1/conversations/{session_id}"
+            ),
+        )
+
+    def delete_selected_conversation(self) -> None:
+        if self.conversation_listbox is None:
+            return
+        selection = self.conversation_listbox.curselection()
+        if not selection:
+            return
+        record = self.saved_conversations[selection[0]]
+        if not messagebox.askyesno(
+            "Delete conversation", f"Delete '{record['title']}' from local memory?"
+        ):
+            return
+        session_id = record["session_id"]
+        self._background(
+            "conversation_deleted",
+            lambda session_id=session_id: self.client.request(
+                f"/v1/conversations/{session_id}", method="DELETE"
+            ),
+        )
+
+    def export_memory(self) -> None:
+        if not self.memory_enabled:
+            return
+        destination = filedialog.asksaveasfilename(
+            title="Export STATIC memory",
+            defaultextension=".json",
+            filetypes=(("JSON files", "*.json"),),
+        )
+        if destination:
+            self._background(
+                "memory_export",
+                lambda destination=destination: (
+                    destination,
+                    self.client.request("/v1/memory/export"),
+                ),
             )
 
     def show_activity(self) -> None:
@@ -549,6 +661,39 @@ class StaticDesktopApp:
                 self._apply_safety_state(False)
             elif kind == "activity":
                 self._append("Activity", json.dumps(value, ensure_ascii=False)[:12000])
+            elif kind == "conversations":
+                self.saved_conversations = value
+                if self.conversation_listbox is not None and self.conversation_listbox.winfo_exists():
+                    self.conversation_listbox.delete(0, tk.END)
+                    for item in self.saved_conversations:
+                        self.conversation_listbox.insert(
+                            tk.END, f"{item['title']}  •  {item['updated_at']}"
+                        )
+            elif kind == "conversation_loaded":
+                self.session_id = value["session_id"]
+                self.history = list(value.get("messages", []))
+                self.chat.configure(state=tk.NORMAL)
+                self.chat.delete("1.0", tk.END)
+                self.chat.configure(state=tk.DISABLED)
+                for item in self.history:
+                    speaker = "You" if item["role"] == "user" else "STATIC"
+                    self._append(speaker, item["content"])
+                if self.conversation_window is not None:
+                    self.conversation_window.destroy()
+                    self.conversation_window = None
+                    self.conversation_listbox = None
+            elif kind == "conversation_deleted":
+                self._append("Memory", "Saved conversation deleted.")
+                self.refresh_conversations()
+            elif kind == "memory_export":
+                destination, payload = value
+                try:
+                    Path(destination).write_text(
+                        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+                    )
+                    self._append("Memory", f"Export saved to {destination}")
+                except OSError as exc:
+                    self._append("Memory", f"Could not write export: {exc}")
             elif kind == "models":
                 names = [item["name"] for item in value.get("models", [])]
                 self.models_available = bool(names)
