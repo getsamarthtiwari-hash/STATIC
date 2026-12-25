@@ -53,6 +53,7 @@ async def activity() -> dict[str, object]:
         for line in path.read_text(encoding="utf-8").splitlines()[-200:]:
             try:
                 import json
+
                 value = json.loads(line)
                 if isinstance(value, dict):
                     entries.append(value)
