@@ -57,9 +57,7 @@ class OllamaProvider:
             message = "The local model service returned an unexpected model list."
             raise ProviderError(message) from exc
 
-    async def chat(
-        self, messages: list[ChatMessage], *, model: str | None = None
-    ) -> ChatResult:
+    async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> ChatResult:
         if not messages:
             raise ProviderError("At least one chat message is required.")
         payload = {
@@ -76,7 +74,5 @@ class OllamaProvider:
             if not valid_content or not isinstance(returned_model, str):
                 raise ValueError("Invalid model response")
         except (KeyError, TypeError, ValueError) as exc:
-            raise ProviderError(
-                "The local model service returned an unexpected response."
-            ) from exc
+            raise ProviderError("The local model service returned an unexpected response.") from exc
         return ChatResult(content=content, model=returned_model, provider="ollama")
