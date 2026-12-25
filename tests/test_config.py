@@ -65,4 +65,4 @@ def test_example_environment_has_separate_voice_settings() -> None:
     lines = example.read_text(encoding="utf-8").splitlines()
     assert "STATIC_VOICE_MODEL_PATH=" in lines
     assert "STATIC_VOICE_DEVICE=auto" in lines
-    assert not any(r"\\nSTATIC_VOICE_DEVICE" in line for line in lines)
+    assert not any(r"\nSTATIC_VOICE_DEVICE" in line for line in lines)
