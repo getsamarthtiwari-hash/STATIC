@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     research_web_enabled: bool = False
     research_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
     file_search_roots: str = ""
+    voice_enabled: bool = False
+    voice_model_path: str = ""
 
     @field_validator("host")
     @classmethod
