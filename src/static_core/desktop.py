@@ -1,4 +1,5 @@
 """Narrow, preview-first Windows desktop actions. No shell or caller-supplied commands."""
+
 from __future__ import annotations
 
 import secrets
