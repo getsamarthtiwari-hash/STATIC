@@ -379,13 +379,16 @@ async def safety_and_activity_middleware(request: Request, call_next):
         )
     response = await call_next(request)
     if request.method in {"POST", "PUT", "DELETE"}:
-        event = (
-            "chat_request" if path == "/v1/chat" else
-            "research_request" if path == "/v1/research" else
-            "voice_request" if path.startswith("/v1/voice/") else
-            "desktop_request" if path.startswith("/v1/desktop/") else
-            "api_mutation"
-        )
+        if path == "/v1/chat":
+            event = "chat_request"
+        elif path == "/v1/research":
+            event = "research_request"
+        elif path.startswith("/v1/voice/"):
+            event = "voice_request"
+        elif path.startswith("/v1/desktop/"):
+            event = "desktop_request"
+        else:
+            event = "api_mutation"
         outcome = "ok" if response.status_code < 400 else "error"
         activity_log.record(event, outcome=outcome)
     return response
