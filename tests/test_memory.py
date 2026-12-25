@@ -56,9 +56,7 @@ def test_conversation_round_trip_and_delete(tmp_path):
 
 def test_rejects_invalid_roles_and_extra_message_fields():
     with pytest.raises(ValidationError):
-        ConversationSave(
-            session_id="s", title="t", messages=[{"role": "system", "content": "x"}]
-        )
+        ConversationSave(session_id="s", title="t", messages=[{"role": "system", "content": "x"}])
     with pytest.raises(ValidationError):
         ConversationSave(
             session_id="s",
