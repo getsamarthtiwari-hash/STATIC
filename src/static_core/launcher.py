@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import threading
 import time
+import tkinter as tk
 from urllib.error import URLError
 from urllib.request import urlopen
 
-import tkinter as tk
 import uvicorn
 
 from static_core.api import app, settings
@@ -46,7 +46,7 @@ def main() -> None:
         base_url = f"http://127.0.0.1:{settings.port}"
         if not _wait_until_ready(server, base_url):
             raise RuntimeError(
-                "STATIC's local API did not become ready. Check whether port 8765 is already in use."
+                "STATIC's local API did not start. Check whether its configured port is in use."
             )
         root = tk.Tk()
         desktop = StaticDesktopApp(root, client=StaticClient(base_url))
