@@ -224,9 +224,7 @@ class StaticDesktopApp:
             composer, text="Send message", style="Accent.TButton", command=self.send
         )
         self.send_button.pack(side=tk.LEFT, padx=(10, 0))
-        self.research_button = ttk.Button(
-            composer, text="Research", command=self.research
-        )
+        self.research_button = ttk.Button(composer, text="Research", command=self.research)
         self.research_button.pack(side=tk.LEFT, padx=(8, 0))
         self.cancel_button = ttk.Button(
             composer,
