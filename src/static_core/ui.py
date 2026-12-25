@@ -98,9 +98,9 @@ class StaticDesktopApp:
         self.entry.bind("<Return>", lambda _event: self.send())
         self.send_button = ttk.Button(controls, text="Send", command=self.send)
         self.send_button.pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(
-            controls, text="Research", command=self.research
-        ).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(controls, text="Research", command=self.research).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
         self.cancel_button = ttk.Button(
             controls, text="Cancel response", command=self.cancel_display, state=tk.DISABLED
         )
@@ -108,9 +108,9 @@ class StaticDesktopApp:
         footer = ttk.Frame(shell)
         footer.pack(fill=tk.X, pady=(8, 0))
         ttk.Button(footer, text="Refresh status", command=self.refresh).pack(side=tk.LEFT)
-        ttk.Button(
-            footer, text="Speak last", command=self.speak_last
-        ).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(footer, text="Speak last", command=self.speak_last).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
         ttk.Button(footer, text="Emergency stop", command=self.emergency_stop).pack(side=tk.RIGHT)
         ttk.Checkbutton(
             footer, text="Save conversation locally", variable=self.persist_memory
