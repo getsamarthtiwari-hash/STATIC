@@ -1,6 +1,6 @@
 # STATIC
 
-A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 11.
+A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 11, with a polished desktop console and explicit push-to-talk voice input.
 
 ## Eight-phase roadmap
 1. Core foundation — API, coordinator, provider boundary, configuration, policy, tests, CI.
@@ -26,7 +26,7 @@ Requires Python 3.11+. Install Ollama locally for model-backed chat.
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -e ".[dev]"
+pip install -e ".[dev,desktop,voice]"
 Copy-Item .env.example .env
 pytest
 ruff check .
@@ -40,12 +40,12 @@ In a second terminal, launch the desktop console:
 python -m static_core.ui
 ```
 
-OpenAPI docs: http://127.0.0.1:8765/docs
+OpenAPI docs: http://127.0.0.1:8765/docs\n\nWindows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable `STATIC.exe` artifact; hardware-specific microphone, GPU, and packaging smoke checks are still required on the target laptop.
 
 ## Configuration defaults
 - Memory: disabled; conversation saving is opt-in.
 - External web research: disabled.
-- Voice: disabled.
+- Voice: disabled until explicitly enabled; microphone capture requires the optional desktop extra and local recognizer model.
 - Desktop actions: disabled.
 - API host: loopback only.
 - Emergency stop: persisted locally until explicitly re-armed.
