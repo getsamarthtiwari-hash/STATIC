@@ -38,12 +38,11 @@ class Settings(BaseSettings):
         hostname = parsed.hostname.lower()
         if hostname != "localhost":
             try:
-                if not ip_address(hostname).is_loopback:
-                    raise ValueError("Ollama must be hosted on this device in Phase 1")
+                address = ip_address(hostname)
             except ValueError as exc:
-                if "Ollama must be hosted" in str(exc):
-                    raise
                 raise ValueError("Ollama must be hosted on this device in Phase 1") from exc
+            if not address.is_loopback:
+                raise ValueError("Ollama must be hosted on this device in Phase 1")
         return value.rstrip("/")
 
 
