@@ -14,6 +14,20 @@ def test_non_loopback_host_is_rejected(host: str) -> None:
         Settings(host=host)
 
 
-def test_ollama_url_credentials_are_rejected() -> None:
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com:11434",
+        "http://192.168.1.10:11434",
+        "http://user:password@localhost:11434",
+    ],
+)
+def test_non_local_or_credentialed_ollama_urls_are_rejected(url: str) -> None:
     with pytest.raises(ValidationError):
-        Settings(ollama_base_url="http://user:password@localhost:11434")
+        Settings(ollama_base_url=url)
+
+
+def test_local_ollama_url_is_accepted() -> None:
+    assert Settings(ollama_base_url="http://localhost:11434/").ollama_base_url == (
+        "http://localhost:11434"
+    )
