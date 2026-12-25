@@ -1,6 +1,7 @@
 """Environment-backed application settings."""
 
 import os
+import sys
 from functools import lru_cache
 from ipaddress import ip_address
 from pathlib import Path
@@ -19,8 +20,16 @@ def _user_data_dir() -> Path:
     return base / "STATIC"
 
 
+def _settings_env_file() -> str | Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / ".env"
+    return ".env"
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="STATIC_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="STATIC_", env_file=_settings_env_file(), extra="ignore"
+    )
 
     app_name: str = "STATIC"
     environment: Literal["development", "test", "production"] = "development"
