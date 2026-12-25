@@ -246,7 +246,13 @@ async def voice_session_start() -> dict[str, object]:
     if not settings.voice_enabled or not voice_controller.status.input_available:
         raise HTTPException(status_code=503, detail="Local speech recognition is not configured.")
     try:
-        return (await voice_controller.start()).model_dump(mode="json")
+        session = await voice_controller.start()
+        if safety_controller.stopped:
+            await voice_controller.stop(session.session_id)
+            raise HTTPException(
+                status_code=423, detail="Emergency stop became active during voice startup."
+            )
+        return session.model_dump(mode="json")
     except VoiceError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
