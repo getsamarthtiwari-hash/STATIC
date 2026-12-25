@@ -1,0 +1,18 @@
+# Cross-phase integration
+
+## Unified assistant path
+The desktop chat console calls POST /v1/assistant/respond. The endpoint routes validated user/assistant history through the coordinator and selected local Ollama model. It returns a normalized response contract.
+
+Conversation persistence is strictly explicit: the request must set persist=true, memory must be enabled, and the user must turn on the UI's "Save conversation locally" control. No prompt, transcript, or model output is silently written to memory. A saved session receives a random identifier and can use the existing export and deletion APIs.
+
+## Connected capability boundaries
+- Local intelligence: assistant service -> coordinator -> model manager -> Ollama text-only provider.
+- Memory: assistant service -> opt-in SQLite store, only after explicit save request.
+- Research: explicit research endpoint -> bounded agent manager -> provenance-bearing results; model output cannot invoke agents.
+- Voice: push-to-talk session API -> local recognizer; transcription remains plain text and grants no capability.
+- Desktop: preview -> visible user confirmation -> one-use allowlisted launch.
+- Safety: persistent emergency-stop middleware blocks assistant, chat, research, voice, and desktop actions until explicit resume.
+- Audit: mutation middleware records metadata-only event categories and outcomes.
+
+## Operational notes
+The UI's cancel control suppresses stale output but does not terminate Ollama inference. The API remains loopback-only and unauthenticated, so it must not be exposed to a LAN or public network. SQLite is not encrypted at rest. Target Windows, microphone, GPU, and packaging validation remains pending.
