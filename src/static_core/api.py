@@ -84,8 +84,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.5.0",
-    description="Local-first assistant. Memory is opt-in; no operating-system action execution.",
+    version="0.8.0",
+    description="Local-first assistant with opt-in, preview-gated desktop capabilities.",
     lifespan=lifespan,
 )
 provider = OllamaProvider(settings)
@@ -373,7 +373,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
     protected = (
         path == "/v1/chat"
         or path == "/v1/research"
-        or path.startswith("/v1/voice/")
+        or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
         or path in {"/v1/desktop/preview", "/v1/desktop/execute"}
     )
     if protected and safety_controller.stopped:
