@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from threading import RLock
 
+from static_core.config import get_settings
+
 
 class SafetyController:
     def __init__(self, flag_path: str = "data/emergency_stop.flag") -> None:
@@ -31,4 +33,4 @@ class SafetyController:
             self._stopped = False
 
 
-safety_controller = SafetyController()
+safety_controller = SafetyController(get_settings().emergency_stop_path)
