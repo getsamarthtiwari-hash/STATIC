@@ -22,9 +22,10 @@ def test_unknown_application_is_rejected_on_windows() -> None:
 def test_preview_token_is_single_use_and_shell_is_never_enabled() -> None:
     controller = DesktopController(enabled=True)
     now = datetime.now(UTC)
-    with patch("static_core.desktop.sys.platform", "win32"), patch(
-        "static_core.desktop.subprocess.Popen"
-    ) as launch:
+    with (
+        patch("static_core.desktop.sys.platform", "win32"),
+        patch("static_core.desktop.subprocess.Popen") as launch,
+    ):
         preview = controller.preview("calculator", now=now)
         result = controller.execute(preview.token, now=now)
         assert result == {"launched": "calculator"}
