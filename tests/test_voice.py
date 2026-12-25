@@ -1,14 +1,16 @@
+import asyncio
 import base64
 import io
+import time
 import wave
 from uuid import uuid4
 
 import pytest
 
 from static_core.voice import (
+    Transcription,
     VoiceController,
     VoiceError,
-    Transcription,
     validate_wav,
 )
 
@@ -100,3 +102,18 @@ def test_audio_input_validates_base64_and_wav() -> None:
     assert payload.audio_bytes().startswith(b"RIFF")
     with pytest.raises(ValueError):
         AudioInput(session_id=uuid4(), audio_base64="not-base64")
+
+@pytest.mark.asyncio
+async def test_stop_interrupts_in_flight_transcription_result() -> None:
+    class SlowRecognizer:
+        def transcribe(self, wav_data: bytes) -> Transcription:
+            time.sleep(0.1)
+            return Transcription(text="must be discarded")
+
+    controller = VoiceController(SlowRecognizer())
+    session = await controller.start()
+    task = asyncio.create_task(controller.transcribe(session.session_id, make_wav()))
+    await asyncio.sleep(0.01)
+    await controller.stop(session.session_id)
+    with pytest.raises(VoiceError, match="cancelled"):
+        await task
