@@ -273,6 +273,8 @@ class StaticDesktopApp:
                     self._append("STATIC", answer)
                     if value.get("saved"):
                         self._append("STATIC", "Conversation saved locally by your request.")
+                    elif value.get("save_error"):
+                        self._append("STATIC", value["save_error"])
                     self.busy = False
                     self.send_button.configure(state=tk.NORMAL)
                     self.cancel_button.configure(state=tk.DISABLED)
