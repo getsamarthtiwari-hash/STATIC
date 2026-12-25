@@ -7,7 +7,7 @@
 - Allowlisted desktop application preview and visible confirmation before launch.
 - Optional local text-to-speech playback through the voice API and Windows playback support.
 - Response-display cancellation and an unchecked "Save conversation locally" control.
-- Emergency-stop control with explicit confirmation.
+- Emergency-stop and explicit re-arm controls, plus a recent activity-log view.
 - No hidden microphone capture, background listening, model-generated tool execution, or automatic memory writes.
 
 ## User experience boundaries
