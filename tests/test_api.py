@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from static_core.api import app, model_manager
+from static_core.api import app, assistant_service, model_manager
 from static_core.model_manager import ModelInfo
 
 
@@ -187,3 +187,32 @@ async def test_emergency_stop_blocks_capabilities_and_allows_recovery(
         if safety_controller.stopped:
             safety_controller.resume(confirmed=True)
             desktop_controller.reset_stop()
+
+
+@pytest.mark.asyncio
+async def test_assistant_endpoint_saves_only_with_explicit_opt_in(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from static_core.memory import SQLiteMemoryStore
+    from static_core.providers.base import ChatResult
+
+    async def fake_chat(messages):
+        return ChatResult(content="Local reply", model="test-model", provider="fake")
+
+    store = SQLiteMemoryStore(str(tmp_path / "assistant.db"))
+    monkeypatch.setattr(assistant_service.coordinator, "chat", fake_chat)
+    monkeypatch.setattr(assistant_service, "memory_store", store)
+
+    response = await client.post(
+        "/v1/assistant/respond",
+        json={
+            "messages": [{"role": "user", "content": "Hello STATIC"}],
+            "persist": True,
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["content"] == "Local reply"
+    assert payload["saved"] is True
+    assert payload["session_id"]
+    assert store.get_conversation(payload["session_id"]) is not None
