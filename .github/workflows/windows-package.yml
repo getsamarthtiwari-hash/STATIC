@@ -45,3 +45,4 @@ jobs:
             dist/.env.example
             dist/STATIC-support/
           if-no-files-found: error
+          include-hidden-files: true
