@@ -77,7 +77,9 @@ class StaticDesktopApp:
         self.entry.bind("<Return>", lambda _event: self.send())
         self.send_button = ttk.Button(controls, text="Send", command=self.send)
         self.send_button.pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(controls, text="Research", command=self.research).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(
+            controls, text="Research", command=self.research
+        ).pack(side=tk.LEFT, padx=(8, 0))
         self.cancel_button = ttk.Button(
             controls, text="Cancel response", command=self.cancel_display, state=tk.DISABLED
         )
@@ -119,7 +121,7 @@ class StaticDesktopApp:
     def research(self) -> None:
         query = self.entry.get().strip()
         if not query and self.history:
-            query = self.history[-1]["content"]
+            query = next(\n                (item["content"] for item in reversed(self.history) if item["role"] == "user"),\n                "",\n            )
         if len(query) < 2:
             self._append("Research", "Enter a research question first.")
             return
