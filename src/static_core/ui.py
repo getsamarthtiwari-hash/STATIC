@@ -111,6 +111,12 @@ class StaticDesktopApp:
         ttk.Button(footer, text="Speak last", command=self.speak_last).pack(
             side=tk.LEFT, padx=(8, 0)
         )
+        ttk.Button(footer, text="Activity log", command=self.show_activity).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(footer, text="Re-arm", command=self.resume_safety).pack(
+            side=tk.RIGHT, padx=(8, 0)
+        )
         ttk.Button(footer, text="Emergency stop", command=self.emergency_stop).pack(side=tk.RIGHT)
         ttk.Checkbutton(
             footer, text="Save conversation locally", variable=self.persist_memory
@@ -141,6 +147,20 @@ class StaticDesktopApp:
     def refresh(self) -> None:
         self._background("status", lambda: self.client.request("/v1/status"))
         self._background("models", lambda: self.client.request("/v1/models"))
+        self._background("safety", lambda: self.client.request("/v1/system/safety"))
+
+    def show_activity(self) -> None:
+        self._background("activity", lambda: self.client.request("/v1/system/activity"))
+
+    def resume_safety(self) -> None:
+        if not messagebox.askyesno(
+            "Re-arm STATIC",
+            "Clear the emergency-stop latch and re-enable protected capabilities?",
+        ):
+            return
+        self._background(
+            "resume", lambda: self.client.request("/v1/system/resume", {"confirmed": True})
+        )
 
     def select_model(self) -> None:
         name = self.model_var.get().strip()
@@ -239,6 +259,13 @@ class StaticDesktopApp:
                 )
             elif kind == "status_error":
                 self.status.set("API unavailable — start STATIC first")
+            elif kind == "safety":
+                state = "EMERGENCY STOP ACTIVE" if value.get("emergency_stop") else "Safety armed"
+                self.status.set(state)
+            elif kind == "resume":
+                self.status.set("Safety re-armed")
+            elif kind == "activity":
+                self._append("Activity log", json.dumps(value, ensure_ascii=False)[:12000])
             elif kind == "models":
                 names = [item["name"] for item in value.get("models", [])]
                 self.model_box.configure(values=names)
