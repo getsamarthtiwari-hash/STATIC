@@ -3,8 +3,8 @@ name: Windows desktop package
 on:
   workflow_dispatch:
   push:
-    tags:
-      - "v*"
+    branches: ["work/premium-experience"]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -26,14 +26,15 @@ jobs:
           --collect-all faster_whisper
           --collect-all ctranslate2
           --collect-all pyttsx3
+          --collect-all comtypes
           --collect-all sounddevice
           --collect-all static_core
           src/static_core/launcher.py
-      - name: Include configuration template and documentation
+      - name: Include adjacent configuration template and support documentation
         run: |
           New-Item -ItemType Directory -Force dist\STATIC-support | Out-Null
-          Copy-Item .env.example dist\STATIC-support\.env.example
-          Copy-Item README.md dist\STATIC-support\README.md
+          Copy-Item .env.example dist\.env.example
+          Copy-Item docs\PACKAGED_WINDOWS.md dist\STATIC-support\README.md
           Copy-Item docs\SECURITY_MODEL.md dist\STATIC-support\SECURITY_MODEL.md
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
@@ -41,5 +42,6 @@ jobs:
           name: STATIC-Windows-x64
           path: |
             dist/STATIC.exe
+            dist/.env.example
             dist/STATIC-support/
           if-no-files-found: error
