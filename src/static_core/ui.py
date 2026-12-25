@@ -98,9 +98,7 @@ class StaticDesktopApp:
         self.entry.bind("<Return>", lambda _event: self.send())
         self.send_button = ttk.Button(controls, text="Send", command=self.send)
         self.send_button.pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(controls, text="Research", command=self.research).pack(
-            side=tk.LEFT, padx=(8, 0)
-        )
+        ttk.Button(controls, text="Research", command=self.research).pack(side=tk.LEFT, padx=(8, 0))
         self.cancel_button = ttk.Button(
             controls, text="Cancel response", command=self.cancel_display, state=tk.DISABLED
         )
