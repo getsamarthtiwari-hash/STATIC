@@ -443,6 +443,7 @@ class StaticDesktopApp:
             font=("Segoe UI", 10),
         )
         self.conversation_listbox.pack(fill=tk.BOTH, expand=True)
+        window.protocol("WM_DELETE_WINDOW", self._close_conversation_window)
         buttons = ttk.Frame(frame)
         buttons.pack(fill=tk.X, pady=(10, 0))
         ttk.Button(buttons, text="Refresh", command=self.refresh_conversations).pack(side=tk.LEFT)
@@ -453,6 +454,12 @@ class StaticDesktopApp:
             side=tk.LEFT, padx=(8, 0)
         )
         self.refresh_conversations()
+
+    def _close_conversation_window(self) -> None:
+        if self.conversation_window is not None:
+            self.conversation_window.destroy()
+        self.conversation_window = None
+        self.conversation_listbox = None
 
     def refresh_conversations(self) -> None:
         self._background("conversations", lambda: self.client.request("/v1/conversations?limit=50"))
@@ -485,8 +492,9 @@ class StaticDesktopApp:
         session_id = record["session_id"]
         self._background(
             "conversation_deleted",
-            lambda session_id=session_id: self.client.request(
-                f"/v1/conversations/{session_id}", method="DELETE"
+            lambda session_id=session_id: (
+                session_id,
+                self.client.request(f"/v1/conversations/{session_id}", method="DELETE"),
             ),
         )
 
@@ -722,10 +730,11 @@ class StaticDesktopApp:
                     speaker = "You" if item["role"] == "user" else "STATIC"
                     self._append(speaker, item["content"])
                 if self.conversation_window is not None:
-                    self.conversation_window.destroy()
-                    self.conversation_window = None
-                    self.conversation_listbox = None
+                    self._close_conversation_window()
             elif kind == "conversation_deleted":
+                deleted_id, _result = value
+                if self.session_id == deleted_id:
+                    self.session_id = None
                 self._append("Memory", "Saved conversation deleted.")
                 self.refresh_conversations()
             elif kind == "memory_export":
