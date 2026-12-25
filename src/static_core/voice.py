@@ -182,8 +182,12 @@ class VoiceController:
             if self._recognizer is None:
                 raise VoiceError("Local speech recognition is not configured.")
             recognizer = self._recognizer
+        result = await asyncio.to_thread(recognizer.transcribe, wav_data)
+        async with self._lock:
+            if self._active_session != session_id:
+                raise VoiceError("Voice transcription was cancelled.")
             self._active_session = None
-        return await asyncio.to_thread(recognizer.transcribe, wav_data)
+        return result
 
     async def speak(self, text: str) -> bytes:
         if self._synthesizer is None:
@@ -205,7 +209,10 @@ class AudioInput(BaseModel):
             decoded = base64.b64decode(value, validate=True)
         except (binascii.Error, ValueError) as exc:
             raise ValueError("audio_base64 must contain valid base64 data") from exc
-        validate_wav(decoded)
+        try:
+            validate_wav(decoded)
+        except VoiceError as exc:
+            raise ValueError(str(exc)) from exc
         return value
 
     def audio_bytes(self) -> bytes:
