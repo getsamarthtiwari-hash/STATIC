@@ -214,6 +214,11 @@ async def delete_conversation(session_id: str) -> dict[str, bool]:
     return {"deleted": True}
 
 
+@app.delete("/v1/conversations")
+async def clear_conversations() -> dict[str, int]:
+    return {"deleted": require_memory().clear_conversations()}
+
+
 @app.post("/v1/policy/evaluate", response_model=PolicyDecision)
 async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
     return coordinator.evaluate(payload.action, payload.grant, confirmed=payload.confirmed)
