@@ -25,7 +25,12 @@ async def test_memory_routes_are_disabled_by_default(client, monkeypatch, tmp_pa
 async def test_memory_crud_search_and_export(client, monkeypatch, tmp_path):
     monkeypatch.setattr(api, "memory_store", SQLiteMemoryStore(str(tmp_path / "api.db")))
     created = await client.post(
-        "/v1/memory", json={"title": "Study", "content": "Remember local-first design", "tags": ["project"]}
+        "/v1/memory",
+        json={
+            "title": "Study",
+            "content": "Remember local-first design",
+            "tags": ["project"],
+        },
     )
     assert created.status_code == 201
     memory_id = created.json()["id"]
@@ -46,7 +51,9 @@ async def test_memory_crud_search_and_export(client, monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_conversation_save_retrieve_and_delete(client, monkeypatch, tmp_path):
-    monkeypatch.setattr(api, "memory_store", SQLiteMemoryStore(str(tmp_path / "conversations.db")))
+    monkeypatch.setattr(
+        api, "memory_store", SQLiteMemoryStore(str(tmp_path / "conversations.db"))
+    )
     payload = {
         "session_id": "session_01",
         "title": "Planning",
@@ -65,7 +72,9 @@ async def test_conversation_save_retrieve_and_delete(client, monkeypatch, tmp_pa
 
 @pytest.mark.asyncio
 async def test_saved_conversation_rejects_system_role(client, monkeypatch, tmp_path):
-    monkeypatch.setattr(api, "memory_store", SQLiteMemoryStore(str(tmp_path / "invalid.db")))
+    monkeypatch.setattr(
+        api, "memory_store", SQLiteMemoryStore(str(tmp_path / "invalid.db"))
+    )
     response = await client.post(
         "/v1/conversations",
         json={
