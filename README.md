@@ -31,21 +31,22 @@ Copy-Item .env.example .env
 pytest
 ruff check .
 ruff format --check .
-python -m static_core
+python -m static_core.launcher
 ```
 
-In a second terminal, launch the desktop console:
+The launcher starts the loopback API and desktop console together. Close the STATIC window to stop both. For API-only development, use `python -m static_core`.
 
-```powershell
-python -m static_core.ui
-```
+Hold **Hold to talk** to capture microphone audio. Releasing the button ends capture and inserts a local transcript into the message box; it is never sent automatically. Enable voice in `.env` and configure an already-downloaded local speech model before using recognition.
 
-OpenAPI docs: http://127.0.0.1:8765/docs\n\nWindows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable `STATIC.exe` artifact; hardware-specific microphone, GPU, and packaging smoke checks are still required on the target laptop.
+OpenAPI docs: http://127.0.0.1:8765/docs
+
+Windows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable `STATIC.exe` artifact; hardware-specific microphone, GPU, and packaging smoke checks are still required on the target laptop.
 
 ## Configuration defaults
 - Memory: disabled; conversation saving is opt-in.
 - External web research: disabled.
 - Voice: disabled until explicitly enabled; microphone capture requires the optional desktop extra and local recognizer model.
+- User data: stored under `%LOCALAPPDATA%\\STATIC` on Windows by default; override paths only when needed.
 - Desktop actions: disabled.
 - API host: loopback only.
 - Emergency stop: persisted locally until explicitly re-armed.
