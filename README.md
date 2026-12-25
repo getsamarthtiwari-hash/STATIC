@@ -19,7 +19,7 @@ The model is an untrusted proposer, not an authority. It cannot grant itself per
 - Phase 1: implemented on `work/phase-1-foundation`; CI passed on the PR run. It remains an open pull request, not merged.
 - Phase 2: implemented on `work/phase-2-local-intelligence`; latest CI run passed. Live Ollama and Windows/GPU validation remain deferred to final integration.
 - Phase 3: implemented on `work/phase-3-memory`; CI passed (51 tests, 88% coverage). Includes opt-in SQLite notes and explicit conversation history, search, export, and deletion. App-level encryption and automatic retention are not included.
-- Phase 4: implementation on `work/phase-4-research-agents`; optional web research, allowlisted local text search, specialist agents, bounded orchestration, and source provenance. External search is disabled by default. CI verification is pending.
+- Phase 4: implemented on `work/phase-4-research-agents`; CI passed (62 tests, 87% coverage). Includes optional web research, allowlisted local text search, specialist agents, bounded orchestration, and source provenance. External search is disabled by default.
 
 ## Requirements and setup (PowerShell)
 - Python 3.11+
