@@ -469,9 +469,7 @@ class StaticDesktopApp:
         session_id = self.saved_conversations[selection[0]]["session_id"]
         self._background(
             "conversation_loaded",
-            lambda session_id=session_id: self.client.request(
-                f"/v1/conversations/{session_id}"
-            ),
+            lambda session_id=session_id: self.client.request(f"/v1/conversations/{session_id}"),
         )
 
     def delete_selected_conversation(self) -> None:
