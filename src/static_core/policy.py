@@ -1,4 +1,5 @@
 """Fail-closed policy evaluation. This module never performs an action."""
+
 from datetime import UTC, datetime
 
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision, RiskLevel
@@ -6,6 +7,7 @@ from static_core.models import ActionRequest, PermissionGrant, PolicyDecision, R
 
 class PolicyEngine:
     """Evaluate proposed actions against explicit, narrowly scoped grants."""
+
 
     def evaluate(
         self,
