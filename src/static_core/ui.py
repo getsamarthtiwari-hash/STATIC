@@ -70,6 +70,7 @@ class StaticDesktopApp:
         self._voice_session_id: str | None = None
         self._capture: MicrophoneCapture | None = None
         self._build()
+        self._sync_controls()
         self.root.after(100, self._drain_events)
         self.refresh()
 
@@ -315,6 +316,12 @@ class StaticDesktopApp:
         self.model_button.configure(
             state=tk.NORMAL if self.models_available and not self.safety_stopped else tk.DISABLED
         )
+        self.model_box.configure(
+            state="readonly" if self.models_available and not self.safety_stopped else tk.DISABLED
+        )
+        self.desktop_app_box.configure(
+            state="readonly" if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
+        )
         self.memory_checkbox.configure(
             state=tk.NORMAL if self.memory_enabled else tk.DISABLED
         )
@@ -478,7 +485,7 @@ class StaticDesktopApp:
         self.busy = False
         if self.history and self.history[-1]["role"] == "user":
             self.history.pop()
-        self.send_button.configure(state=tk.NORMAL)
+        self._sync_controls()
         self.cancel_button.configure(state=tk.DISABLED)
         self._append("STATIC", "Response hidden. The local provider request may still finish.")
 
