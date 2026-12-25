@@ -169,9 +169,7 @@ class VoiceController:
             if self._active_session is not None:
                 raise VoiceError("A voice session is already active.")
             self._active_session = uuid4()
-            return VoiceSession(
-                session_id=self._active_session, state="listening", started=True
-            )
+            return VoiceSession(session_id=self._active_session, state="listening", started=True)
 
     async def stop(self, session_id: UUID) -> VoiceSession:
         async with self._lock:
