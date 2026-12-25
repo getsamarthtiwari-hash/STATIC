@@ -72,3 +72,25 @@ def test_research_query_is_bounded():
         ResearchQuery(query="   ")
     with pytest.raises(ValueError):
         ResearchQuery(query="valid query", include_web=False, include_files=False)
+
+
+@pytest.mark.asyncio
+async def test_file_hunter_prunes_windows_reparse_directories_and_files(
+    tmp_path, monkeypatch
+):
+    from static_core import research
+
+    root = tmp_path / "root"
+    junction = root / "junction"
+    junction.mkdir(parents=True)
+    (junction / "hidden.md").write_text("needle", encoding="utf-8")
+    (root / "blocked.md").write_text("needle", encoding="utf-8")
+    (root / "visible.md").write_text("needle", encoding="utf-8")
+
+    monkeypatch.setattr(
+        research,
+        "_is_reparse_point",
+        lambda path: path.name in {"junction", "blocked.md"},
+    )
+    results = await FileHunter([root]).search("needle", 5)
+    assert [source.title for source in results] == ["visible.md"]
