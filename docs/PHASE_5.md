@@ -28,14 +28,14 @@ Install the optional dependencies with `pip install -e ".[voice,dev]"`. Download
 
 ## Trust and privacy boundaries
 - No background microphone capture, wake-word listener, hidden recording, cloud audio provider, or automatic transcript persistence.
-- The API receives audio from a client; this phase does not implement Windows microphone device selection or capture. A later UI/device adapter must request OS microphone permission and visibly indicate recording.
+- The Windows desktop UI now provides explicit hold-to-talk capture through the optional `sounddevice` adapter. Recording starts only after a push-to-talk session is accepted and stops when the user releases the button.
 - Only pre-existing local recognition models are loaded. No model downloads occur at runtime.
 - Audio content is untrusted input. Transcription is plain text and grants no permissions or execution capability.
 - Temporary audio files are deleted on completion; crash/power-loss cleanup of OS temporary files is not guaranteed.
 - Speech synthesis depends on a locally installed engine and voice. Engine availability varies by Windows installation.
 
 ## Explicit limitations
-No wake word, continuous listening, streaming partial transcripts, speaker identification, voice biometrics, audio memory, remote transcription, automatic speech-triggered desktop actions, or Windows microphone-device integration. Recognition uses CPU/int8 in this phase; GPU acceleration and latency tuning are deferred to final hardware validation.
+No wake word, continuous listening, streaming partial transcripts, speaker identification, voice biometrics, audio memory, remote transcription, or automatic speech-triggered desktop actions. Device selection and real-world microphone permission behavior still require target-Windows validation. Recognition uses CPU/int8 in this phase; GPU acceleration and latency tuning are deferred to final hardware validation.
 
 ## Validation
 GitHub Actions CI passed on the Phase 5 branch head: lint passed, formatting passed, **75 automated tests passed**, and total coverage was **82%**. Tests cover WAV validation, size/duration limits, session lifecycle, stale-session rejection, interruption result invalidation, local model path checks, and API disabled-state behavior. Target Windows microphone, local model, and system TTS validation remains deferred until all eight phases are implemented.
