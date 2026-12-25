@@ -88,9 +88,7 @@ research_agents = []
 if settings.research_web_enabled:
     research_agents.append(
         WebResearchAgent(
-            WebHunter(
-                DuckDuckGoSearchBackend(timeout_seconds=settings.research_timeout_seconds)
-            )
+            WebHunter(DuckDuckGoSearchBackend(timeout_seconds=settings.research_timeout_seconds))
         )
     )
 configured_roots = [root.strip() for root in settings.file_search_roots.split(";") if root.strip()]
