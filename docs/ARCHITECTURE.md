@@ -28,7 +28,7 @@
 - Agent Manager: selects requested agents, bounds concurrency and time, and isolates failures.
 - Research API: exposes agent availability and source-backed results without adding tool execution.
 
-## Trust boundaries
+## Phase 5 voice components\n- Voice Controller: one explicit push-to-talk session at a time, with start/stop state and no background capture.\n- Speech recognition: optional faster-whisper adapter that loads only an existing local model directory and processes validated WAV audio.\n- Speech synthesis: optional pyttsx3 adapter that creates temporary local WAV output.\n- Voice API: explicit status, session start/stop, transcription, and speech-output routes.\n- Audio is processed in memory or temporary files and temporary files are removed; this phase does not persist recordings or transcripts.\n\n## Trust boundaries
 The model provider is untrusted. Its output is plain text and is not interpreted as executable instructions. The coordinator has no general-purpose shell, Python execution, or filesystem adapter. The policy engine returns a decision only; no code path in these phases turns an approval into an OS action.
 
 User-supplied messages cannot create a system role. Saved conversation history accepts only user/assistant roles. Memory content is user-authored and remains untrusted data: retrieval does not grant permissions, alter policy, or become executable instructions. Web results and local file contents are also untrusted; agents only collect evidence and have no write or execution tools. Prompt text is defense-in-depth, not a security boundary; actual safety comes from not exposing execution tools.
