@@ -8,7 +8,8 @@
 - Optional local text-to-speech playback through the voice API and Windows playback support.
 - Explicit hold-to-talk microphone capture through the optional sounddevice adapter; release ends capture and places the local transcript in the composer without submitting it.
 - Dark, high-contrast desktop styling, conversation tags, scrollable chat, and a one-click launcher that starts and stops the loopback API with the UI.
-- Response-display cancellation and an unchecked "Save conversation locally" control.\n- Saved conversation library with explicit load/delete and user-selected JSON memory export.
+- Response-display cancellation and an unchecked "Save conversation locally" control.
+- Saved conversation library with explicit load/delete and user-selected JSON memory export.
 - Emergency-stop and explicit re-arm controls, plus a recent activity-log view.
 - No hidden microphone capture, background listening, model-generated tool execution, or automatic memory writes.
 
