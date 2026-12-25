@@ -76,6 +76,7 @@ class StaticDesktopApp:
         self.generation = 0
         self.busy = False
         self.safety_stopped = False
+        self.emergency_pending = False
         self.memory_enabled = False
         self.research_enabled = False
         self.desktop_enabled = False
@@ -656,6 +657,7 @@ class StaticDesktopApp:
             "Stop protected capabilities and lock them until you explicitly re-arm STATIC?",
         ):
             return
+        self.emergency_pending = True
         self._apply_safety_state(True)
         self._background("emergency", lambda: self.client.request("/v1/system/emergency-stop", {}))
 
@@ -698,8 +700,19 @@ class StaticDesktopApp:
                 self._sync_controls()
                 self.status.set("Local API unavailable — check STATIC startup")
             elif kind == "safety":
-                self._apply_safety_state(bool(value.get("emergency_stop")))
+                if not self.emergency_pending:
+                    self._apply_safety_state(bool(value.get("emergency_stop")))
+            elif kind == "emergency":
+                self.emergency_pending = False
+                self._apply_safety_state(True)
+            elif kind == "emergency_error":
+                self.emergency_pending = False
+                self._append(
+                    "STATIC",
+                    f"Emergency-stop request failed. UI remains locked locally: {value}",
+                )
             elif kind == "resume":
+                self.emergency_pending = False
                 self._apply_safety_state(False)
             elif kind == "activity":
                 entries = value.get("entries", [])
@@ -862,8 +875,6 @@ class StaticDesktopApp:
                 self._append("Research", self._format_research(value)[:12000])
             elif kind == "speak":
                 self.status.set("Local speech playback finished")
-            elif kind == "emergency":
-                self._apply_safety_state(True)
             elif kind == "models_error":
                 self.models_available = False
                 self._sync_controls()
