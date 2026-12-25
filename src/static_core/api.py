@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from static_core.config import get_settings
 from static_core.coordinator import Coordinator
@@ -30,6 +30,17 @@ class PolicyEvaluationInput(BaseModel):
 class ChatInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def validate_conversation(self) -> "ChatInput":
+        if self.messages[-1].role != "user":
+            raise ValueError("The conversation must end with a user message.")
+        if sum(len(message.content) for message in self.messages) > 64000:
+            raise ValueError("The combined conversation content cannot exceed 64,000 characters.")
+        for previous, current in zip(self.messages, self.messages[1:]):
+            if previous.role == current.role:
+                raise ValueError("Conversation messages must alternate user and assistant roles.")
+        return self
 
 
 class ModelSelectionInput(BaseModel):
