@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import os
+import stat
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from html.parser import HTMLParser
@@ -168,6 +169,17 @@ class WebHunter:
         return await self._backend.search(query, limit)
 
 
+def _is_reparse_point(path: Path) -> bool:
+    """Reject symlinks and Windows junction/reparse points without following them."""
+    try:
+        details = path.lstat()
+    except OSError:
+        return True
+    attributes = getattr(details, "st_file_attributes", 0)
+    reparse_attribute = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return path.is_symlink() or bool(attributes & reparse_attribute)
+
+
 class FileHunter:
     """Search text files under explicitly configured roots without following links."""
 
@@ -211,11 +223,11 @@ class FileHunter:
                 directories[:] = [
                     name
                     for name in directories
-                    if depth < self._max_depth and not (current_path / name).is_symlink()
+                    if depth < self._max_depth and not _is_reparse_point(current_path / name)
                 ]
                 for filename in filenames:
                     path = current_path / filename
-                    if path.suffix.lower() not in self.ALLOWED_SUFFIXES or path.is_symlink():
+                    if path.suffix.lower() not in self.ALLOWED_SUFFIXES or _is_reparse_point(path):
                         continue
                     visited += 1
                     if visited > self._max_files:
