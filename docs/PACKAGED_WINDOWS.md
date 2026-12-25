@@ -1,7 +1,7 @@
 # STATIC — packaged Windows quick start
 
 ## First launch
-1. Install and start Ollama locally, then install at least one model through Ollama.
+1. Install and start Ollama locally, then run `ollama pull llama3.2` (or pull another model and select it in STATIC).
 2. Place `STATIC.exe` and `.env.example` in the same folder.
 3. Copy `.env.example` to `.env` in that same folder.
 4. Double-click `STATIC.exe`.
