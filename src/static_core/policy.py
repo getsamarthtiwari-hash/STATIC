@@ -8,7 +8,6 @@ from static_core.models import ActionRequest, PermissionGrant, PolicyDecision, R
 class PolicyEngine:
     """Evaluate proposed actions against explicit, narrowly scoped grants."""
 
-
     def evaluate(
         self,
         action: ActionRequest,
