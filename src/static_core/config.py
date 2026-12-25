@@ -2,11 +2,21 @@
 
 from functools import lru_cache
 from ipaddress import ip_address
+import os
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _user_data_dir() -> Path:
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    return base / "STATIC"
 
 
 class Settings(BaseSettings):
@@ -21,14 +31,14 @@ class Settings(BaseSettings):
     ollama_model: str = "llama3.2"
     request_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     memory_enabled: bool = False
-    memory_db_path: str = "data/static_memory.db"
+    memory_db_path: str = Field(default_factory=lambda: str(_user_data_dir() / "static_memory.db"))
     research_web_enabled: bool = False
     research_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
     file_search_roots: str = ""
     voice_enabled: bool = False
     voice_model_path: str = ""
     desktop_enabled: bool = False
-    activity_log_path: str = "data/activity.jsonl"
+    activity_log_path: str = Field(default_factory=lambda: str(_user_data_dir() / "activity.jsonl"))
 
     @field_validator("host")
     @classmethod
