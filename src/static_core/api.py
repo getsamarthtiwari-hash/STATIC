@@ -11,10 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from static_core.agents import AgentManager, FileSearchAgent, WebResearchAgent
 from static_core.config import get_settings
-from static_core.desktop_api import router as desktop_router
-from static_core.safety import safety_controller
-from static_core.system_api import activity_log, router as system_router
 from static_core.coordinator import Coordinator
+from static_core.desktop_api import router as desktop_router
 from static_core.memory import (
     ConversationSave,
     MemoryCreate,
