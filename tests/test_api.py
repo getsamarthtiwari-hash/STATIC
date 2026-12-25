@@ -46,6 +46,32 @@ async def test_policy_endpoint_fails_closed_without_grant(client: httpx.AsyncCli
 
 
 @pytest.mark.asyncio
+async def test_agent_directory_is_explicit_about_disabled_features(client: httpx.AsyncClient) -> None:
+    response = await client.get("/v1/agents")
+    assert response.status_code == 200
+    assert response.json()["available"] == []
+
+
+@pytest.mark.asyncio
+async def test_research_returns_disabled_agent_status_without_network(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.agents import AgentManager
+
+    monkeypatch.setattr("static_core.api.agent_manager", AgentManager([]))
+    response = await client.post("/v1/research", json={"query": "STATIC research"})
+    assert response.status_code == 200
+    assert {agent["status"] for agent in response.json()["agents"]} == {"disabled"}
+    assert response.json()["sources"] == []
+
+
+@pytest.mark.asyncio
+async def test_research_rejects_short_query(client: httpx.AsyncClient) -> None:
+    response = await client.post("/v1/research", json={"query": "x"})
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_chat_endpoint_validates_payload(client: httpx.AsyncClient) -> None:
     response = await client.post("/v1/chat", json={"messages": []})
     assert response.status_code == 422
