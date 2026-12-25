@@ -42,7 +42,7 @@ class ResearchQuery(BaseModel):
         return normalized
 
     @model_validator(mode="after")
-    def require_agent(self) -> "ResearchQuery":
+    def require_agent(self) -> ResearchQuery:
         if not self.include_web and not self.include_files:
             raise ValueError("At least one research source must be selected.")
         return self
