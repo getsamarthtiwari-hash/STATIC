@@ -22,6 +22,14 @@ from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.providers.base import ChatMessage, ProviderError
 from static_core.providers.ollama import OllamaProvider
 from static_core.request_router import RequestUnderstanding
+from static_core.voice import (
+    AudioInput,
+    FasterWhisperRecognizer,
+    Pyttsx3Synthesizer,
+    SpeakInput,
+    VoiceController,
+    VoiceError,
+)
 from static_core.research import (
     DuckDuckGoSearchBackend,
     FileHunter,
@@ -76,7 +84,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.4.0",
+    version="0.5.0",
     description="Local-first assistant. Memory is opt-in; no operating-system action execution.",
     lifespan=lifespan,
 )
@@ -100,6 +108,22 @@ agent_manager = AgentManager(
     timeout_seconds=settings.research_timeout_seconds,
     max_parallel=2,
 )
+
+voice_recognizer = None
+voice_synthesizer = None
+if settings.voice_enabled:
+    if settings.voice_model_path:
+        try:
+            voice_recognizer = FasterWhisperRecognizer(settings.voice_model_path)
+        except VoiceError as exc:
+            logger.warning("Local speech recognition unavailable: %s", exc)
+    try:
+        import pyttsx3  # noqa: F401
+
+        voice_synthesizer = Pyttsx3Synthesizer()
+    except ImportError:
+        logger.warning("Local speech synthesis unavailable; install the voice extra.")
+voice_controller = VoiceController(voice_recognizer, voice_synthesizer)
 
 
 def require_memory() -> SQLiteMemoryStore:
@@ -127,6 +151,7 @@ async def status() -> dict[str, object]:
         "research_web_enabled": settings.research_web_enabled,
         "file_search_enabled": file_hunter is not None and file_hunter.enabled,
         "available_agents": agent_manager.available_agents,
+        "voice": voice_controller.status.model_dump(),
     }
 
 
@@ -178,6 +203,53 @@ async def chat(payload: ChatInput) -> dict[str, str]:
         logger.error("Coordinator is not configured: %s", exc)
         raise HTTPException(status_code=503, detail="Model provider is not configured.") from exc
     return {"content": result.content, "model": result.model, "provider": result.provider}
+
+
+@app.get("/v1/voice/status")
+async def voice_status() -> dict[str, object]:
+    return voice_controller.status.model_dump()
+
+
+@app.post("/v1/voice/session/start")
+async def voice_session_start() -> dict[str, object]:
+    if not settings.voice_enabled or not voice_controller.status.input_available:
+        raise HTTPException(status_code=503, detail="Local speech recognition is not configured.")
+    try:
+        return (await voice_controller.start()).model_dump(mode="json")
+    except VoiceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/voice/session/{session_id}/stop")
+async def voice_session_stop(session_id: UUID) -> dict[str, object]:
+    try:
+        return (await voice_controller.stop(session_id)).model_dump(mode="json")
+    except VoiceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/voice/transcribe")
+async def voice_transcribe(payload: AudioInput) -> dict[str, object]:
+    if not settings.voice_enabled:
+        raise HTTPException(status_code=403, detail="Voice is disabled in configuration.")
+    try:
+        result = await voice_controller.transcribe(payload.session_id, payload.audio_bytes())
+    except VoiceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return result.model_dump()
+
+
+@app.post("/v1/voice/speak")
+async def voice_speak(payload: SpeakInput):
+    from fastapi.responses import Response
+
+    if not settings.voice_enabled:
+        raise HTTPException(status_code=403, detail="Voice is disabled in configuration.")
+    try:
+        audio = await voice_controller.speak(payload.text)
+    except VoiceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return Response(content=audio, media_type="audio/wav")
 
 
 @app.get("/v1/agents")
