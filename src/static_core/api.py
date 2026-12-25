@@ -76,9 +76,7 @@ app = FastAPI(
 provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
 coordinator = Coordinator(provider=provider, model_manager=model_manager)
-memory_store = (
-    SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
-)
+memory_store = SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
 
 
 def require_memory() -> SQLiteMemoryStore:
