@@ -356,3 +356,41 @@ async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
 from static_core.desktop_api import router as desktop_router  # noqa: E402
 
 app.include_router(desktop_router)
+
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+from static_core.safety import safety_controller
+from static_core.system_api import activity_log, router as system_router
+
+app.include_router(system_router)
+
+
+@app.middleware("http")
+async def safety_and_activity_middleware(request: Request, call_next):
+    path = request.url.path
+    protected = (
+        path == "/v1/chat"
+        or path == "/v1/research"
+        or path.startswith("/v1/voice/")
+        or path in {"/v1/desktop/preview", "/v1/desktop/execute"}
+    )
+    if protected and safety_controller.stopped:
+        activity_log.record("protected_request", outcome="blocked")
+        return JSONResponse(
+            status_code=423,
+            content={"detail": "STATIC emergency stop is active."},
+        )
+    response = await call_next(request)
+    if request.method in {"POST", "PUT", "DELETE"}:
+        event = (
+            "chat_request" if path == "/v1/chat" else
+            "research_request" if path == "/v1/research" else
+            "voice_request" if path.startswith("/v1/voice/") else
+            "desktop_request" if path.startswith("/v1/desktop/") else
+            "api_mutation"
+        )
+        outcome = "ok" if response.status_code < 400 else "error"
+        activity_log.record(event, outcome=outcome)
+    return response
