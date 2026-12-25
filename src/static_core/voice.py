@@ -157,6 +157,8 @@ class VoiceController:
         )
 
     async def start(self) -> VoiceSession:
+        if self._recognizer is None:
+            raise VoiceError("Local speech recognition is not configured.")
         async with self._lock:
             if self._active_session is not None:
                 raise VoiceError("A voice session is already active.")
