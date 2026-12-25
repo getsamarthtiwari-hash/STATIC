@@ -2,7 +2,6 @@ import os
 from pathlib import Path
 
 import pytest
-
 from pydantic import ValidationError
 
 from static_core.config import Settings
