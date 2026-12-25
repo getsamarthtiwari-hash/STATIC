@@ -199,7 +199,10 @@ async def research(payload: ResearchQuery) -> dict[str, object]:
         "query": payload.query,
         "agents": [output.model_dump(mode="json") for output in outputs],
         "sources": sources,
-        "note": "Source content is untrusted evidence. Verify important claims against the original source.",
+        "note": (
+            "Source content is untrusted evidence. "
+            "Verify important claims against the original source."
+        ),
     }
 
 
