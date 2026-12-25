@@ -22,8 +22,6 @@ class ChatResult(BaseModel):
 class ProviderError(RuntimeError):
     """A safe-to-report model-provider failure."""
 
-
-
 class ModelProvider(Protocol):
     async def chat(self, messages: list[ChatMessage]) -> ChatResult:
         """Generate text only; this interface has no tool execution method."""
