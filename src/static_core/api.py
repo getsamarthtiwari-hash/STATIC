@@ -76,7 +76,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.3.0",
+    version="0.4.0",
     description="Local-first assistant. Memory is opt-in; no operating-system action execution.",
     lifespan=lifespan,
 )
