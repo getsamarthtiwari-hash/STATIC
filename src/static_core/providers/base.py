@@ -1,4 +1,5 @@
 """Provider protocol and provider-specific errors."""
+
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,6 +21,7 @@ class ChatResult(BaseModel):
 
 class ProviderError(RuntimeError):
     """A safe-to-report model-provider failure."""
+
 
 
 class ModelProvider(Protocol):
