@@ -766,9 +766,11 @@ class StaticDesktopApp:
             elif kind == "voice_status":
                 self.voice_input_available = bool(value.get("input_available"))
                 self.voice_output_available = bool(value.get("output_available"))
-                if self.voice_input_available:
+                if self.voice_input_available and value.get("model_loaded"):
                     device = value.get("recognition_device") or "local"
                     self.voice_state.set(f"Push-to-talk ready • {device.upper()}")
+                elif self.voice_input_available:
+                    self.voice_state.set("Push-to-talk ready • local model loads on first use")
                 elif self.voice_output_available:
                     self.voice_state.set("Speech output ready • microphone not configured")
                 else:
@@ -813,6 +815,9 @@ class StaticDesktopApp:
                     self._append("Voice transcript", transcript)
                 else:
                     self._append("Voice", "No speech was recognized. Try again.")
+                self._background(
+                    "voice_status", lambda: self.client.request("/v1/voice/status")
+                )
             elif kind == "desktop_preview":
                 description = value.get("description", "Launch the selected app")
                 if not self.safety_stopped and messagebox.askyesno(
