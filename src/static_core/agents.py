@@ -119,7 +119,9 @@ class AgentManager:
                         agent=agent.name,
                         status="unavailable",
                         summary="Agent could not complete this request.",
-                        warnings=["The internal error was withheld to avoid leaking local details."],
+                        warnings=[
+                            "The internal error was withheld to avoid leaking local details."
+                        ],
                     )
 
         completed = await asyncio.gather(*(execute(agent) for agent in selected))
