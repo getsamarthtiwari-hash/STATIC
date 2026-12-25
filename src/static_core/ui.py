@@ -421,7 +421,9 @@ class StaticDesktopApp:
 
     def open_conversations(self) -> None:
         if not self.memory_enabled:
-            self._append("Memory", "Enable local memory in configuration to use saved conversations.")
+            self._append(
+                "Memory", "Enable local memory in configuration to use saved conversations."
+            )
             return
         window = tk.Toplevel(self.root)
         self.conversation_window = window
@@ -711,7 +713,9 @@ class StaticDesktopApp:
                     f"{item.get('outcome', '')}"
                     for item in entries
                 ]
-                self._append("Activity", "\n".join(lines) or "No recent activity.")
+                self._append(
+                    "Activity", "\n".join(lines) or "No recent activity."
+                )
             elif kind == "conversations":
                 self.saved_conversations = value
                 if self.conversation_listbox is not None and self.conversation_listbox.winfo_exists():
