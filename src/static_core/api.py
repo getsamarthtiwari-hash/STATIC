@@ -169,6 +169,14 @@ async def list_memories(
     return require_memory().list(query=query, limit=limit)
 
 
+@app.put("/v1/memory/{memory_id}", response_model=MemoryRecord)
+async def update_memory(memory_id: UUID, payload: MemoryCreate) -> MemoryRecord:
+    updated = require_memory().update(memory_id, payload)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Memory entry not found.")
+    return updated
+
+
 @app.delete("/v1/memory/{memory_id}")
 async def delete_memory(memory_id: UUID) -> dict[str, bool]:
     deleted = require_memory().delete(memory_id)
