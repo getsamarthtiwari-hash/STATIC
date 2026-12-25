@@ -1,6 +1,8 @@
 import os
 
 import pytest
+from pathlib import Path
+
 from pydantic import ValidationError
 
 from static_core.config import Settings
@@ -38,6 +40,12 @@ def test_local_ollama_url_is_accepted() -> None:
 def test_default_data_paths_are_scoped_to_user_data_directory(monkeypatch, tmp_path):
     from static_core.config import _user_data_dir
 
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    if os.name != "nt":
-        assert _user_data_dir() == tmp_path / "STATIC"
+    if os.name == "nt":
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    else:
+        monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    assert _user_data_dir() == tmp_path / "STATIC"
+    settings = Settings()
+    assert Path(settings.memory_db_path).parent == tmp_path / "STATIC"
+    assert Path(settings.activity_log_path).parent == tmp_path / "STATIC"
+    assert Path(settings.emergency_stop_path).parent == tmp_path / "STATIC"
