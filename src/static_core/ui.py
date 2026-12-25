@@ -387,6 +387,11 @@ class StaticDesktopApp:
     def _apply_safety_state(self, stopped: bool) -> None:
         self.safety_stopped = stopped
         if stopped:
+            self.generation += 1
+            if self.busy and self.history and self.history[-1]["role"] == "user":
+                self.history.pop()
+            self.busy = False
+            self.cancel_button.configure(state=tk.DISABLED)
             self._discard_active_voice()
         self._sync_controls()
         self.status.set("EMERGENCY STOP ACTIVE" if stopped else "Safety armed")
@@ -651,6 +656,7 @@ class StaticDesktopApp:
             "Stop protected capabilities and lock them until you explicitly re-arm STATIC?",
         ):
             return
+        self._apply_safety_state(True)
         self._background("emergency", lambda: self.client.request("/v1/system/emergency-stop", {}))
 
     def close(self) -> None:
