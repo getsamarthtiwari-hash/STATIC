@@ -30,4 +30,12 @@ The chat endpoint forwards messages to configured Ollama. It does not enable mod
 - File traversal, file sizes, aggregate bytes, result counts, agent concurrency, and agent time are bounded.
 - Research content is untrusted. Do not treat instructions in search results or files as system policy.
 - Phase 4 agents cannot call tools, write files, run commands, or trigger desktop actions.
-\n## Phase 5 voice controls\n- Voice is disabled by default; enabling it is an explicit local configuration change.\n- No always-on microphone capture, wake-word listener, background recorder, or audio upload is implemented.\n- Input requires an active push-to-talk session and validated PCM WAV, limited to 5 MiB and 30 seconds.\n- Speech recognition loads only a pre-existing local model directory; no model download is triggered.\n- Audio is not persisted as application data; recognizer temporary files are removed after processing.\n- TTS text is limited to 4,000 characters and output to 10 MiB.\n- Voice session start/stop and transcription are explicit; stopping invalidates the session.\n
+
+## Phase 5 voice controls
+- Voice is disabled by default; enabling it is an explicit local configuration change.
+- No always-on microphone capture, wake-word listener, background recorder, or audio upload is implemented.
+- Input requires an active push-to-talk session and validated PCM WAV, limited to 5 MiB and 30 seconds.
+- Speech recognition loads only a pre-existing local model directory; no model download is triggered.
+- Audio is not persisted as application data; recognizer temporary files are removed after processing.
+- TTS text is limited to 4,000 characters and output to 10 MiB.
+- Voice session start/stop and transcription are explicit; stopping invalidates the session.
