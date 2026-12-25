@@ -5,7 +5,7 @@ A phase is complete only when its acceptance criteria are implemented, documente
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | 1. Core foundation | API, coordinator, provider boundary, configuration, policy, tests, CI | Stable contracts; local provider adapter; fail-closed policy; loopback default; automated tests and CI |
-| 2. Local AI intelligence | Ollama, model selection, prompt management, request handling | Provider health and model metadata; robust timeouts/errors; no model-controlled tools |
+| 2. Local AI intelligence | Ollama, model selection, prompt management, request handling | Local model discovery and exact selection; provider health; trusted prompt; conservative intent hints; robust errors; no model-controlled tools |
 | 3. Memory and personalization | Opt-in local memory and conversation history | Explicit consent; local encryption/storage design; export/deletion; retention controls; privacy tests |
 | 4. Research and multi-agent | Cited web research, File Hunter, specialist agents | Source provenance; untrusted-content isolation; read-only allowlists; bounded orchestration, timeouts, and budgets |
 | 5. Voice intelligence | Speech input/output | Clear recording state; local processing preference; mute/stop controls; no always-on capture by default |
