@@ -11,7 +11,6 @@ DefaultGroupName=STATIC
 UninstallDisplayIcon={app}\STATIC.exe
 OutputDir=..\dist
 OutputBaseFilename=STATIC-Setup-{#AppVersion}-x64
-SetupIconFile=
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0.22000
