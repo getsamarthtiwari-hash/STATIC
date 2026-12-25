@@ -20,6 +20,7 @@ Keep the database on a local disk in a user-controlled directory. The database f
 
 ## API
 - POST /v1/memory — create a user-authored note.
+- PUT /v1/memory/{id} — replace a note's title, content, and tags.
 - GET /v1/memory?query=...&limit=50 — search or list notes.
 - DELETE /v1/memory/{id} — delete one note.
 - DELETE /v1/memory — delete all notes.
