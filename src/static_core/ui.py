@@ -122,7 +122,8 @@ class StaticDesktopApp:
         query = self.entry.get().strip()
         if not query and self.history:
             query = next(
-                (item["content"] for item in reversed(self.history) if item["role"] == "user"),\n                "",
+                (item["content"] for item in reversed(self.history) if item["role"] == "user"),
+                "",
             )
         if len(query) < 2:
             self._append("Research", "Enter a research question first.")
