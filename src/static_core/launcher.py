@@ -10,18 +10,18 @@ from urllib.request import urlopen
 import tkinter as tk
 import uvicorn
 
-from static_core.api import app
-from static_core.ui import StaticDesktopApp
+from static_core.api import app, settings
+from static_core.ui import StaticClient, StaticDesktopApp
 
 
-def _wait_until_ready(server: uvicorn.Server, timeout_seconds: float = 20.0) -> bool:
+def _wait_until_ready(server: uvicorn.Server, base_url: str, timeout_seconds: float = 20.0) -> bool:
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline and not server.should_exit:
         try:
             if not server.started:
                 time.sleep(0.1)
                 continue
-            with urlopen("http://127.0.0.1:8765/health", timeout=0.5) as response:
+            with urlopen(f"{base_url}/health", timeout=0.5) as response:
                 if response.status == 200:
                     return True
         except (URLError, TimeoutError, OSError):
@@ -35,7 +35,7 @@ def main() -> None:
         uvicorn.Config(
             app,
             host="127.0.0.1",
-            port=8765,
+            port=settings.port,
             log_level="warning",
             access_log=False,
         )
@@ -43,12 +43,13 @@ def main() -> None:
     api_thread = threading.Thread(target=server.run, name="static-api", daemon=True)
     api_thread.start()
     try:
-        if not _wait_until_ready(server):
+        base_url = f"http://127.0.0.1:{settings.port}"
+        if not _wait_until_ready(server, base_url):
             raise RuntimeError(
                 "STATIC's local API did not become ready. Check whether port 8765 is already in use."
             )
         root = tk.Tk()
-        desktop = StaticDesktopApp(root)
+        desktop = StaticDesktopApp(root, client=StaticClient(base_url))
         root.protocol("WM_DELETE_WINDOW", desktop.close)
         root.mainloop()
     finally:
