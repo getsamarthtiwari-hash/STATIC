@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "static-assistant"
-version = "0.8.0"
+version = "0.9.0"
 description = "A local-first, permission-gated desktop AI assistant."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -27,6 +27,12 @@ dev = [
 voice = [
   "faster-whisper>=1.0,<2.0",
   "pyttsx3>=2.90,<3.0",
+]
+desktop = [
+  "sounddevice>=0.5,<1.0",
+]
+build = [
+  "pyinstaller>=6.10,<7.0",
 ]
 
 [tool.pytest.ini_options]
