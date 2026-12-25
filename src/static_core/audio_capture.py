@@ -29,15 +29,17 @@ class MicrophoneCapture:
         self,
         *,
         stream_factory: StreamFactory | None = None,
-        sample_rate: int = 16000,
+        sample_rate: int | None = None,
         max_seconds: int = 30,
     ) -> None:
-        if sample_rate not in {16000, 24000, 44100, 48000} or max_seconds < 1:
-            raise ValueError(
-                "Microphone capture requires a supported sample rate and positive duration."
-            )
-        self.sample_rate = sample_rate
-        self.max_frames = sample_rate * max_seconds
+        if sample_rate is not None and sample_rate not in {16000, 24000, 44100, 48000}:
+            raise ValueError("Microphone capture requires a supported sample rate.")
+        if max_seconds < 1:
+            raise ValueError("Microphone capture duration must be positive.")
+        self._requested_sample_rate = sample_rate
+        self.sample_rate = sample_rate or 16000
+        self.max_seconds = max_seconds
+        self.max_frames = self.sample_rate * max_seconds
         self._stream_factory = stream_factory
         self._frames: list[bytes] = []
         self._frame_count = 0
@@ -56,6 +58,19 @@ class MicrophoneCapture:
                 raise AudioCaptureError(
                     "Install STATIC's desktop extra to enable push-to-talk microphone input."
                 ) from exc
+            if self._requested_sample_rate is None:
+                try:
+                    device_info = sounddevice.query_devices(kind="input")
+                    default_rate = int(round(device_info["default_samplerate"]))
+                except Exception as exc:
+                    raise AudioCaptureError(
+                        "No usable microphone input device is available. Check Windows permissions."
+                    ) from exc
+                supported_rates = (16000, 24000, 44100, 48000)
+                self.sample_rate = min(
+                    supported_rates, key=lambda candidate: abs(candidate - default_rate)
+                )
+                self.max_frames = self.sample_rate * self.max_seconds
             factory = sounddevice.InputStream
         stream = None
         try:
