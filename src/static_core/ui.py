@@ -385,7 +385,10 @@ class StaticDesktopApp:
         self._ptt_held = True
         self.voice_state.set("Preparing microphone…")
         self.mic_button.configure(text="Release to stop")
-        self._background(\n            "voice_started",\n            lambda: self.client.request("/v1/voice/session/start", {}),\n        )
+        self._background(
+            "voice_started",
+            lambda: self.client.request("/v1/voice/session/start", {}),
+        )
         return "break"
 
     def end_push_to_talk(self, _event=None):
@@ -580,7 +583,9 @@ class StaticDesktopApp:
                     elif value.get("save_error"):
                         self._append("STATIC", value["save_error"])
                     self.busy = False
-                    self.send_button.configure(\n                        state=tk.DISABLED if self.safety_stopped else tk.NORMAL\n                    )
+                    self.send_button.configure(
+                        state=tk.DISABLED if self.safety_stopped else tk.NORMAL
+                    )
                     self.cancel_button.configure(state=tk.DISABLED)
             elif kind.startswith("chat:") and kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1].split("_", 1)[0])
@@ -589,7 +594,9 @@ class StaticDesktopApp:
                     if self.history and self.history[-1]["role"] == "user":
                         self.history.pop()
                     self.busy = False
-                    self.send_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
+                    self.send_button.configure(
+                        state=tk.DISABLED if self.safety_stopped else tk.NORMAL
+                    )
                     self.cancel_button.configure(state=tk.DISABLED)
             elif kind == "research":
                 self._append("Research", json.dumps(value, ensure_ascii=False)[:12000])
