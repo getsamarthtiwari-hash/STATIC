@@ -24,5 +24,8 @@ class ProviderError(RuntimeError):
 
 
 class ModelProvider(Protocol):
-    async def chat(self, messages: list[ChatMessage]) -> ChatResult:
+    async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> ChatResult:
         """Generate text only; this interface has no tool execution method."""
+
+    async def list_models(self) -> list[dict[str, object]]:
+        """Return metadata for models installed in the local provider."""
