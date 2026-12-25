@@ -30,7 +30,7 @@ from static_core.research import (
     ResearchQuery,
     WebHunter,
 )
-from static_core.voice import (
+from static_core.safety import safety_controller\nfrom static_core.system_api import activity_log, router as system_router\nfrom static_core.voice import (
     AudioInput,
     FasterWhisperRecognizer,
     Pyttsx3Synthesizer,
@@ -355,14 +355,8 @@ async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
 
 
 # Desktop routes remain isolated from model/provider tool interfaces.
-from static_core.desktop_api import router as desktop_router  # noqa: E402
-
 app.include_router(desktop_router)
-
-
-from fastapi import Request  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
-
+app.include_router(system_router)
 
 
 @app.middleware("http")
