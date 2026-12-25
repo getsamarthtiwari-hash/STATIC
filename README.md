@@ -20,7 +20,7 @@ The assistant endpoint connects the chat coordinator to optional conversation pe
 The API binds to loopback by default. Do not expose it to a network until authentication and a deployment threat model are implemented.
 
 ## Run (PowerShell)
-Requires Python 3.11+. Install Ollama locally for model-backed chat.
+Requires Python 3.11+. Install Ollama locally for model-backed chat, then pull the configured default model with `ollama pull llama3.2`.
 
 ```powershell
 py -3.11 -m venv .venv
