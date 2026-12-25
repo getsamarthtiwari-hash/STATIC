@@ -1,5 +1,4 @@
 import queue
-
 import tkinter as tk
 
 from static_core.ui import StaticDesktopApp
