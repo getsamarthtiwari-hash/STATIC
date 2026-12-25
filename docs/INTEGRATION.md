@@ -9,10 +9,10 @@ Conversation persistence is strictly explicit: the request must set persist=true
 - Local intelligence: assistant service -> coordinator -> model manager -> Ollama text-only provider.
 - Memory: assistant service -> opt-in SQLite store, only after explicit save request.
 - Research: explicit UI action -> bounded agent manager -> provenance-bearing results; model output cannot invoke agents.
-- Voice: push-to-talk session API -> local recognizer; optional local speech output -> Windows playback. Transcription remains plain text and grants no capability.
+- Voice: hold-to-talk desktop capture -> push-to-talk session API -> local recognizer; release ends capture and the transcript is inserted into the composer without automatic submission. Optional local speech output uses Windows playback. Transcription remains plain text and grants no capability.
 - Desktop: preview -> visible user confirmation -> one-use allowlisted launch.
 - Safety: persistent emergency-stop middleware blocks assistant, chat, research, voice, and desktop actions until explicit resume.
 - Audit: mutation middleware records metadata-only event categories and outcomes.
 
 ## Operational notes
-The UI's cancel control suppresses stale output but does not terminate Ollama inference. Emergency stop blocks new protected requests but does not terminate already-running inference or close applications already launched. The API remains loopback-only and unauthenticated, so it must not be exposed to a LAN or public network. SQLite is not encrypted at rest. Target Windows, microphone, GPU, and packaging validation remains pending.
+The UI's cancel control suppresses stale output but does not terminate Ollama inference. Emergency stop blocks new protected requests but does not terminate already-running inference or close applications already launched. The API remains loopback-only and unauthenticated, so it must not be exposed to a LAN or public network. SQLite is not encrypted at rest. Target Windows microphone permission behavior, GPU performance, packaged executable startup, and hardware-specific validation remain pending.
