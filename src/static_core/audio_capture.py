@@ -68,11 +68,11 @@ class MicrophoneCapture:
             if stream is not None:
                 try:
                     stream.close()
-                except Exception:
-                    pass
+                except Exception as cleanup_error:
+                    exc.add_note(f"Microphone cleanup also failed: {cleanup_error}")
             self._stream = None
             raise AudioCaptureError(
-                "The microphone could not start. Check Windows microphone permissions and device availability."
+                "Microphone could not start. Check Windows microphone permissions and device availability."
             ) from exc
 
     def _on_audio(self, data, frames: int, _time_info, _status) -> None:
