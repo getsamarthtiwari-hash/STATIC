@@ -92,20 +92,30 @@ class DuckDuckGoSearchBackend(SearchBackend):
 
     endpoint = "https://html.duckduckgo.com/html/"
 
-    def __init__(self, *, timeout_seconds: float = 12.0) -> None:
+    def __init__(
+        self,
+        *,
+        timeout_seconds: float = 12.0,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
         self._timeout = timeout_seconds
+        self._client = client
 
     async def search(self, query: str, limit: int) -> list[ResearchSource]:
+        owns_client = self._client is None
+        client = self._client or httpx.AsyncClient(
+            timeout=self._timeout,
+            follow_redirects=False,
+            headers={"User-Agent": "STATIC-Research/1.0"},
+        )
         try:
-            async with httpx.AsyncClient(
-                timeout=self._timeout,
-                follow_redirects=False,
-                headers={"User-Agent": "STATIC-Research/1.0"},
-            ) as client:
-                response = await client.get(self.endpoint, params={"q": query})
-                response.raise_for_status()
+            response = await client.get(self.endpoint, params={"q": query})
+            response.raise_for_status()
         except httpx.HTTPError as exc:
             raise RuntimeError("The configured web search service is unavailable.") from exc
+        finally:
+            if owns_client:
+                await client.aclose()
 
         parser = _DuckDuckGoParser()
         parser.feed(response.text)
