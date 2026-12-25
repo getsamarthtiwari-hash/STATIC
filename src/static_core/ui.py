@@ -666,8 +666,8 @@ class StaticDesktopApp:
         if self._capture is not None:
             try:
                 self._capture.stop()
-            except AudioCaptureError:
-                pass
+            except AudioCaptureError as exc:
+                self.voice_state.set(f"Microphone cleanup: {exc}")
             self._capture = None
         if self._voice_session_id is not None:
             session_id = self._voice_session_id
