@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     file_search_roots: str = ""
     voice_enabled: bool = False
     voice_model_path: str = ""
+    voice_device: Literal["auto", "cpu", "cuda"] = "auto"
     desktop_enabled: bool = False
     activity_log_path: str = Field(default_factory=lambda: str(_user_data_dir() / "activity.jsonl"))
     emergency_stop_path: str = Field(
