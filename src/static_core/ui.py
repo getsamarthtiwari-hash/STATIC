@@ -718,7 +718,10 @@ class StaticDesktopApp:
                 )
             elif kind == "conversations":
                 self.saved_conversations = value
-                if self.conversation_listbox is not None and self.conversation_listbox.winfo_exists():
+                if (
+                    self.conversation_listbox is not None
+                    and self.conversation_listbox.winfo_exists()
+                ):
                     self.conversation_listbox.delete(0, tk.END)
                     for item in self.saved_conversations:
                         self.conversation_listbox.insert(
