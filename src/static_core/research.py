@@ -163,7 +163,9 @@ class FileHunter:
         max_depth: int = 6,
         max_total_bytes: int = 10_000_000,
     ) -> None:
-        self._roots = tuple(Path(root).expanduser().resolve() for root in roots if str(root).strip())
+        self._roots = tuple(
+            Path(root).expanduser().resolve() for root in roots if str(root).strip()
+        )
         self._max_files = max_files
         self._max_file_bytes = max_file_bytes
         self._max_depth = max_depth
