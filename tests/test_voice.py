@@ -125,3 +125,70 @@ def test_missing_local_speech_model_directory_fails_closed(tmp_path) -> None:
 
     with pytest.raises(VoiceError, match="directory is unavailable"):
         FasterWhisperRecognizer(str(tmp_path / "missing-model"))
+
+
+def test_voice_auto_selects_cuda_when_available(monkeypatch, tmp_path):
+    import sys
+    from types import ModuleType
+
+    from static_core.voice import FasterWhisperRecognizer
+
+    calls = []
+    whisper_module = ModuleType("faster_whisper")
+    whisper_module.WhisperModel = lambda path, **kwargs: calls.append(kwargs) or object()
+    ctranslate_module = ModuleType("ctranslate2")
+    ctranslate_module.get_cuda_device_count = lambda: 1
+    monkeypatch.setitem(sys.modules, "faster_whisper", whisper_module)
+    monkeypatch.setitem(sys.modules, "ctranslate2", ctranslate_module)
+
+    recognizer = FasterWhisperRecognizer(str(tmp_path), device="auto")
+    assert recognizer.device == "cuda"
+    assert recognizer.compute_type == "float16"
+    assert calls == [{"device": "cuda", "compute_type": "float16"}]
+
+
+def test_voice_auto_falls_back_to_cpu_if_cuda_model_fails(monkeypatch, tmp_path):
+    import sys
+    from types import ModuleType
+
+    from static_core.voice import FasterWhisperRecognizer
+
+    calls = []
+    whisper_module = ModuleType("faster_whisper")
+
+    def load_model(path, **kwargs):
+        calls.append(kwargs)
+        if kwargs["device"] == "cuda":
+            raise RuntimeError("CUDA runtime unavailable")
+        return object()
+
+    whisper_module.WhisperModel = load_model
+    ctranslate_module = ModuleType("ctranslate2")
+    ctranslate_module.get_cuda_device_count = lambda: 1
+    monkeypatch.setitem(sys.modules, "faster_whisper", whisper_module)
+    monkeypatch.setitem(sys.modules, "ctranslate2", ctranslate_module)
+
+    recognizer = FasterWhisperRecognizer(str(tmp_path), device="auto")
+    assert recognizer.device == "cpu"
+    assert recognizer.compute_type == "int8"
+    assert [call["device"] for call in calls] == ["cuda", "cpu"]
+
+
+def test_voice_auto_uses_cpu_when_cuda_is_unavailable(monkeypatch, tmp_path):
+    import sys
+    from types import ModuleType
+
+    from static_core.voice import FasterWhisperRecognizer
+
+    calls = []
+    whisper_module = ModuleType("faster_whisper")
+    whisper_module.WhisperModel = lambda path, **kwargs: calls.append(kwargs) or object()
+    ctranslate_module = ModuleType("ctranslate2")
+    ctranslate_module.get_cuda_device_count = lambda: 0
+    monkeypatch.setitem(sys.modules, "faster_whisper", whisper_module)
+    monkeypatch.setitem(sys.modules, "ctranslate2", ctranslate_module)
+
+    recognizer = FasterWhisperRecognizer(str(tmp_path), device="auto")
+    assert recognizer.device == "cpu"
+    assert recognizer.compute_type == "int8"
+    assert calls == [{"device": "cpu", "compute_type": "int8"}]
