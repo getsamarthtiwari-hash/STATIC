@@ -46,7 +46,9 @@ async def test_policy_endpoint_fails_closed_without_grant(client: httpx.AsyncCli
 
 
 @pytest.mark.asyncio
-async def test_agent_directory_is_explicit_about_disabled_features(client: httpx.AsyncClient) -> None:
+async def test_agent_directory_is_explicit_about_disabled_features(
+    client: httpx.AsyncClient,
+) -> None:
     response = await client.get("/v1/agents")
     assert response.status_code == 200
     assert response.json()["available"] == []
