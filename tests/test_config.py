@@ -31,3 +31,11 @@ def test_local_ollama_url_is_accepted() -> None:
     assert Settings(ollama_base_url="http://localhost:11434/").ollama_base_url == (
         "http://localhost:11434"
     )
+
+
+def test_default_data_paths_are_scoped_to_user_data_directory(monkeypatch, tmp_path):
+    from static_core.config import _user_data_dir
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    if __import__("os").name != "nt":
+        assert _user_data_dir() == tmp_path / "STATIC"
