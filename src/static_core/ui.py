@@ -380,9 +380,9 @@ class StaticDesktopApp:
         self.memory_checkbox.configure(
             state=tk.NORMAL if self.memory_enabled else tk.DISABLED
         )
-        memory_state = (
-            tk.NORMAL if self.memory_enabled and not self.safety_stopped else tk.DISABLED
-        )
+        memory_state = tk.DISABLED
+        if self.memory_enabled and not self.safety_stopped:
+            memory_state = tk.NORMAL
         self.history_button.configure(state=memory_state)
         self.export_button.configure(state=memory_state)
 
