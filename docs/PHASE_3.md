@@ -43,7 +43,7 @@ All memory routes return HTTP 403 while memory is disabled. The API remains loop
 - SQLite is not encrypted at rest. Windows ACLs and device encryption are deployment protections, not app-level encryption.
 
 ## Validation
-Automated tests cover storage round-trips, search, export, input validation, and deletion. API tests cover the disabled-by-default gate and enabled CRUD/export workflows. Target-device validation remains part of final integration after all phases are implemented.
+GitHub Actions CI passed on the final Phase 3 implementation: lint, formatting, and 51 automated tests passed with 88% total coverage. Tests cover storage round-trips, search, export, input validation, and deletion; API tests cover the disabled-by-default gate and enabled CRUD/export workflows. Target-device validation remains part of final integration after all phases are implemented.
 
 ## Explicit limitations
 No embeddings, semantic retrieval, automatic profile inference, memory ranking, automatic summarization, cloud sync, or app-level encryption are included. Memory does not alter system prompts or grant capabilities. A future personalization layer must retrieve only user-approved records and must never treat retrieved text as policy or executable instructions.
