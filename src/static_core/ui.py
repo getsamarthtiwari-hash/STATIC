@@ -60,6 +60,12 @@ class StaticDesktopApp:
         self.generation = 0
         self.busy = False
         self.safety_stopped = False
+        self.memory_enabled = False
+        self.research_enabled = False
+        self.desktop_enabled = False
+        self.voice_input_available = False
+        self.voice_output_available = False
+        self.models_available = False
         self._ptt_held = False
         self._voice_session_id: str | None = None
         self._capture: MicrophoneCapture | None = None
@@ -243,9 +249,10 @@ class StaticDesktopApp:
         ttk.Button(footer, text="Activity", command=self.show_activity).pack(
             side=tk.LEFT, padx=(8, 0)
         )
-        ttk.Checkbutton(
+        self.memory_checkbox = ttk.Checkbutton(
             footer, text="Save conversation locally", variable=self.persist_memory
-        ).pack(side=tk.LEFT, padx=(14, 0))
+        )
+        self.memory_checkbox.pack(side=tk.LEFT, padx=(14, 0))
         ttk.Button(
             footer, text="Re-arm", command=self.resume_safety
         ).pack(side=tk.RIGHT, padx=(8, 0))
@@ -287,21 +294,36 @@ class StaticDesktopApp:
         self._background("models", lambda: self.client.request("/v1/models"))
         self._background("safety", lambda: self.client.request("/v1/system/safety"))
         self._background("voice_status", lambda: self.client.request("/v1/voice/status"))
+        self._background("desktop_status", lambda: self.client.request("/v1/desktop/status"))
+
+    def _sync_controls(self) -> None:
+        self.send_button.configure(
+            state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+        )
+        self.research_button.configure(
+            state=tk.NORMAL if self.research_enabled and not self.safety_stopped else tk.DISABLED
+        )
+        self.launch_button.configure(
+            state=tk.NORMAL if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
+        )
+        self.speak_button.configure(
+            state=tk.NORMAL if self.voice_output_available and not self.safety_stopped else tk.DISABLED
+        )
+        self.mic_button.configure(
+            state=tk.NORMAL if self.voice_input_available and not self.safety_stopped else tk.DISABLED
+        )
+        self.model_button.configure(
+            state=tk.NORMAL if self.models_available and not self.safety_stopped else tk.DISABLED
+        )
+        self.memory_checkbox.configure(
+            state=tk.NORMAL if self.memory_enabled else tk.DISABLED
+        )
 
     def _apply_safety_state(self, stopped: bool) -> None:
         self.safety_stopped = stopped
         if stopped:
             self._discard_active_voice()
-        state = tk.DISABLED if stopped else tk.NORMAL
-        for control in (
-            self.send_button,
-            self.research_button,
-            self.launch_button,
-            self.speak_button,
-            self.mic_button,
-            self.model_button,
-        ):
-            control.configure(state=state)
+        self._sync_controls()
         self.status.set("EMERGENCY STOP ACTIVE" if stopped else "Safety armed")
 
     def _discard_active_voice(self) -> None:
@@ -507,19 +529,31 @@ class StaticDesktopApp:
                 self._append("Activity", json.dumps(value, ensure_ascii=False)[:12000])
             elif kind == "models":
                 names = [item["name"] for item in value.get("models", [])]
+                self.models_available = bool(names)
                 self.model_box.configure(values=names)
                 selected = value.get("selected", "")
                 if selected:
                     self.model_var.set(selected)
+                self._sync_controls()
+            elif kind == "desktop_status":
+                apps = value.get("available_apps", [])
+                self.desktop_enabled = bool(value.get("enabled")) and bool(apps)
+                self.desktop_app_box.configure(values=apps)
+                if apps and self.desktop_app_var.get() not in apps:
+                    self.desktop_app_var.set(apps[0])
+                self._sync_controls()
             elif kind == "model":
                 self.status.set(f"Selected local model: {value.get('selected', '')}")
             elif kind == "voice_status":
-                if value.get("input_available"):
+                self.voice_input_available = bool(value.get("input_available"))
+                self.voice_output_available = bool(value.get("output_available"))
+                if self.voice_input_available:
                     self.voice_state.set("Push-to-talk ready")
-                elif value.get("output_available"):
+                elif self.voice_output_available:
                     self.voice_state.set("Speech output ready • microphone not configured")
                 else:
                     self.voice_state.set("Voice is disabled")
+                self._sync_controls()
             elif kind == "voice_started":
                 session_id = value["session_id"]
                 if not self._ptt_held:
@@ -586,9 +620,7 @@ class StaticDesktopApp:
                     elif value.get("save_error"):
                         self._append("STATIC", value["save_error"])
                     self.busy = False
-                    self.send_button.configure(
-                        state=tk.DISABLED if self.safety_stopped else tk.NORMAL
-                    )
+                    self._sync_controls()
                     self.cancel_button.configure(state=tk.DISABLED)
             elif kind.startswith("chat:") and kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1].split("_", 1)[0])
@@ -597,9 +629,7 @@ class StaticDesktopApp:
                     if self.history and self.history[-1]["role"] == "user":
                         self.history.pop()
                     self.busy = False
-                    self.send_button.configure(
-                        state=tk.DISABLED if self.safety_stopped else tk.NORMAL
-                    )
+                    self._sync_controls()
                     self.cancel_button.configure(state=tk.DISABLED)
             elif kind == "research":
                 self._append("Research", json.dumps(value, ensure_ascii=False)[:12000])
