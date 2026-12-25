@@ -17,7 +17,7 @@ The model is an untrusted proposer, not an authority. It cannot grant itself per
 
 ## Phase status
 - Phase 1: implemented on `work/phase-1-foundation`; CI passed on the PR run. It remains an open pull request, not merged.
-- Phase 2: implementation in progress on `work/phase-2-local-intelligence`.
+- Phase 2: implemented on `work/phase-2-local-intelligence`; automated CI and mocked-provider tests pass. Live Ollama and Windows/GPU validation remain deferred to final integration.
 
 ## Requirements and setup (PowerShell)
 - Python 3.11+
