@@ -66,8 +66,16 @@ jobs:
           if ($envLines -notcontains "STATIC_VOICE_DEVICE=auto") { throw "Voice device setting is missing." }
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $uninstaller)) { throw "Uninstaller is missing." }
-          & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-          if (Test-Path (Join-Path $installDir "STATIC.exe")) { throw "Executable remains after uninstall." }
+          $uninstallLog = Join-Path $env:RUNNER_TEMP "STATIC-uninstall.log"
+          $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList @(
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$uninstallLog"
+          ) -Wait -PassThru
+          if ($uninstallProcess.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($uninstallProcess.ExitCode)." }
+          Start-Sleep -Seconds 2
+          if (Test-Path (Join-Path $installDir "STATIC.exe")) {
+            if (Test-Path $uninstallLog) { Get-Content $uninstallLog | Write-Host }
+            throw "Executable remains after uninstall."
+          }
           if (!(Test-Path $installedEnv)) { throw "Uninstall unexpectedly removed user configuration." }
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
