@@ -29,6 +29,20 @@ class StaticClient:
         with urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def speak(self, text: str) -> bool:
+        request = Request(
+            self.base_url + "/v1/voice/speak",
+            data=json.dumps({"text": text}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=30) as response:
+            audio = response.read()
+        import winsound
+
+        winsound.PlaySound(audio, winsound.SND_MEMORY)
+        return True
+
 
 class StaticDesktopApp:
     def __init__(self, root: tk.Tk) -> None:
@@ -63,6 +77,7 @@ class StaticDesktopApp:
         self.entry.bind("<Return>", lambda _event: self.send())
         self.send_button = ttk.Button(controls, text="Send", command=self.send)
         self.send_button.pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(controls, text="Research", command=self.research).pack(side=tk.LEFT, padx=(8, 0))
         self.cancel_button = ttk.Button(
             controls, text="Cancel response", command=self.cancel_display, state=tk.DISABLED
         )
@@ -70,6 +85,7 @@ class StaticDesktopApp:
         footer = ttk.Frame(shell)
         footer.pack(fill=tk.X, pady=(8, 0))
         ttk.Button(footer, text="Refresh status", command=self.refresh).pack(side=tk.LEFT)
+        ttk.Button(footer, text="Speak last", command=self.speak_last).pack(side=tk.LEFT, padx=(8, 0))
         ttk.Button(footer, text="Emergency stop", command=self.emergency_stop).pack(side=tk.RIGHT)
         ttk.Checkbutton(
             footer, text="Save conversation locally", variable=self.persist_memory
@@ -92,13 +108,37 @@ class StaticDesktopApp:
         def run() -> None:
             try:
                 self.events.put((kind, operation()))
-            except (URLError, TimeoutError, ValueError, OSError) as exc:
+            except (URLError, TimeoutError, ValueError, OSError, ImportError, RuntimeError) as exc:
                 self.events.put((kind + "_error", str(exc)))
 
         threading.Thread(target=run, daemon=True).start()
 
     def refresh(self) -> None:
         self._background("status", lambda: self.client.request("/v1/status"))
+
+    def research(self) -> None:
+        query = self.entry.get().strip()
+        if not query and self.history:
+            query = self.history[-1]["content"]
+        if len(query) < 2:
+            self._append("Research", "Enter a research question first.")
+            return
+        self.entry.delete(0, tk.END)
+        self._append("Research query", query)
+        self._background(
+            "research", lambda: self.client.request("/v1/research", {"query": query})
+        )
+
+    def speak_last(self) -> None:
+        text = next(
+            (message["content"] for message in reversed(self.history)
+             if message["role"] == "assistant"),
+            "",
+        )
+        if not text:
+            self._append("STATIC", "There is no assistant response to speak yet.")
+            return
+        self._background("speak", lambda: self.client.speak(text))
 
     def send(self) -> None:
         prompt = self.entry.get().strip()
@@ -176,6 +216,10 @@ class StaticDesktopApp:
                     self.busy = False
                     self.send_button.configure(state=tk.NORMAL)
                     self.cancel_button.configure(state=tk.DISABLED)
+            elif kind == "research":
+                self._append("Research results", json.dumps(value, ensure_ascii=False)[:12000])
+            elif kind == "speak":
+                self.status.set("Local speech playback finished")
             elif kind == "emergency":
                 self.status.set("Emergency stop active")
             elif kind.endswith("_error"):
