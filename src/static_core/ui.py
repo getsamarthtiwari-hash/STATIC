@@ -377,9 +377,7 @@ class StaticDesktopApp:
         self.desktop_app_box.configure(
             state="readonly" if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
         )
-        self.memory_checkbox.configure(
-            state=tk.NORMAL if self.memory_enabled else tk.DISABLED
-        )
+        self.memory_checkbox.configure(state=tk.NORMAL if self.memory_enabled else tk.DISABLED)
         memory_state = tk.DISABLED
         if self.memory_enabled and not self.safety_stopped:
             memory_state = tk.NORMAL
