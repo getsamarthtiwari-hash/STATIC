@@ -1,4 +1,5 @@
 """Ollama HTTP adapter. Tool calling is deliberately not exposed."""
+
 import httpx
 
 from static_core.config import Settings
