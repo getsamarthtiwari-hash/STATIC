@@ -1,14 +1,15 @@
 """Runtime model discovery and explicit model selection for Ollama."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from static_core.providers.base import ProviderError
 from static_core.providers.ollama import OllamaProvider
 
 
 class ModelInfo(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    name: str
+    name: str = Field(min_length=1, max_length=200)
     size_bytes: int | None = Field(default=None, ge=0)
     parameter_size: str | None = None
     quantization: str | None = None
@@ -16,7 +17,7 @@ class ModelInfo(BaseModel):
 
 
 class ModelManager:
-    """Lists locally installed models and selects only models Ollama reports."""
+    """Lists locally installed models and selects only exact installed names."""
 
     def __init__(self, provider: OllamaProvider, default_model: str) -> None:
         self._provider = provider
@@ -28,7 +29,10 @@ class ModelManager:
 
     async def list_models(self) -> list[ModelInfo]:
         raw_models = await self._provider.list_models()
-        return [ModelInfo.model_validate(item) for item in raw_models]
+        try:
+            return [ModelInfo.model_validate(item) for item in raw_models]
+        except ValidationError as exc:
+            raise ProviderError("The local model service returned invalid model metadata.") from exc
 
     async def select_model(self, name: str) -> str:
         if not name or len(name) > 200:
