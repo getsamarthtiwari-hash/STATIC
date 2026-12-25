@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from static_core.agents import AgentManager, FileSearchAgent, WebResearchAgent
+from static_core.assistant import AssistantError, AssistantService
 from static_core.config import get_settings
 from static_core.coordinator import Coordinator
 from static_core.desktop_api import router as desktop_router
@@ -94,6 +95,7 @@ provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
 coordinator = Coordinator(provider=provider, model_manager=model_manager)
 memory_store = SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
+assistant_service = AssistantService(coordinator, memory_store)
 research_agents = []
 if settings.research_web_enabled:
     research_agents.append(
