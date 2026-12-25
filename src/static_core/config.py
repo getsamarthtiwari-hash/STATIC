@@ -1,5 +1,6 @@
 """Environment-backed application settings."""
 from functools import lru_cache
+from ipaddress import ip_address
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -30,10 +31,19 @@ class Settings(BaseSettings):
     @classmethod
     def validate_ollama_url(cls, value: str) -> str:
         parsed = urlsplit(value)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("OLLAMA_BASE_URL must be an absolute HTTP(S) URL")
         if parsed.username or parsed.password:
             raise ValueError("Credentials must not be embedded in OLLAMA_BASE_URL")
+        hostname = parsed.hostname.lower()
+        if hostname != "localhost":
+            try:
+                if not ip_address(hostname).is_loopback:
+                    raise ValueError("Ollama must be hosted on this device in Phase 1")
+            except ValueError as exc:
+                if "Ollama must be hosted" in str(exc):
+                    raise
+                raise ValueError("Ollama must be hosted on this device in Phase 1") from exc
         return value.rstrip("/")
 
 
