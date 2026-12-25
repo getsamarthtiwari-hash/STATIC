@@ -1,0 +1,224 @@
+import queue
+
+import tkinter as tk
+
+from static_core.ui import StaticDesktopApp
+
+
+class DummyWidget:
+    def __init__(self, value=""):
+        self.value = value
+        self.options = {}
+        self.inserted = []
+
+    def configure(self, **kwargs):
+        self.options.update(kwargs)
+
+    def get(self):
+        return self.value
+
+    def delete(self, *_args):
+        self.value = ""
+
+    def insert(self, *_args):
+        self.inserted.append(_args)
+
+    def see(self, *_args):
+        return None
+
+    def focus_set(self):
+        return None
+
+
+class DummyVar:
+    def __init__(self, value=None):
+        self.value = value
+
+    def get(self):
+        return self.value
+
+    def set(self, value):
+        self.value = value
+
+
+def make_app(prompt=""):
+    app = StaticDesktopApp.__new__(StaticDesktopApp)
+    app.entry = DummyWidget(prompt)
+    app.history = []
+    app.busy = False
+    app.safety_stopped = False
+    app.emergency_pending = False
+    app.generation = 0
+    app.session_id = None
+    app.persist_memory = DummyVar(True)
+    app.model_var = DummyVar("local-model")
+    app.desktop_app_var = DummyVar("calculator")
+    app.status = DummyVar("")
+    app.voice_state = DummyVar("")
+    app.events = queue.Queue()
+    app.client = DummyWidget()
+    app.requests = []
+
+    def request(path, payload=None, **kwargs):
+        app.requests.append((path, payload, kwargs))
+        return {"ok": True}
+
+    app.client.request = request
+    app.send_button = DummyWidget()
+    app.cancel_button = DummyWidget()
+    app.research_button = DummyWidget()
+    app.launch_button = DummyWidget()
+    app.speak_button = DummyWidget()
+    app.mic_button = DummyWidget()
+    app.model_button = DummyWidget()
+    app.model_box = DummyWidget()
+    app.desktop_app_box = DummyWidget()
+    app.memory_checkbox = DummyWidget()
+    app.history_button = DummyWidget()
+    app.export_button = DummyWidget()
+    app.calls = []
+    app._background = lambda kind, operation: app.calls.append((kind, operation))
+    app._append = lambda speaker, text: app.calls.append(("append", speaker, text))
+    app._sync_controls = lambda: app.calls.append(("sync",))
+    app._discard_active_voice = lambda: app.calls.append(("discard_voice",))
+    return app
+
+
+def test_sync_controls_disable_unavailable_capabilities():
+    app = make_app()
+    app.models_available = False
+    app.research_enabled = False
+    app.desktop_enabled = False
+    app.voice_input_available = False
+    app.voice_output_available = False
+    app.memory_enabled = False
+    app._sync_controls = StaticDesktopApp._sync_controls.__get__(app)
+
+    app._sync_controls()
+
+    assert app.send_button.options["state"] == tk.NORMAL
+    assert app.research_button.options["state"] == tk.DISABLED
+    assert app.launch_button.options["state"] == tk.DISABLED
+    assert app.speak_button.options["state"] == tk.DISABLED
+    assert app.mic_button.options["state"] == tk.DISABLED
+    assert app.model_box.options["state"] == tk.DISABLED
+    assert app.memory_checkbox.options["state"] == tk.DISABLED
+
+
+def test_sync_controls_reflect_available_capabilities_and_emergency_lock():
+    app = make_app()
+    app.models_available = True
+    app.research_enabled = True
+    app.desktop_enabled = True
+    app.voice_input_available = True
+    app.voice_output_available = True
+    app.memory_enabled = True
+    app._sync_controls = StaticDesktopApp._sync_controls.__get__(app)
+
+    app._sync_controls()
+    assert app.research_button.options["state"] == tk.NORMAL
+    assert app.launch_button.options["state"] == tk.NORMAL
+    assert app.speak_button.options["state"] == tk.NORMAL
+    assert app.mic_button.options["state"] == tk.NORMAL
+    assert app.history_button.options["state"] == tk.NORMAL
+
+    app.safety_stopped = True
+    app._sync_controls()
+    assert app.send_button.options["state"] == tk.DISABLED
+    assert app.research_button.options["state"] == tk.DISABLED
+    assert app.launch_button.options["state"] == tk.DISABLED
+    assert app.mic_button.options["state"] == tk.DISABLED
+
+
+def test_send_uses_explicit_persistence_and_snapshots_messages():
+    app = make_app("  Hello STATIC  ")
+    app._append = lambda speaker, text: app.calls.append((speaker, text))
+    app._background = StaticDesktopApp._background.__get__(app)
+    app.send()
+
+    assert app.history == [{"role": "user", "content": "Hello STATIC"}]
+    assert app.busy is True
+    assert app.entry.value == ""
+    assert app.cancel_button.options["state"] == tk.NORMAL
+    kind, operation = app.events.get(timeout=1)
+    assert kind == "chat:1"
+    assert operation["saved"] is False
+    assert app.requests[0][0] == "/v1/assistant/respond"
+    assert app.requests[0][1]["persist"] is True
+
+
+def test_send_ignores_empty_or_locked_prompt():
+    app = make_app("   ")
+    app.send()
+    assert app.history == []
+    assert app.calls == []
+    app.entry.value = "Do not send"
+    app.safety_stopped = True
+    app.send()
+    assert app.history == []
+
+
+def test_research_uses_last_user_question_when_composer_is_empty():
+    app = make_app("")
+    app.history = [{"role": "user", "content": "Find local research sources"}]
+    app.research()
+    kind, operation = app.calls[0]
+    assert kind == "research"
+    assert operation["query"] == "Find local research sources"
+    assert app.entry.value == ""
+
+
+def test_research_rejects_too_short_query():
+    app = make_app("x")
+    app.research()
+    assert app.calls[0][0] == "append"
+    assert "research question" in app.calls[0][2]
+
+
+def test_cancel_display_invalidates_pending_output_and_removes_unsent_user_turn():
+    app = make_app()
+    app.history = [{"role": "user", "content": "pending"}]
+    app.busy = True
+    app.generation = 4
+    app.cancel_display = StaticDesktopApp.cancel_display.__get__(app)
+
+    app.cancel_display()
+
+    assert app.generation == 5
+    assert app.busy is False
+    assert app.history == []
+    assert app.cancel_button.options["state"] == tk.DISABLED
+
+
+def test_emergency_stop_locks_ui_immediately(monkeypatch):
+    app = make_app()
+    monkeypatch.setattr("static_core.ui.messagebox.askyesno", lambda *_args: True)
+    app.emergency_stop = StaticDesktopApp.emergency_stop.__get__(app)
+    app._apply_safety_state = lambda stopped: app.calls.append(("safety", stopped))
+
+    app.emergency_stop()
+
+    assert app.emergency_pending is True
+    assert ("safety", True) in app.calls
+    assert app.calls[-1][0] == "emergency"
+
+
+def test_rearm_requires_confirmation(monkeypatch):
+    app = make_app()
+    monkeypatch.setattr("static_core.ui.messagebox.askyesno", lambda *_args: False)
+    app.resume_safety = StaticDesktopApp.resume_safety.__get__(app)
+
+    app.resume_safety()
+
+    assert app.calls == []
+
+
+def test_model_and_desktop_controls_submit_explicit_local_requests():
+    app = make_app()
+    app.select_model = StaticDesktopApp.select_model.__get__(app)
+    app.preview_desktop = StaticDesktopApp.preview_desktop.__get__(app)
+
+    app.select_model()
+    app.preview_desktop()
+
+    assert [call[0] for call in app.calls] == ["model", "desktop_preview"]
