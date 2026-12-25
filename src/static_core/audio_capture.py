@@ -33,7 +33,9 @@ class MicrophoneCapture:
         max_seconds: int = 30,
     ) -> None:
         if sample_rate not in {16000, 24000, 44100, 48000} or max_seconds < 1:
-            raise ValueError("Microphone capture requires a supported sample rate and positive duration.")
+            raise ValueError(
+                "Microphone capture requires a supported sample rate and positive duration."
+            )
         self.sample_rate = sample_rate
         self.max_frames = sample_rate * max_seconds
         self._stream_factory = stream_factory
@@ -74,7 +76,8 @@ class MicrophoneCapture:
                     exc.add_note(f"Microphone cleanup also failed: {cleanup_error}")
             self._stream = None
             raise AudioCaptureError(
-                "Microphone could not start. Check Windows microphone permissions and device availability."
+                "Microphone could not start. Check Windows microphone permissions "
+                "and device availability."
             ) from exc
 
     def _on_audio(self, data, frames: int, _time_info, _status) -> None:
