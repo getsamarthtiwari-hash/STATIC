@@ -142,7 +142,7 @@ def test_send_uses_explicit_persistence_and_snapshots_messages():
     assert app.cancel_button.options["state"] == tk.NORMAL
     kind, operation = app.events.get(timeout=1)
     assert kind == "chat:1"
-    assert operation["saved"] is False
+    assert operation["ok"] is True
     assert app.requests[0][0] == "/v1/assistant/respond"
     assert app.requests[0][1]["persist"] is True
 
@@ -162,9 +162,10 @@ def test_research_uses_last_user_question_when_composer_is_empty():
     app = make_app("")
     app.history = [{"role": "user", "content": "Find local research sources"}]
     app.research()
-    kind, operation = app.calls[0]
+    kind, operation = app.calls[1]
     assert kind == "research"
-    assert operation["query"] == "Find local research sources"
+    operation()
+    assert app.requests[0][1]["query"] == "Find local research sources"
     assert app.entry.value == ""
 
 
