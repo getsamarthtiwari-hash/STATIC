@@ -74,7 +74,7 @@ def test_capture_caps_audio_at_configured_duration():
 
 
 def test_capture_rejects_invalid_duration():
-    with pytest.raises(ValueError, match="supported sample rate"):
+    with pytest.raises(ValueError, match="duration must be positive"):
         MicrophoneCapture(max_seconds=0)
 
 
