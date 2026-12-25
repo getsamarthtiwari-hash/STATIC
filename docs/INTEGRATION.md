@@ -8,8 +8,8 @@ Conversation persistence is strictly explicit: the request must set persist=true
 ## Connected capability boundaries
 - Local intelligence: assistant service -> coordinator -> model manager -> Ollama text-only provider.
 - Memory: assistant service -> opt-in SQLite store, only after explicit save request.
-- Research: explicit research endpoint -> bounded agent manager -> provenance-bearing results; model output cannot invoke agents.
-- Voice: push-to-talk session API -> local recognizer; transcription remains plain text and grants no capability.
+- Research: explicit UI action -> bounded agent manager -> provenance-bearing results; model output cannot invoke agents.
+- Voice: push-to-talk session API -> local recognizer; optional local speech output -> Windows playback. Transcription remains plain text and grants no capability.
 - Desktop: preview -> visible user confirmation -> one-use allowlisted launch.
 - Safety: persistent emergency-stop middleware blocks assistant, chat, research, voice, and desktop actions until explicit resume.
 - Audit: mutation middleware records metadata-only event categories and outcomes.
