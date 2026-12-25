@@ -36,7 +36,8 @@ async def test_agent_manager_applies_timeout():
 
 
 @pytest.mark.asyncio
-async def test_agent_manager_fails_when_no_requested_agent_enabled():
+async def test_agent_manager_reports_disabled_requested_agent():
     manager = AgentManager([FakeAgent()])
-    with pytest.raises(ValueError):
-        await manager.run(ResearchQuery(query="STATIC", include_web=False))
+    outputs = await manager.run(ResearchQuery(query="STATIC", include_web=False))
+    assert outputs[0].agent == "file_search"
+    assert outputs[0].status == "disabled"
