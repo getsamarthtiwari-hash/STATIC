@@ -1,7 +1,8 @@
 import httpx
 import pytest
 
-from static_core.api import app
+from static_core.api import app, coordinator, model_manager
+from static_core.model_manager import ModelInfo
 
 
 @pytest.fixture
@@ -48,3 +49,36 @@ async def test_policy_endpoint_fails_closed_without_grant(client: httpx.AsyncCli
 async def test_chat_endpoint_validates_payload(client: httpx.AsyncClient) -> None:
     response = await client.post("/v1/chat", json={"messages": []})
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_understand_endpoint_returns_heuristic_intent(client: httpx.AsyncClient) -> None:
+    response = await client.post("/v1/understand", json={"text": "Help me debug Python code"})
+    assert response.status_code == 200
+    assert response.json()["intent"] == "coding"
+
+
+@pytest.mark.asyncio
+async def test_model_selection_rejects_uninstalled_model(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_list_models() -> list[ModelInfo]:
+        return [ModelInfo(name="installed-model")]
+
+    monkeypatch.setattr(model_manager, "list_models", fake_list_models)
+    response = await client.post("/v1/models/select", json={"name": "missing-model"})
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_model_selection_accepts_installed_model(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_list_models() -> list[ModelInfo]:
+        return [ModelInfo(name="installed-model")]
+
+    monkeypatch.setattr(model_manager, "list_models", fake_list_models)
+    response = await client.post("/v1/models/select", json={"name": "installed-model"})
+    assert response.status_code == 200
+    assert response.json()["selected"] == "installed-model"
+    monkeypatch.setattr(model_manager, "_selected_model", "llama3.2")
