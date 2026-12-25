@@ -21,14 +21,36 @@ def understand_request(text: str) -> RequestUnderstanding:
     if not normalized:
         return RequestUnderstanding(intent="unknown", confidence=0.0, rationale="Empty input.")
     rules: tuple[tuple[Intent, tuple[str, ...], str], ...] = (
-        ("summarization", ("summarize", "summary", "tldr", "in short"), "Summary wording detected."),
-        ("coding", ("python", "code", "debug", "traceback", "function", "program"), "Coding terminology detected."),
-        ("planning", ("plan", "schedule", "roadmap", "steps", "organize"), "Planning wording detected."),
-        ("question", ("what", "why", "how", "when", "where", "who", "explain"), "Question wording detected."),
+        (
+            "summarization",
+            ("summarize", "summary", "tldr", "in short"),
+            "Summary wording detected.",
+        ),
+        (
+            "coding",
+            ("python", "code", "debug", "traceback", "function", "program"),
+            "Coding terminology detected.",
+        ),
+        (
+            "planning",
+            ("plan", "schedule", "roadmap", "steps", "organize"),
+            "Planning wording detected.",
+        ),
+        (
+            "question",
+            ("what", "why", "how", "when", "where", "who", "explain"),
+            "Question wording detected.",
+        ),
     )
     for intent, terms, rationale in rules:
         if any(term in normalized for term in terms):
             return RequestUnderstanding(intent=intent, confidence=0.65, rationale=rationale)
     if normalized.endswith("?"):
-        return RequestUnderstanding(intent="question", confidence=0.55, rationale="Question mark detected.")
-    return RequestUnderstanding(intent="conversation", confidence=0.45, rationale="No specific intent pattern matched.")
+        return RequestUnderstanding(
+            intent="question", confidence=0.55, rationale="Question mark detected."
+        )
+    return RequestUnderstanding(
+        intent="conversation",
+        confidence=0.45,
+        rationale="No specific intent pattern matched.",
+    )
