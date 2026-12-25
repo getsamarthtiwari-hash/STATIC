@@ -32,7 +32,8 @@ from static_core.research import (
     WebHunter,
 )
 from static_core.safety import safety_controller
-from static_core.system_api import activity_log, router as system_router
+from static_core.system_api import activity_log
+from static_core.system_api import router as system_router
 from static_core.voice import (
     AudioInput,
     FasterWhisperRecognizer,
