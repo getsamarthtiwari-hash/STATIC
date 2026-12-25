@@ -71,7 +71,9 @@ class StaticDesktopApp:
         ttk.Button(footer, text="Emergency stop", command=self.emergency_stop).pack(side=tk.RIGHT)
         ttk.Label(
             shell,
-            text=(\n                "Local API • Model output is text only • Desktop actions require separate confirmation"\n            ),
+            text=(
+                "Local API • Model output is text only • Desktop actions require separate confirmation"
+            ),
         ).pack(anchor=tk.W, pady=(8, 0))
 
     def _append(self, speaker: str, text: str) -> None:
