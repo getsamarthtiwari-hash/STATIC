@@ -525,7 +525,7 @@ class StaticDesktopApp:
                 if not self._ptt_held:
                     self._background(
                         "voice_stop",
-                        lambda: self.client.request(
+                        lambda session_id=session_id: self.client.request(
                             f"/v1/voice/session/{session_id}/stop", {}
                         ),
                     )
