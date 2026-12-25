@@ -37,7 +37,7 @@ class ChatInput(BaseModel):
             raise ValueError("The conversation must end with a user message.")
         if sum(len(message.content) for message in self.messages) > 64000:
             raise ValueError("The combined conversation content cannot exceed 64,000 characters.")
-        for previous, current in zip(self.messages, self.messages[1:]):
+        for previous, current in zip(self.messages, self.messages[1:], strict=False):
             if previous.role == current.role:
                 raise ValueError("Conversation messages must alternate user and assistant roles.")
         return self
