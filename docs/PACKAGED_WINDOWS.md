@@ -7,7 +7,7 @@
 
 For portable use, place STATIC.exe and .env.example in one folder, copy .env.example to .env, then launch the executable.
 
-STATIC reads the adjacent .env file when packaged. Persistent notes, saved conversations, activity records, and the emergency-stop latch are stored under %LOCALAPPDATA%/STATIC, not in the executable folder.
+STATIC reads the adjacent .env file when packaged. The installer preserves that configuration file across upgrades and uninstall. Persistent notes, saved conversations, activity records, and the emergency-stop latch are stored under %LOCALAPPDATA%/STATIC and are not removed by uninstall.
 
 ## Optional features
 - Memory: set STATIC_MEMORY_ENABLED=true. Conversation saving remains off until you select the UI checkbox.
