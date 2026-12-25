@@ -9,6 +9,7 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
@@ -33,8 +34,15 @@ class StaticClient:
             headers={"Content-Type": "application/json"},
             method=method or ("GET" if payload is None else "POST"),
         )
-        with urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            try:
+                detail = json.loads(exc.read().decode("utf-8")).get("detail", str(exc))
+            except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+                detail = str(exc)
+            raise RuntimeError(f"STATIC API {exc.code}: {detail}") from exc
 
     def speak(self, text: str) -> bool:
         request = Request(
@@ -289,6 +297,35 @@ class StaticDesktopApp:
             style="Subtle.TLabel",
             font=("Segoe UI", 8),
         ).pack(anchor=tk.W, pady=(14, 0))
+
+    @staticmethod
+    def _format_research(value: dict) -> str:
+        lines = [f"Question: {value.get('query', '')}", ""]
+        for agent in value.get("agents", []):
+            lines.append(
+                f"{agent.get('agent', 'agent')} — {agent.get('status', 'unknown')}: "
+                f"{agent.get('summary', '')}"
+            )
+            for warning in agent.get("warnings", []):
+                lines.append(f"  Note: {warning}")
+        sources = value.get("sources", [])
+        if sources:
+            lines.extend(["", "SOURCES"])
+            for source in sources:
+                lines.extend(
+                    [
+                        f"• {source.get('title', 'Untitled source')} "
+                        f"({source.get('source_type', 'source')})",
+                        f"  {source.get('uri', '')}",
+                    ]
+                )
+                snippet = source.get("snippet", "").strip()
+                if snippet:
+                    lines.append(f"  {snippet}")
+        else:
+            lines.extend(["", "No sources were returned. Check enabled research sources."])
+        lines.extend(["", value.get("note", "")])
+        return "\n".join(lines)
 
     def _append(self, speaker: str, text: str) -> None:
         self.chat.configure(state=tk.NORMAL)
@@ -660,7 +697,13 @@ class StaticDesktopApp:
             elif kind == "resume":
                 self._apply_safety_state(False)
             elif kind == "activity":
-                self._append("Activity", json.dumps(value, ensure_ascii=False)[:12000])
+                entries = value.get("entries", [])
+                lines = [
+                    f"{item.get('timestamp', '')}  {item.get('event', '')}  "
+                    f"{item.get('outcome', '')}"
+                    for item in entries
+                ]
+                self._append("Activity", "\n".join(lines) or "No recent activity.")
             elif kind == "conversations":
                 self.saved_conversations = value
                 if self.conversation_listbox is not None and self.conversation_listbox.winfo_exists():
@@ -799,7 +842,7 @@ class StaticDesktopApp:
                     self._sync_controls()
                     self.cancel_button.configure(state=tk.DISABLED)
             elif kind == "research":
-                self._append("Research", json.dumps(value, ensure_ascii=False)[:12000])
+                self._append("Research", self._format_research(value)[:12000])
             elif kind == "speak":
                 self.status.set("Local speech playback finished")
             elif kind == "emergency":
