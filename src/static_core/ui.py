@@ -527,6 +527,13 @@ class StaticDesktopApp:
                         f"MEMORY {'ON' if value.get('memory_enabled') else 'OFF'}"
                     )
             elif kind == "status_error":
+                self.memory_enabled = False
+                self.research_enabled = False
+                self.desktop_enabled = False
+                self.voice_input_available = False
+                self.voice_output_available = False
+                self.models_available = False
+                self._sync_controls()
                 self.status.set("Local API unavailable — check STATIC startup")
             elif kind == "safety":
                 self._apply_safety_state(bool(value.get("emergency_stop")))
@@ -644,6 +651,18 @@ class StaticDesktopApp:
                 self.status.set("Local speech playback finished")
             elif kind == "emergency":
                 self._apply_safety_state(True)
+            elif kind == "models_error":
+                self.models_available = False
+                self._sync_controls()
+                self._append("STATIC", f"Models unavailable: {value}")
+            elif kind == "desktop_status_error":
+                self.desktop_enabled = False
+                self._sync_controls()
+            elif kind == "voice_status_error":
+                self.voice_input_available = False
+                self.voice_output_available = False
+                self.voice_state.set("Voice unavailable")
+                self._sync_controls()
             elif kind.endswith("_error"):
                 if kind.startswith("voice_"):
                     self.voice_state.set("Voice unavailable")
