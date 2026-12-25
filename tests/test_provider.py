@@ -9,10 +9,15 @@ from static_core.providers.ollama import OllamaProvider
 
 
 @pytest.mark.asyncio
-async def test_ollama_provider_returns_chat_result() -> None:
+async def test_ollama_provider_returns_chat_result_and_trusted_prompt() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/chat"
-        assert json.loads(request.content)["stream"] is False
+        payload = json.loads(request.content)
+        assert payload["stream"] is False
+        assert payload["messages"][0]["role"] == "system"
+        assert "STATIC" in payload["messages"][0]["content"]
+        assert payload["messages"][1]["content"] == "Hello"
+        assert payload["model"] == "test-model"
         return httpx.Response(
             200,
             json={"model": "test-model", "message": {"content": "Hello from local model"}},
@@ -23,11 +28,38 @@ async def test_ollama_provider_returns_chat_result() -> None:
         transport=httpx.MockTransport(handler),
     )
     provider = OllamaProvider(Settings(), client=client)
-    result = await provider.chat([ChatMessage(role="user", content="Hello")])
+    result = await provider.chat([ChatMessage(role="user", content="Hello")], model="test-model")
     await client.aclose()
     assert result.content == "Hello from local model"
     assert result.model == "test-model"
     assert result.provider == "ollama"
+
+
+@pytest.mark.asyncio
+async def test_ollama_provider_lists_model_metadata() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/tags"
+        return httpx.Response(
+            200,
+            json={"models": [{
+                "name": "qwen2.5:7b",
+                "size": 1234,
+                "details": {
+                    "parameter_size": "7B",
+                    "quantization_level": "Q4_K_M",
+                    "family": "qwen2",
+                },
+            }]},
+        )
+
+    client = httpx.AsyncClient(
+        base_url="http://ollama.test",
+        transport=httpx.MockTransport(handler),
+    )
+    models = await OllamaProvider(Settings(), client=client).list_models()
+    await client.aclose()
+    assert models[0]["name"] == "qwen2.5:7b"
+    assert models[0]["parameter_size"] == "7B"
 
 
 @pytest.mark.asyncio
