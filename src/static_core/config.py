@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     file_search_roots: str = ""
     voice_enabled: bool = False
     voice_model_path: str = ""
+    desktop_enabled: bool = False
 
     @field_validator("host")
     @classmethod
