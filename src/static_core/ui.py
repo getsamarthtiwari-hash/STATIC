@@ -826,9 +826,7 @@ class StaticDesktopApp:
                     self._append("Voice transcript", transcript)
                 else:
                     self._append("Voice", "No speech was recognized. Try again.")
-                self._background(
-                    "voice_status", lambda: self.client.request("/v1/voice/status")
-                )
+                self._background("voice_status", lambda: self.client.request("/v1/voice/status"))
             elif kind == "desktop_preview":
                 description = value.get("description", "Launch the selected app")
                 if not self.safety_stopped and messagebox.askyesno(
