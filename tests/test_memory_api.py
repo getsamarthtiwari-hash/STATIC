@@ -31,6 +31,12 @@ async def test_memory_crud_search_and_export(client, monkeypatch, tmp_path):
     memory_id = created.json()["id"]
     found = await client.get("/v1/memory", params={"query": "local-first"})
     assert len(found.json()) == 1
+    updated = await client.put(
+        f"/v1/memory/{memory_id}",
+        json={"title": "Updated study", "content": "Updated local-first note"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["title"] == "Updated study"
     exported = await client.get("/v1/memory/export")
     assert exported.json()["memories"][0]["id"] == memory_id
     deleted = await client.delete(f"/v1/memory/{memory_id}")
