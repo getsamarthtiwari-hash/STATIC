@@ -66,3 +66,7 @@ def test_research_query_is_bounded():
         ResearchQuery(query="x")
     with pytest.raises(ValueError):
         ResearchQuery(query="valid query", max_results=100)
+    with pytest.raises(ValueError):
+        ResearchQuery(query="   ")
+    with pytest.raises(ValueError):
+        ResearchQuery(query="valid query", include_web=False, include_files=False)
