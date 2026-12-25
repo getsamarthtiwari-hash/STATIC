@@ -1,0 +1,102 @@
+"""Explicit, bounded microphone capture for push-to-talk desktop controls."""
+
+from __future__ import annotations
+
+import io
+import threading
+import wave
+from collections.abc import Callable
+from typing import Protocol
+
+
+class AudioCaptureError(RuntimeError):
+    """A safe-to-display microphone capture failure."""
+
+
+class _InputStream(Protocol):
+    def start(self) -> None: ...
+    def stop(self) -> None: ...
+    def close(self) -> None: ...
+
+
+StreamFactory = Callable[..., _InputStream]
+
+
+class MicrophoneCapture:
+    """Capture mono 16 kHz PCM only while the caller holds the push-to-talk control."""
+
+    def __init__(
+        self,
+        *,
+        stream_factory: StreamFactory | None = None,
+        sample_rate: int = 16000,
+        max_seconds: int = 30,
+    ) -> None:
+        self.sample_rate = sample_rate
+        self.max_frames = sample_rate * max_seconds
+        self._stream_factory = stream_factory
+        self._frames: list[bytes] = []
+        self._frame_count = 0
+        self._lock = threading.Lock()
+        self._stream: _InputStream | None = None
+        self._started = False
+
+    def start(self) -> None:
+        if self._started:
+            raise AudioCaptureError("Microphone capture is already active.")
+        factory = self._stream_factory
+        if factory is None:
+            try:
+                import sounddevice
+            except ImportError as exc:
+                raise AudioCaptureError(
+                    "Install STATIC's desktop extra to enable push-to-talk microphone input."
+                ) from exc
+            factory = sounddevice.InputStream
+        try:
+            self._stream = factory(
+                samplerate=self.sample_rate,
+                channels=1,
+                dtype="int16",
+                callback=self._on_audio,
+            )
+            self._stream.start()
+            self._started = True
+        except Exception as exc:
+            self._stream = None
+            raise AudioCaptureError(
+                "The microphone could not start. Check Windows microphone permissions and device availability."
+            ) from exc
+
+    def _on_audio(self, data, frames: int, _time_info, _status) -> None:
+        raw = bytes(data)
+        with self._lock:
+            remaining = self.max_frames - self._frame_count
+            if remaining <= 0:
+                return
+            accepted = min(frames, remaining)
+            self._frames.append(raw[: accepted * 2])
+            self._frame_count += accepted
+
+    def stop(self) -> bytes:
+        stream, self._stream = self._stream, None
+        if stream is None or not self._started:
+            raise AudioCaptureError("Microphone capture is not active.")
+        self._started = False
+        try:
+            stream.stop()
+        finally:
+            stream.close()
+        with self._lock:
+            pcm = b"".join(self._frames)
+            self._frames.clear()
+            self._frame_count = 0
+        if not pcm:
+            raise AudioCaptureError("No microphone audio was captured.")
+        output = io.BytesIO()
+        with wave.open(output, "wb") as wav_file:
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(self.sample_rate)
+            wav_file.writeframes(pcm)
+        return output.getvalue()
