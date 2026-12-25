@@ -774,7 +774,8 @@ class StaticDesktopApp:
                 self.voice_input_available = bool(value.get("input_available"))
                 self.voice_output_available = bool(value.get("output_available"))
                 if self.voice_input_available:
-                    self.voice_state.set("Push-to-talk ready")
+                    device = value.get("recognition_device") or "local"
+                    self.voice_state.set(f"Push-to-talk ready • {device.upper()}")
                 elif self.voice_output_available:
                     self.voice_state.set("Speech output ready • microphone not configured")
                 else:
