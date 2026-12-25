@@ -132,3 +132,20 @@ async def test_model_selection_accepts_installed_model(
     assert response.status_code == 200
     assert response.json()["selected"] == "installed-model"
     monkeypatch.setattr(model_manager, "_selected_model", "llama3.2")
+
+@pytest.mark.asyncio
+async def test_voice_status_is_disabled_by_default(client: httpx.AsyncClient) -> None:
+    response = await client.get("/v1/voice/status")
+    assert response.status_code == 200
+    assert response.json()["enabled"] is False
+    assert response.json()["capture_mode"] == "push_to_talk"
+    assert response.json()["audio_retention"] is False
+
+
+@pytest.mark.asyncio
+async def test_voice_session_start_rejects_disabled_voice(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("static_core.api.settings.voice_enabled", False)
+    response = await client.post("/v1/voice/session/start")
+    assert response.status_code == 503
