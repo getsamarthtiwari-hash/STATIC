@@ -53,16 +53,23 @@ class MicrophoneCapture:
                     "Install STATIC's desktop extra to enable push-to-talk microphone input."
                 ) from exc
             factory = sounddevice.InputStream
+        stream = None
         try:
-            self._stream = factory(
+            stream = factory(
                 samplerate=self.sample_rate,
                 channels=1,
                 dtype="int16",
                 callback=self._on_audio,
             )
-            self._stream.start()
+            stream.start()
+            self._stream = stream
             self._started = True
         except Exception as exc:
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
             self._stream = None
             raise AudioCaptureError(
                 "The microphone could not start. Check Windows microphone permissions and device availability."
@@ -85,6 +92,8 @@ class MicrophoneCapture:
         self._started = False
         try:
             stream.stop()
+        except Exception as exc:
+            raise AudioCaptureError("The microphone stream could not stop cleanly.") from exc
         finally:
             stream.close()
         with self._lock:
