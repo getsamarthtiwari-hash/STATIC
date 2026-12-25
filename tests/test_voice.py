@@ -117,3 +117,9 @@ async def test_stop_interrupts_in_flight_transcription_result() -> None:
     await controller.stop(session.session_id)
     with pytest.raises(VoiceError, match="cancelled"):
         await task
+
+def test_missing_local_speech_model_directory_fails_closed(tmp_path) -> None:
+    from static_core.voice import FasterWhisperRecognizer
+
+    with pytest.raises(VoiceError, match="directory is unavailable"):
+        FasterWhisperRecognizer(str(tmp_path / "missing-model"))
