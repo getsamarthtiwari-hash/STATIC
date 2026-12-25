@@ -88,7 +88,9 @@ class StaticDesktopApp:
         footer = ttk.Frame(shell)
         footer.pack(fill=tk.X, pady=(8, 0))
         ttk.Button(footer, text="Refresh status", command=self.refresh).pack(side=tk.LEFT)
-        ttk.Button(footer, text="Speak last", command=self.speak_last).pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(
+            footer, text="Speak last", command=self.speak_last
+        ).pack(side=tk.LEFT, padx=(8, 0))
         ttk.Button(footer, text="Emergency stop", command=self.emergency_stop).pack(side=tk.RIGHT)
         ttk.Checkbutton(
             footer, text="Save conversation locally", variable=self.persist_memory
