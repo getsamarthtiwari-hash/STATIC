@@ -2,7 +2,7 @@
 
 ## Delivered
 - Web Hunter with an optional DuckDuckGo HTML search adapter. External web search is disabled by default and only enabled with explicit configuration.
-- File Hunter searches only configured local roots, with a text-extension allowlist, no intentional symlink traversal, bounded depth, file count, per-file size, and aggregate bytes.
+- File Hunter searches only configured local roots, with a text-extension allowlist, symlink and Windows reparse-point/junction filtering, bounded depth, file count, per-file size, and aggregate bytes.
 - Specialist agents for web research and local file search.
 - Agent Manager runs only requested, configured agents with concurrency and per-agent timeout bounds.
 - Research responses preserve source title, URI, type, snippet, and retrieval timestamp.
@@ -50,7 +50,7 @@ The response contains per-agent status and a flat source list. Local file URIs a
 - Agent outputs preserve provenance; citations are not proof of correctness. Verify important claims against the original source.
 
 ## Explicit limitations
-No autonomous browser/page crawling, arbitrary URL fetching, PDF/Office parsing, embeddings, vector database, automatic source trust scoring, background research, or multi-step task execution. Windows junction/reparse-point hardening and a full filesystem threat-model review remain part of final security integration. The current research adapter is a lightweight search-results collector, not a full browser.
+No autonomous browser/page crawling, arbitrary URL fetching, PDF/Office parsing, embeddings, vector database, automatic source trust scoring, background research, or multi-step task execution. Windows junction/reparse-point entries are pruned during traversal. A full filesystem race/TOCTOU threat-model review and target-Windows validation remain outstanding. The current research adapter is a lightweight search-results collector, not a full browser.
 
 ## Validation
-GitHub Actions CI passed on commit `7fbcaa9ccdeb449c186a5582fe49adb646b379e8`: lint passed, formatting passed, **62 automated tests passed**, and total coverage was **87%**. Tests cover source URL filtering, mock web search, allowlisted local text search, symlink handling, agent selection, timeouts, disabled-agent reporting, and API behavior. Target Windows validation remains deferred until all eight phases are implemented.
+GitHub Actions CI passed on commit `7fbcaa9ccdeb449c186a5582fe49adb646b379e8`: lint passed, formatting passed, **62 automated tests passed**, and total coverage was **87%**. Tests cover source URL filtering, mock web search, allowlisted local text search, symlink/reparse-point handling, agent selection, timeouts, disabled-agent reporting, and API behavior. Target Windows validation remains deferred until all eight phases are implemented.
