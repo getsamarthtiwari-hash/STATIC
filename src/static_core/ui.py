@@ -223,7 +223,10 @@ class StaticDesktopApp:
         self.mic_button.bind("<ButtonRelease-1>", self.end_push_to_talk)
         ttk.Label(
             voice_row,
-            text=(\n                "Microphone is active only while this button is held. " \n                "Transcripts are not sent automatically."\n            ),
+            text=(
+                "Microphone is active only while this button is held. "
+                "Transcripts are not sent automatically."
+            ),
             style="Subtle.TLabel",
             font=("Segoe UI", 9),
         ).pack(side=tk.LEFT, padx=(10, 0))
