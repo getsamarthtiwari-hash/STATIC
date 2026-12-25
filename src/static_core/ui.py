@@ -8,7 +8,6 @@ import queue
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
-from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
@@ -224,7 +223,7 @@ class StaticDesktopApp:
         self.mic_button.bind("<ButtonRelease-1>", self.end_push_to_talk)
         ttk.Label(
             voice_row,
-            text="Microphone is active only while this button is held. Transcripts are not sent automatically.",
+            text=(\n                "Microphone is active only while this button is held. " \n                "Transcripts are not sent automatically."\n            ),
             style="Subtle.TLabel",
             font=("Segoe UI", 9),
         ).pack(side=tk.LEFT, padx=(10, 0))
@@ -386,7 +385,7 @@ class StaticDesktopApp:
         self._ptt_held = True
         self.voice_state.set("Preparing microphone…")
         self.mic_button.configure(text="Release to stop")
-        self._background("voice_started", lambda: self.client.request("/v1/voice/session/start", {}))
+        self._background(\n            "voice_started",\n            lambda: self.client.request("/v1/voice/session/start", {}),\n        )
         return "break"
 
     def end_push_to_talk(self, _event=None):
@@ -581,7 +580,7 @@ class StaticDesktopApp:
                     elif value.get("save_error"):
                         self._append("STATIC", value["save_error"])
                     self.busy = False
-                    self.send_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
+                    self.send_button.configure(\n                        state=tk.DISABLED if self.safety_stopped else tk.NORMAL\n                    )
                     self.cancel_button.configure(state=tk.DISABLED)
             elif kind.startswith("chat:") and kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1].split("_", 1)[0])
