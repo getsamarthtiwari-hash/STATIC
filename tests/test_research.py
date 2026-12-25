@@ -58,7 +58,10 @@ async def test_file_hunter_does_not_follow_symlink(tmp_path):
     root.mkdir()
     outside.mkdir()
     (outside / "secret.md").write_text("needle", encoding="utf-8")
-    (root / "linked").symlink_to(outside, target_is_directory=True)
+    try:
+        (root / "linked").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlink creation is not permitted on this runner.")
     results = await FileHunter([root]).search("needle", 5)
     assert results == []
 
