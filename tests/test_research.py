@@ -13,6 +13,7 @@ from static_core.research import (
 async def test_web_search_parses_and_filters_results():
     body = """
     <a class="result__a" href="https://example.org/article">Example Article</a>
+    <div class="result__snippet">A useful source summary.</div>
     <a class="result__a" href="http://unsafe.example/article">Unsafe</a>
     <a class="result__a" href="https://127.0.0.1/private">Private</a>
     """
@@ -30,6 +31,7 @@ async def test_web_search_parses_and_filters_results():
     assert len(sources) == 1
     assert sources[0].title == "Example Article"
     assert sources[0].uri == "https://example.org/article"
+    assert sources[0].snippet == "A useful source summary."
 
 
 def test_public_url_validation_rejects_unsafe_targets():
