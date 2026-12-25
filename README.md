@@ -9,7 +9,7 @@ A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 1
 4. Research and multi-agent — optional web research, bounded local file search, specialist agents, provenance.
 5. Voice intelligence — optional local speech recognition/synthesis and explicit push-to-talk sessions.
 6. Windows desktop integration — fixed allowlisted app launching with preview and one-time confirmation.
-7. JARVIS interface — local chat console, model selector, explicit research, confirmed app launch, local speech playback, and emergency stop.
+7. JARVIS interface — polished local chat console, model selector, explicit research, confirmed app launch, hold-to-talk microphone capture, local speech playback, and emergency stop.
 8. Security and integration — persistent emergency-stop latch, API safety middleware, privacy-minimizing activity log.
 
 ## Safety architecture
