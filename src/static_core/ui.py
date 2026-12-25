@@ -262,13 +262,9 @@ class StaticDesktopApp:
         ttk.Button(footer, text="Activity", command=self.show_activity).pack(
             side=tk.LEFT, padx=(8, 0)
         )
-        self.history_button = ttk.Button(
-            footer, text="Conversations", command=self.open_conversations
-        )
+        self.history_button = ttk.Button(footer, text="Conversations", command=self.open_conversations)
         self.history_button.pack(side=tk.LEFT, padx=(8, 0))
-        self.export_button = ttk.Button(
-            footer, text="Export memory", command=self.export_memory
-        )
+        self.export_button = ttk.Button(footer, text="Export memory", command=self.export_memory)
         self.export_button.pack(side=tk.LEFT, padx=(8, 0))
         self.memory_checkbox = ttk.Checkbutton(
             footer, text="Save conversation locally", variable=self.persist_memory
