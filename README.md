@@ -17,7 +17,8 @@ The model is an untrusted proposer, not an authority. It cannot grant itself per
 
 ## Phase status
 - Phase 1: implemented on `work/phase-1-foundation`; CI passed on the PR run. It remains an open pull request, not merged.
-- Phase 2: implemented on `work/phase-2-local-intelligence`; automated CI and mocked-provider tests pass. Live Ollama and Windows/GPU validation remain deferred to final integration.
+- Phase 2: implemented on `work/phase-2-local-intelligence`; latest CI run passed. Live Ollama and Windows/GPU validation remain deferred to final integration.
+- Phase 3: implementation on `work/phase-3-memory`; opt-in SQLite notes and explicit conversation history, search, export, and deletion. CI verification is pending.
 
 ## Requirements and setup (PowerShell)
 - Python 3.11+
@@ -37,6 +38,6 @@ python -m static_core
 
 OpenAPI docs: http://127.0.0.1:8765/docs
 
-See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHASE_GATES.md, and docs/PHASE_2.md.
+See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHASE_GATES.md, docs/PHASE_2.md, and docs/PHASE_3.md.
 
 The API binds to loopback by default. Do not expose it to a network until authentication and a deployment threat model are implemented.
