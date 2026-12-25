@@ -32,6 +32,8 @@ class MicrophoneCapture:
         sample_rate: int = 16000,
         max_seconds: int = 30,
     ) -> None:
+        if sample_rate not in {16000, 24000, 44100, 48000} or max_seconds < 1:
+            raise ValueError("Microphone capture requires a supported sample rate and positive duration.")
         self.sample_rate = sample_rate
         self.max_frames = sample_rate * max_seconds
         self._stream_factory = stream_factory
@@ -90,12 +92,18 @@ class MicrophoneCapture:
         if stream is None or not self._started:
             raise AudioCaptureError("Microphone capture is not active.")
         self._started = False
+        stop_error = None
         try:
             stream.stop()
         except Exception as exc:
-            raise AudioCaptureError("The microphone stream could not stop cleanly.") from exc
-        finally:
+            stop_error = exc
+        try:
             stream.close()
+        except Exception as exc:
+            if stop_error is None:
+                stop_error = exc
+        if stop_error is not None:
+            raise AudioCaptureError("The microphone stream could not stop cleanly.") from stop_error
         with self._lock:
             pcm = b"".join(self._frames)
             self._frames.clear()
