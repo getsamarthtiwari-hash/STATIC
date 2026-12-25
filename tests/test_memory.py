@@ -6,7 +6,9 @@ from static_core.memory import ConversationSave, MemoryCreate, SQLiteMemoryStore
 
 def test_memory_create_search_delete_and_export(tmp_path):
     store = SQLiteMemoryStore(str(tmp_path / "memory.db"))
-    record = store.create(MemoryCreate(title="Project", content="STATIC uses local storage", tags=["Work"]))
+    record = store.create(
+        MemoryCreate(title="Project", content="STATIC uses local storage", tags=["Work"])
+    )
     assert record.tags == ["work"]
     assert store.list(query="local")[0].id == record.id
     updated = store.update(
@@ -15,14 +17,14 @@ def test_memory_create_search_delete_and_export(tmp_path):
     assert updated is not None
     assert updated.title == "Project updated"
     exported = store.export()
-    assert exported["memories"][0]["title"] == "Project"
+    assert exported["memories"][0]["title"] == "Project updated"
     assert store.delete(record.id)
     assert not store.delete(record.id)
 
 
 def test_clear_only_removes_memories_not_conversations(tmp_path):
     store = SQLiteMemoryStore(str(tmp_path / "memory.db"))
-    record = store.create(MemoryCreate(title="Note", content="Keep this"))
+    store.create(MemoryCreate(title="Note", content="Keep this"))
     store.save_conversation(
         ConversationSave(
             session_id="session_1",
