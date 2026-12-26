@@ -18,7 +18,6 @@ from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
 from static_core.screenshot_capture import ScreenshotCaptureError, capture_primary_screen
 
 
-
 def split_speech_text(text: str, max_chars: int = 4000) -> list[str]:
     """Split long local speech into bounded chunks without dropping words."""
     if max_chars < 1:
