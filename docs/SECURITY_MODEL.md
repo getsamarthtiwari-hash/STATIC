@@ -47,7 +47,7 @@ The original policy evaluator checks structured capability/resource requests and
 
 ## Windows desktop actions
 - Desktop integration is disabled by default.
-- Only Calculator, Notepad, and Paint are allowlisted.
+- Only the fixed application IDs Calculator, Notepad, Paint, File Explorer, Task Manager, Snipping Tool, and Control Panel are allowlisted.
 - Each launch requires a short-lived, single-use preview token and a visible confirmation in the UI.
 - Execution uses fixed executable names with shell=False; callers cannot provide arguments or arbitrary commands.
 - The model cannot create or consume preview tokens.
@@ -78,4 +78,4 @@ The original policy evaluator checks structured capability/resource requests and
 - SQLite is not encrypted at rest.
 - File search is read-only and bounded, but not a hardened sandbox against every filesystem race or malicious local filesystem change.
 - Target-device microphone permissions, CUDA runtime compatibility, GPU performance, packaged startup, and Windows hardware validation still require testing on the actual laptop.
-- The Windows package workflow produces a portable executable artifact, not a signed installer. Code signing and installer lifecycle remain release work.
+- The Windows package workflow builds a portable executable and per-user installer, then smoke-tests install/uninstall on a GitHub-hosted Windows runner. Artifacts are unsigned. This CI check does not prove startup, audio, GPU, or UI behavior on the target laptop. Code signing, reproducible dependency locking, and update delivery remain release work.
