@@ -856,9 +856,7 @@ class StaticDesktopApp:
         ttk.Button(buttons, text="Attach document text", command=attach_extracted_text).pack(
             side=tk.RIGHT, padx=(8, 0)
         )
-        ttk.Button(buttons, text="Cancel", command=self._close_document_preview).pack(
-            side=tk.RIGHT
-        )
+        ttk.Button(buttons, text="Cancel", command=self._close_document_preview).pack(side=tk.RIGHT)
         window.protocol("WM_DELETE_WINDOW", self._close_document_preview)
 
     def _attach_document_text(self, text: str, filename: str) -> None:
