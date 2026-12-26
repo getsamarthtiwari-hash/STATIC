@@ -563,10 +563,11 @@ class StaticDesktopApp:
             self._close_screenshot_preview()
             self._close_document_preview()
             self._close_task_window()
-            if self.windows_inspection_window is not None:
+            inspection_window = getattr(self, "windows_inspection_window", None)
+            if inspection_window is not None:
                 try:
-                    if self.windows_inspection_window.winfo_exists():
-                        self.windows_inspection_window.destroy()
+                    if inspection_window.winfo_exists():
+                        inspection_window.destroy()
                 except tk.TclError:
                     pass
                 self.windows_inspection_window = None
