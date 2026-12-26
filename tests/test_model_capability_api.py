@@ -129,8 +129,6 @@ async def test_model_recommendations_exclude_unknown_vram_when_budget_is_set(
 async def test_model_recommendations_reject_invalid_task(
     client: httpx.AsyncClient,
 ) -> None:
-    response = await client.get(
-        "/v1/models/recommendations", params={"task": "unknown-task"}
-    )
+    response = await client.get("/v1/models/recommendations", params={"task": "unknown-task"})
 
     assert response.status_code == 422
