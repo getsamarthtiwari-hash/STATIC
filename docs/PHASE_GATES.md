@@ -13,6 +13,13 @@ A phase is accepted only when implementation, documentation, automated tests, an
 | 7 | Interface | Local desktop chat, status, response cancellation semantics, emergency-stop affordance |
 | 8 | Security/integration | Persistent emergency stop, route blocking, audit metadata, recovery tests |
 
+## Stage C — Expanded Windows intelligence
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| C.1 | Read-only desktop awareness | Explicit one-time user request, bounded visible-window metadata, disabled by default, non-persistent, Emergency Stop protected |
+| C.2 | Expanded Windows app catalog | Fixed executable allowlist, shell-free launch, one-use preview and confirmation, unknown targets rejected |
+
 ## Global constraints
 - The model is never an authorization authority.
 - High-impact actions remain denied.
