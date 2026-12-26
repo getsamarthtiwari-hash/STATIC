@@ -1628,6 +1628,14 @@ class StaticDesktopApp:
             elif kind == "tasks":
                 self.task_records = value
                 self._render_task_records()
+            elif kind == "task_context_preview":
+                rendered = json.dumps(value, ensure_ascii=False, indent=2)
+                self._append("Context handoff", rendered)
+                messagebox.showinfo(
+                    "Context handoff preview",
+                    rendered[:7000],
+                    parent=self.task_window,
+                )
             elif kind == "task_action":
                 if isinstance(value, dict) and "deleted" in value:
                     self.task_records = []
