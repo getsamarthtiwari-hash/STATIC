@@ -26,4 +26,4 @@
 
 - Linux and Windows CI on the exact PR head.
 - Manual Ollama metadata/context behavior validation on the target laptop.
-- UI presentation of context-budget notices should be reviewed before release.
+- Desktop UI displays a clear notice when older messages are omitted from the inference request; the original chat history remains in the conversation.
