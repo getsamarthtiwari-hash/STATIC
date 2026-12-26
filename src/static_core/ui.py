@@ -768,7 +768,6 @@ class StaticDesktopApp:
         self.image_label.configure(text=f"Image: {image_path.name[:24]}")
         self._sync_controls()
 
-
     def attach_document(self) -> None:
         """Read one user-selected document and request local text extraction."""
         if self.safety_stopped or self.busy or self.document_extract_pending:
