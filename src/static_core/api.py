@@ -245,7 +245,9 @@ async def vision_chat(payload: VisionChatInput) -> dict[str, object]:
     try:
         raw = base64.b64decode(payload.image_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise HTTPException(status_code=422, detail="The image payload is not valid base64.") from exc
+        raise HTTPException(
+            status_code=422, detail="The image payload is not valid base64."
+        ) from exc
     if len(raw) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="The image exceeds the 10 MiB intake limit.")
     try:
@@ -259,7 +261,10 @@ async def vision_chat(payload: VisionChatInput) -> dict[str, object]:
     ):
         raise HTTPException(
             status_code=422,
-            detail="For local vision, images must be at most 2048 pixels per side and 4 megapixels.",
+            detail=(
+                "For local vision, images must be at most 2048 pixels per side "
+                "and 4 megapixels."
+            ),
         )
     try:
         result = await coordinator.chat_with_image(payload.messages, normalized.data)
@@ -268,7 +273,9 @@ async def vision_chat(payload: VisionChatInput) -> dict[str, object]:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except RuntimeError as exc:
         logger.error("Vision coordinator is not configured: %s", exc)
-        raise HTTPException(status_code=503, detail="Local vision provider is not configured.") from exc
+        raise HTTPException(
+            status_code=503, detail="Local vision provider is not configured."
+        ) from exc
     return {
         "content": result.content,
         "model": result.model,
