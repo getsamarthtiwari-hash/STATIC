@@ -36,7 +36,7 @@ python -m static_core.launcher
 
 The launcher starts the loopback API and desktop console together. Close the STATIC window to stop both. For API-only development, use `python -m static_core`.
 
-Hold **Hold to talk** to capture microphone audio. Releasing the button ends capture and inserts a local transcript into the message box; it is never sent automatically. Enable voice in `.env` and configure an already-downloaded local speech model before using recognition.
+To analyze an image, use **Attach image**, write a question, and send it. STATIC normalizes the image locally and uses only the currently selected Ollama model when its provider metadata reports vision support. Image requests are not saved to conversation memory; no cloud fallback is used. See [Phase 10.2](docs/PHASE_10_2.md) for limits and privacy details.\n\nHold **Hold to talk** to capture microphone audio. Releasing the button ends capture and inserts a local transcript into the message box; it is never sent automatically. Enable voice in `.env` and configure an already-downloaded local speech model before using recognition.
 
 OpenAPI docs: http://127.0.0.1:8765/docs
 

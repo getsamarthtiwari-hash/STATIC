@@ -44,6 +44,8 @@ def make_app(prompt=""):
     app = StaticDesktopApp.__new__(StaticDesktopApp)
     app.entry = DummyWidget(prompt)
     app.history = []
+    app.attached_image_base64 = None
+    app.attached_image_name = None
     app.busy = False
     app.safety_stopped = False
     app.emergency_pending = False
@@ -64,6 +66,8 @@ def make_app(prompt=""):
 
     app.client.request = request
     app.send_button = DummyWidget()
+    app.attach_button = DummyWidget()
+    app.image_label = DummyWidget("No image attached")
     app.cancel_button = DummyWidget()
     app.research_button = DummyWidget()
     app.launch_button = DummyWidget()
@@ -222,3 +226,19 @@ def test_model_and_desktop_controls_submit_explicit_local_requests():
     app.preview_desktop()
 
     assert [call[0] for call in app.calls] == ["model", "desktop_preview"]
+
+
+def test_send_uses_local_vision_endpoint_when_image_is_attached():
+    app = make_app("Describe this picture")
+    app.attached_image_base64 = "aGVsbG8="
+    app.attached_image_name = "sample.png"
+    app.send()
+
+    assert app.history == [{"role": "user", "content": "Describe this picture"}]
+    assert app.attached_image_base64 is None
+    kind, operation = app.calls[-1]
+    assert kind == "chat:1"
+    operation()
+    assert app.requests[0][0] == "/v1/vision/chat"
+    assert app.requests[0][1]["image_base64"] == "aGVsbG8="
+    assert app.requests[0][1]["messages"] == app.history

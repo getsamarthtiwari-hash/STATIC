@@ -123,3 +123,48 @@ async def test_ollama_provider_rejects_invalid_model_description() -> None:
     with pytest.raises(ProviderError):
         await OllamaProvider(Settings(), client=client).show_model("model")
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_ollama_provider_sends_base64_image_only_with_explicit_vision_call() -> None:
+    import base64
+
+    image = b"normalized-image-bytes"
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/chat"
+        payload = json.loads(request.content)
+        assert payload["model"] == "vision-model"
+        assert payload["stream"] is False
+        assert payload["messages"][-1]["content"] == "Describe this image."
+        assert payload["messages"][-1]["images"] == [base64.b64encode(image).decode("ascii")]
+        assert "images" not in payload["messages"][0]
+        return httpx.Response(
+            200,
+            json={"model": "vision-model", "message": {"content": "A test image."}},
+        )
+
+    client = httpx.AsyncClient(
+        base_url="http://ollama.test",
+        transport=httpx.MockTransport(handler),
+    )
+    provider = OllamaProvider(Settings(), client=client)
+    result = await provider.chat_with_image(
+        [ChatMessage(role="user", content="Describe this image.")],
+        image,
+        model="vision-model",
+    )
+    await client.aclose()
+
+    assert result.content == "A test image."
+    assert result.model == "vision-model"
+    assert result.provider == "ollama"
+
+
+@pytest.mark.asyncio
+async def test_ollama_provider_rejects_image_without_latest_user_message() -> None:
+    with pytest.raises(ProviderError, match="latest user"):
+        await OllamaProvider(Settings()).chat_with_image(
+            [ChatMessage(role="assistant", content="not a user turn")],
+            b"image",
+        )
