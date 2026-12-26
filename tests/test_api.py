@@ -367,9 +367,10 @@ async def test_task_api_creates_runs_and_lists_checkpoints(
     monkeypatch.setattr("static_core.api.task_engine", TaskEngine([StubAgent()]))
     created = await client.post(
         "/v1/tasks",
-        json={"title": "Research", "steps": [
-            {"step_id": "web", "agent": "web_research", "query": "STATIC architecture"}
-        ]},
+        json={
+            "title": "Research",
+            "steps": [{"step_id": "web", "agent": "web_research", "query": "STATIC architecture"}],
+        },
     )
     assert created.status_code == 201
     task_id = created.json()["task_id"]
@@ -399,10 +400,17 @@ async def test_task_api_requires_explicit_checkpoint_approval(
     monkeypatch.setattr("static_core.api.task_engine", TaskEngine([StubAgent()]))
     created = await client.post(
         "/v1/tasks",
-        json={"title": "Approval", "steps": [
-            {"step_id": "web", "agent": "web_research", "query": "STATIC security",
-             "requires_approval": True}
-        ]},
+        json={
+            "title": "Approval",
+            "steps": [
+                {
+                    "step_id": "web",
+                    "agent": "web_research",
+                    "query": "STATIC security",
+                    "requires_approval": True,
+                }
+            ],
+        },
     )
     task_id = created.json()["task_id"]
     waiting = await client.post(f"/v1/tasks/{task_id}/run")
@@ -435,9 +443,10 @@ async def test_task_execution_is_blocked_by_emergency_stop(
     monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
     created = await client.post(
         "/v1/tasks",
-        json={"title": "Protected", "steps": [
-            {"step_id": "web", "agent": "web_research", "query": "STATIC controls"}
-        ]},
+        json={
+            "title": "Protected",
+            "steps": [{"step_id": "web", "agent": "web_research", "query": "STATIC controls"}],
+        },
     )
     task_id = created.json()["task_id"]
     safety_controller.stop()
