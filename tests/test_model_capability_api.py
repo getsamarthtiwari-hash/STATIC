@@ -69,12 +69,8 @@ async def test_model_recommendations_are_advisory_and_do_not_change_selection(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     profiles = [
-        ModelCapabilityProfile(
-            provider="ollama", model_name="short", context_window_tokens=4096
-        ),
-        ModelCapabilityProfile(
-            provider="ollama", model_name="long", context_window_tokens=32768
-        ),
+        ModelCapabilityProfile(provider="ollama", model_name="short", context_window_tokens=4096),
+        ModelCapabilityProfile(provider="ollama", model_name="long", context_window_tokens=32768),
     ]
 
     async def fake_profiles() -> list[ModelCapabilityProfile]:
@@ -99,9 +95,7 @@ async def test_model_recommendations_require_reported_vision_capability(
 ) -> None:
     profiles = [
         ModelCapabilityProfile(provider="ollama", model_name="text"),
-        ModelCapabilityProfile(
-            provider="ollama", model_name="vision", supports_vision=True
-        ),
+        ModelCapabilityProfile(provider="ollama", model_name="vision", supports_vision=True),
     ]
 
     async def fake_profiles() -> list[ModelCapabilityProfile]:
@@ -112,9 +106,7 @@ async def test_model_recommendations_require_reported_vision_capability(
     response = await client.get("/v1/models/recommendations", params={"task": "vision"})
 
     assert response.status_code == 200
-    assert [item["model_name"] for item in response.json()["recommendations"]] == [
-        "vision"
-    ]
+    assert [item["model_name"] for item in response.json()["recommendations"]] == ["vision"]
 
 
 @pytest.mark.asyncio
