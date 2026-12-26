@@ -276,6 +276,23 @@ class TaskEngine:
         self._persist(record)
         return record.model_copy(deep=True)
 
+    def cancel_active(self) -> int:
+        """Cancel every non-terminal task after an emergency-stop transition."""
+        cancelled = 0
+        for record in list(self._tasks.values()):
+            if record.status in {
+                TaskStatus.PLANNED,
+                TaskStatus.RUNNING,
+                TaskStatus.AWAITING_APPROVAL,
+            }:
+                try:
+                    self.cancel(record.task_id)
+                except TaskEngineError:
+                    # In-memory cancellation is already latched before a persistence error.
+                    continue
+                cancelled += 1
+        return cancelled
+
     def clear(self) -> int:
         try:
             deleted = self._store.clear() if self._store is not None else len(self._tasks)
