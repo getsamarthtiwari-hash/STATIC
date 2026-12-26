@@ -349,3 +349,35 @@ async def test_document_extract_is_blocked_by_emergency_stop(
     finally:
         if safety_controller.stopped:
             safety_controller.resume(confirmed=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    [
+        ("get", "/v1/desktop/windows", None),
+        ("post", "/v1/desktop/focus/preview", {"window_token": "x" * 32}),
+        ("post", "/v1/desktop/focus/execute", {"token": "x" * 43}),
+    ],
+)
+async def test_window_operations_are_blocked_by_emergency_stop(
+    client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+    method: str,
+    path: str,
+    payload: dict | None,
+) -> None:
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    safety_controller.stop()
+    try:
+        request = getattr(client, method)
+        response = await request(path, json=payload) if payload is not None else await request(path)
+        assert response.status_code == 423
+    finally:
+        if safety_controller.stopped:
+            safety_controller.resume(confirmed=True)

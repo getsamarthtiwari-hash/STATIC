@@ -139,6 +139,9 @@ class StaticDesktopApp:
         self.saved_conversations: list[dict[str, str]] = []
         self.conversation_window: tk.Toplevel | None = None
         self.conversation_listbox: tk.Listbox | None = None
+        self.window_list_window: tk.Toplevel | None = None
+        self.window_listbox: tk.Listbox | None = None
+        self.window_items: list[dict[str, object]] = []
         self._ptt_held = False
         self._voice_session_id: str | None = None
         self._capture: MicrophoneCapture | None = None
@@ -346,6 +349,8 @@ class StaticDesktopApp:
         ttk.Button(footer, text="Activity", command=self.show_activity).pack(
             side=tk.LEFT, padx=(8, 0)
         )
+        self.windows_button = ttk.Button(footer, text="Windows", command=self.open_windows)
+        self.windows_button.pack(side=tk.LEFT, padx=(8, 0))
         self.history_button = ttk.Button(
             footer,
             text="Conversations",
@@ -487,6 +492,11 @@ class StaticDesktopApp:
         self.launch_button.configure(
             state=tk.NORMAL if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
         )
+        windows_button = getattr(self, "windows_button", None)
+        if windows_button is not None:
+            windows_button.configure(
+                state=tk.NORMAL if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
+            )
         voice_output_state = tk.DISABLED
         if self.voice_output_available and not self.safety_stopped:
             voice_output_state = tk.NORMAL
@@ -526,6 +536,7 @@ class StaticDesktopApp:
                 self.stop_speaking()
             self._close_screenshot_preview()
             self._close_document_preview()
+            self._close_window_list()
             self.document_extract_pending = False
             self.attached_image_base64 = None
             self.attached_image_name = None
@@ -722,6 +733,103 @@ class StaticDesktopApp:
         self.entry.delete(0, tk.END)
         self._append("Research", f"Searching for: {query}")
         self._background("research", lambda: self.client.request("/v1/research", {"query": query}))
+
+    def open_windows(self) -> None:
+        """Open a user-requested list of visible windows without reading their contents."""
+        if self.safety_stopped or not self.desktop_enabled:
+            return
+        self._close_window_list()
+        window = tk.Toplevel(self.root)
+        self.window_list_window = window
+        window.title("STATIC | Visible Windows")
+        window.geometry("680x440")
+        ttk.Label(
+            window,
+            text=(
+                "Visible window titles only. STATIC does not read window contents. "
+                "Focusing a window requires a separate confirmation."
+            ),
+            wraplength=640,
+            justify=tk.LEFT,
+        ).pack(anchor=tk.W, padx=12, pady=(12, 8))
+        list_frame = ttk.Frame(window)
+        list_frame.pack(fill=tk.BOTH, expand=True, padx=12, pady=4)
+        self.window_listbox = tk.Listbox(list_frame, height=14, activestyle="dotbox")
+        scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL, command=self.window_listbox.yview)
+        self.window_listbox.configure(yscrollcommand=scrollbar.set)
+        self.window_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        buttons = ttk.Frame(window)
+        buttons.pack(fill=tk.X, padx=12, pady=12)
+        ttk.Button(buttons, text="Refresh", command=self.refresh_windows).pack(side=tk.LEFT)
+        ttk.Button(buttons, text="Preview focus", command=self.preview_selected_window).pack(
+            side=tk.RIGHT, padx=(8, 0)
+        )
+        ttk.Button(buttons, text="Close", command=self._close_window_list).pack(side=tk.RIGHT)
+        window.protocol("WM_DELETE_WINDOW", self._close_window_list)
+        self.refresh_windows()
+
+    def refresh_windows(self) -> None:
+        if self.safety_stopped or not self.desktop_enabled:
+            return
+        self._background(
+            "windows_list",
+            lambda: self.client.request("/v1/desktop/windows", timeout=15),
+        )
+
+    def _show_windows(self, windows: list[dict[str, object]]) -> None:
+        if self.safety_stopped or self.window_listbox is None:
+            return
+        self.window_items = windows
+        self.window_listbox.delete(0, tk.END)
+        for item in windows:
+            prefix = "● " if item.get("is_foreground") else ""
+            self.window_listbox.insert(tk.END, f"{prefix}{item.get('title', 'Untitled window')}")
+        if not windows:
+            self.window_listbox.insert(tk.END, "No visible titled windows were found.")
+
+    def preview_selected_window(self) -> None:
+        if self.safety_stopped or self.window_listbox is None:
+            return
+        selection = self.window_listbox.curselection()
+        if not selection:
+            self._append("Windows", "Select a window first.")
+            return
+        index = int(selection[0])
+        if index >= len(self.window_items):
+            return
+        window_token = self.window_items[index].get("window_token")
+        if not isinstance(window_token, str):
+            return
+        self._background(
+            "window_focus_preview",
+            lambda: self.client.request(
+                "/v1/desktop/focus/preview",
+                {"window_token": window_token},
+                timeout=15,
+            ),
+        )
+
+    def _window_list_is_open(self) -> bool:
+        window = self.window_list_window
+        if window is None:
+            return False
+        try:
+            return bool(window.winfo_exists())
+        except tk.TclError:
+            return False
+
+    def _close_window_list(self) -> None:
+        window = getattr(self, "window_list_window", None)
+        self.window_list_window = None
+        self.window_listbox = None
+        self.window_items = []
+        if window is not None:
+            try:
+                if window.winfo_exists():
+                    window.destroy()
+            except tk.TclError:
+                pass
 
     def _start_speech(self, text: str) -> None:
         if self.safety_stopped or not self.voice_output_available or self.speech_active:
@@ -1115,6 +1223,7 @@ class StaticDesktopApp:
             self.stop_speaking()
         self._close_screenshot_preview()
         self._close_document_preview()
+        self._close_window_list()
         self._ptt_held = False
         if self._capture is not None:
             try:
@@ -1333,6 +1442,31 @@ class StaticDesktopApp:
                     )
             elif kind == "desktop_execute":
                 self.status.set(f"Launched: {value.get('launched', 'application')}")
+            elif kind == "windows_list":
+                self._show_windows(value.get("windows", []))
+            elif kind == "window_focus_preview":
+                description = str(
+                    value.get("description") or "Bring the selected window to the foreground"
+                )
+                if (
+                    not self.safety_stopped
+                    and self._window_list_is_open()
+                    and messagebox.askyesno(
+                        "Confirm window focus",
+                        description + ". Continue?",
+                        parent=self.window_list_window,
+                    )
+                ):
+                    token = value.get("token")
+                    if isinstance(token, str):
+                        self._background(
+                            "window_focus",
+                            lambda token=token: self.client.request(
+                                "/v1/desktop/focus/execute", {"token": token}, timeout=15
+                            ),
+                        )
+            elif kind == "window_focus":
+                self.status.set("Focused window: " + str(value.get("focused") or "window"))
             elif kind == "document_extract":
                 self.document_extract_pending = False
                 self._sync_controls()
