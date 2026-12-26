@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pydantic import ValidationError
-
 from static_core.providers.base import ChatMessage
 from static_core.task_engine import TaskPlan
 
@@ -43,10 +41,12 @@ class TaskPlanner:
         result = await self._coordinator.chat([ChatMessage(role="user", content=prompt)])
         try:
             plan = TaskPlan.model_validate_json(result.content)
-        except (ValidationError, ValueError) as exc:
+        except ValueError as exc:
             raise TaskPlannerError(
                 "The local model did not return a valid bounded task plan. No task was created."
             ) from exc
+        if len(plan.steps) > 8:
+            raise TaskPlannerError("The proposed plan exceeds the eight-step planning limit.")
         missing = sorted({step.agent for step in plan.steps} - set(available_agents))
         if missing:
             raise TaskPlannerError(
