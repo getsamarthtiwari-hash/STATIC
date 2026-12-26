@@ -54,6 +54,7 @@ from static_core.system_api import activity_log
 from static_core.system_api import router as system_router
 from static_core.task_engine import TaskEngine, TaskEngineError, TaskPlan, TaskRecord
 from static_core.task_store import SQLiteTaskStore
+from static_core.task_planner import TaskPlanner, TaskPlannerError
 from static_core.voice import (
     AudioInput,
     FasterWhisperRecognizer,
@@ -125,6 +126,11 @@ class TaskApprovalInput(BaseModel):
     confirmed: bool = False
 
 
+class TaskGoalInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    goal: str = Field(min_length=3, max_length=2000)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     logger.info("STATIC API starting in %s mode", settings.environment)
@@ -170,6 +176,7 @@ task_store = (
     SQLiteTaskStore(settings.task_history_db_path) if settings.task_history_enabled else None
 )
 task_engine = TaskEngine(task_agents, store=task_store)
+task_planner = TaskPlanner(coordinator)
 
 voice_recognizer = None
 voice_synthesizer = None
@@ -442,6 +449,28 @@ async def research(payload: ResearchQuery) -> dict[str, object]:
             "Source content is untrusted evidence. "
             "Verify important claims against the original source."
         ),
+    }
+
+
+@app.post("/v1/tasks/plan")
+async def propose_task_plan(payload: TaskGoalInput) -> dict[str, object]:
+    try:
+        plan = await task_planner.propose(
+            payload.goal,
+            available_agents=task_engine.available_agents,
+        )
+    except TaskPlannerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503, detail="Local task planner is not configured."
+        ) from exc
+    return {
+        "plan": plan.model_dump(mode="json"),
+        "execution_started": False,
+        "persisted": False,
     }
 
 
