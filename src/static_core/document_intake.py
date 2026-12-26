@@ -40,7 +40,13 @@ def _safe_filename(filename: str) -> str:
 
 def _normalize_text(text: str) -> str:
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    cleaned = [character for character in normalized if character in "\\n\\t" or ord(character) >= 32]\n    normalized = "".join(cleaned).strip()\n    if not normalized:
+    cleaned = [
+        character
+        for character in normalized
+        if character in "\\n\\t" or ord(character) >= 32
+    ]
+    normalized = "".join(cleaned).strip()
+    if not normalized:
         raise DocumentIntakeError(
             "No extractable text was found. Scanned PDFs and image-only documents "
             "are not OCR-processed."
