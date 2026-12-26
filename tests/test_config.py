@@ -8,6 +8,17 @@ from pydantic import ValidationError
 from static_core.config import Settings
 
 
+@pytest.mark.parametrize("level", ["critical", "ERROR", " Warning ", "info", "DEBUG"])
+def test_log_level_is_normalized(level: str) -> None:
+    assert Settings(log_level=level).log_level == level.strip().upper()
+
+
+@pytest.mark.parametrize("level", ["TRACE", "VERBOSE", "", "INFO;print(1)"])
+def test_unknown_log_levels_are_rejected(level: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(log_level=level)
+
+
 def test_loopback_host_is_default() -> None:
     settings = Settings()
     assert settings.host == "127.0.0.1"
@@ -26,6 +37,9 @@ def test_non_loopback_host_is_rejected(host: str) -> None:
         "https://example.com:11434",
         "http://192.168.1.10:11434",
         "http://user:password@localhost:11434",
+        "http://localhost:bad-port",
+        "http://localhost:11434/?token=secret",
+        "http://localhost:11434/#fragment",
     ],
 )
 def test_non_local_or_credentialed_ollama_urls_are_rejected(url: str) -> None:
