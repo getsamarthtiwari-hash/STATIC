@@ -16,6 +16,11 @@ class PreviewInput(BaseModel):
     app_id: str = Field(min_length=1, max_length=40)
 
 
+class FocusPreviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    window_token: str = Field(min_length=20, max_length=128)
+
+
 class ExecuteInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     token: str = Field(min_length=20, max_length=128)
@@ -28,6 +33,31 @@ async def desktop_status() -> dict[str, object]:
         "available_apps": desktop_controller.available_apps,
         "confirmation_required": True,
     }
+
+
+
+@router.get("/windows")
+async def desktop_windows() -> dict[str, object]:
+    try:
+        return {"windows": desktop_controller.list_windows()}
+    except DesktopError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@router.post("/focus/preview")
+async def desktop_focus_preview(payload: FocusPreviewInput) -> dict[str, object]:
+    try:
+        return desktop_controller.preview_focus(payload.window_token)
+    except DesktopError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@router.post("/focus/execute")
+async def desktop_focus_execute(payload: ExecuteInput) -> dict[str, str]:
+    try:
+        return desktop_controller.focus_window(payload.token)
+    except DesktopError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @router.post("/preview")
