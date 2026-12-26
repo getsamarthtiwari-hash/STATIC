@@ -13,10 +13,9 @@
 
 Agent outputs, web results, and local-file results are untrusted evidence. The engine does not convert their contents into instructions or permissions. Approval is a workflow checkpoint, not a grant of operating-system authority. The currently registered research and file agents remain read-only.
 
-## Next Stage B increments
+## Remaining Stage B increments
 
-1. Add API lifecycle endpoints and Emergency Stop integration.
-2. Add durable, privacy-aware task metadata/history and restart recovery.
-3. Add planning and coding specialists that produce proposals only.
-4. Add coordinator delegation, progress events, and UI task visibility.
-5. Add permission-scoped computer assistance only after the approval and audit model is independently tested.
+1. Add durable, privacy-aware task metadata/history and restart recovery.
+2. Add planning and coding specialists that produce proposals only.
+3. Add coordinator delegation, progress events, and UI task visibility.
+4. Add permission-scoped computer assistance only after the approval and audit model is independently tested.
