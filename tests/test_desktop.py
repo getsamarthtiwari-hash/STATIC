@@ -75,7 +75,7 @@ def test_window_focus_requires_listing_preview_and_single_use_confirmation() -> 
         result = controller.focus_window(str(preview["token"]), now=now)
 
         assert result == {"focused": "Notepad - notes"}
-        focus.assert_called_once_with(1234)
+        focus.assert_called_once_with(1234, 4321)
         with pytest.raises(DesktopError, match="invalid"):
             controller.focus_window(str(preview["token"]), now=now)
 
