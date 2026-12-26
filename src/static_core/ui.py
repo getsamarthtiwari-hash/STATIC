@@ -1435,6 +1435,25 @@ class StaticDesktopApp:
                     )
             elif kind == "desktop_execute":
                 self.status.set(f"Launched: {value.get('launched', 'application')}")
+            elif kind == "windows_list":
+                self._show_windows(value.get("windows", []))
+            elif kind == "window_focus_preview":
+                description = str(value.get("description") or "Bring the selected window to the foreground")
+                if not self.safety_stopped and messagebox.askyesno(
+                    "Confirm window focus",
+                    description + ". Continue?",
+                    parent=self.window_list_window,
+                ):
+                    token = value.get("token")
+                    if isinstance(token, str):
+                        self._background(
+                            "window_focus",
+                            lambda token=token: self.client.request(
+                                "/v1/desktop/focus/execute", {"token": token}, timeout=15
+                            ),
+                        )
+            elif kind == "window_focus":
+                self.status.set("Focused window: " + str(value.get("focused") or "window"))
             elif kind == "document_extract":
                 self.document_extract_pending = False
                 self._sync_controls()
