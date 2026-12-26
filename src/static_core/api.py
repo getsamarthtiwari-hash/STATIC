@@ -508,7 +508,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
         or path == "/v1/assistant/respond"
         or path == "/v1/research"
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
-        or path in {"/v1/desktop/preview", "/v1/desktop/execute", "/v1/images/normalize"}
+        or path in {\n            "/v1/desktop/preview",\n            "/v1/desktop/execute",\n            "/v1/desktop/windows",\n            "/v1/desktop/focus/preview",\n            "/v1/desktop/focus/execute",\n            "/v1/images/normalize",\n        }
     )
     if protected and safety_controller.stopped:
         activity_log.record("protected_request", outcome="blocked")
