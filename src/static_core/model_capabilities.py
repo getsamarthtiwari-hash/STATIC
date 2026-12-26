@@ -96,7 +96,10 @@ def recommend_models(
         elif task is TaskKind.STRUCTURED_OUTPUT:
             reason = "Verified structured-output capability."
         elif profile.context_window_tokens is not None:
-            reason = f"Eligible for {task.value}; context window: {profile.context_window_tokens:,} tokens."
+            reason = (
+                f"Eligible for {task.value}; context window: "
+                f"{profile.context_window_tokens:,} tokens."
+            )
         else:
             reason = f"Eligible for {task.value}; context capacity is not reported."
         recommendations.append(
