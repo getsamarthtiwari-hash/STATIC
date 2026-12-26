@@ -457,9 +457,7 @@ async def run_task(task_id: UUID) -> TaskRecord:
 
 
 @app.post("/v1/tasks/{task_id}/approve/{step_id}", response_model=TaskRecord)
-async def approve_task_step(
-    task_id: UUID, step_id: str, payload: TaskApprovalInput
-) -> TaskRecord:
+async def approve_task_step(task_id: UUID, step_id: str, payload: TaskApprovalInput) -> TaskRecord:
     try:
         return task_engine.approve(task_id, step_id, confirmed=payload.confirmed)
     except TaskEngineError as exc:
