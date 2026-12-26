@@ -1,0 +1,243 @@
+import asyncio
+
+import pytest
+from pydantic import ValidationError
+
+from static_core.agents import AgentOutput
+from static_core.task_engine import (
+    StepStatus,
+    TaskEngine,
+    TaskEngineError,
+    TaskPlan,
+    TaskStatus,
+)
+
+
+class StubAgent:
+    name = "web_research"
+
+    def __init__(self):
+        self.calls = []
+
+    async def run(self, request):
+        self.calls.append(request)
+        return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+
+def plan(*, approval=False):
+    return TaskPlan(
+        title="Research task",
+        steps=[
+            {
+                "step_id": "research",
+                "agent": "web_research",
+                "query": "STATIC architecture",
+                "requires_approval": approval,
+            },
+            {
+                "step_id": "followup",
+                "agent": "web_research",
+                "query": "STATIC security",
+                "depends_on": ["research"],
+            },
+        ],
+    )
+
+
+def test_plan_rejects_forward_dependencies_and_duplicate_ids():
+    with pytest.raises(ValidationError):
+        TaskPlan(
+            title="Invalid",
+            steps=[
+                {
+                    "step_id": "first",
+                    "agent": "web_research",
+                    "query": "valid query",
+                    "depends_on": ["later"],
+                },
+                {"step_id": "later", "agent": "web_research", "query": "another query"},
+            ],
+        )
+    with pytest.raises(ValidationError):
+        TaskPlan(
+            title="Invalid",
+            steps=[
+                {"step_id": "same", "agent": "web_research", "query": "valid query"},
+                {"step_id": "same", "agent": "web_research", "query": "another query"},
+            ],
+        )
+
+
+def test_plan_rejects_empty_or_oversized_plans():
+    with pytest.raises(ValidationError):
+        TaskPlan(title="Empty", steps=[])
+    with pytest.raises(ValidationError):
+        TaskPlan(
+            title="Too many",
+            steps=[
+                {"step_id": f"s{i}", "agent": "web_research", "query": "valid query"}
+                for i in range(13)
+            ],
+        )
+
+
+def test_create_rejects_unregistered_agent():
+    engine = TaskEngine([])
+    with pytest.raises(TaskEngineError, match="Unregistered"):
+        engine.create(
+            TaskPlan(
+                title="Unknown",
+                steps=[{"step_id": "x", "agent": "shell", "query": "run command"}],
+            )
+        )
+
+
+@pytest.mark.asyncio
+async def test_task_runs_steps_in_order_and_records_checkpoints():
+    agent = StubAgent()
+    engine = TaskEngine([agent])
+    task = engine.create(plan())
+    result = await engine.run(task.task_id)
+    assert result.status is TaskStatus.COMPLETED
+    assert result.checkpoint == 2
+    assert [call.query for call in agent.calls] == ["STATIC architecture", "STATIC security"]
+    assert all(step.status is StepStatus.COMPLETED for step in result.steps)
+
+
+@pytest.mark.asyncio
+async def test_task_pauses_at_approval_and_resumes_after_explicit_confirmation():
+    agent = StubAgent()
+    engine = TaskEngine([agent])
+    task = engine.create(plan(approval=True))
+    waiting = await engine.run(task.task_id)
+    assert waiting.status is TaskStatus.AWAITING_APPROVAL
+    assert waiting.steps[0].status is StepStatus.AWAITING_APPROVAL
+    assert agent.calls == []
+
+    with pytest.raises(TaskEngineError, match="Explicit confirmation"):
+        engine.approve(task.task_id, "research", confirmed=False)
+
+    engine.approve(task.task_id, "research", confirmed=True)
+    completed = await engine.run(task.task_id)
+    assert completed.status is TaskStatus.COMPLETED
+    assert len(agent.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_failed_step_stops_remaining_plan():
+    class FailingAgent(StubAgent):
+        async def run(self, request):
+            self.calls.append(request)
+            raise RuntimeError("private local detail")
+
+    agent = FailingAgent()
+    engine = TaskEngine([agent])
+    task = engine.create(plan())
+    result = await engine.run(task.task_id)
+    assert result.status is TaskStatus.FAILED
+    assert result.steps[0].error == "Specialist agent failed; internal details were withheld."
+    assert result.steps[1].status is StepStatus.PENDING
+    assert len(agent.calls) == 1
+
+
+def test_cancel_marks_pending_steps_skipped_and_terminal():
+    engine = TaskEngine([StubAgent()])
+    task = engine.create(plan())
+    cancelled = engine.cancel(task.task_id)
+    assert cancelled.status is TaskStatus.CANCELLED
+    assert all(step.status is StepStatus.SKIPPED for step in cancelled.steps)
+    with pytest.raises(TaskEngineError, match="cannot run"):
+        asyncio.run(engine.run(task.task_id))
+
+
+def test_task_history_is_bounded_and_returns_copies():
+    engine = TaskEngine([StubAgent()], max_tasks=2)
+    first = engine.create(plan())
+    second = engine.create(plan())
+    third = engine.create(plan())
+    assert [task.task_id for task in engine.list()] == [third.task_id, second.task_id]
+    with pytest.raises(TaskEngineError, match="not found"):
+        engine.get(first.task_id)
+    snapshot = engine.get(second.task_id)
+    snapshot.title = "tampered"
+    assert engine.get(second.task_id).title == "Research task"
+
+
+def test_unknown_task_and_invalid_history_limit_are_rejected():
+    from uuid import uuid4
+
+    engine = TaskEngine([StubAgent()])
+    with pytest.raises(TaskEngineError, match="not found"):
+        engine.get(uuid4())
+    with pytest.raises(TaskEngineError, match="limit"):
+        engine.list(limit=0)
+
+
+@pytest.mark.asyncio
+async def test_cancelling_in_flight_step_prevents_later_steps():
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class WaitingAgent(StubAgent):
+        async def run(self, request):
+            self.calls.append(request)
+            started.set()
+            await release.wait()
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    agent = WaitingAgent()
+    engine = TaskEngine([agent])
+    task = engine.create(plan())
+    running = asyncio.create_task(engine.run(task.task_id))
+    await started.wait()
+    cancelled = engine.cancel(task.task_id)
+    assert cancelled.status is TaskStatus.CANCELLED
+    release.set()
+    result = await running
+    assert result.status is TaskStatus.CANCELLED
+    assert result.steps[0].status is StepStatus.CANCELLED
+    assert result.steps[1].status is StepStatus.SKIPPED
+    assert len(agent.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_duplicate_concurrent_run_is_rejected():
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class WaitingAgent(StubAgent):
+        async def run(self, request):
+            started.set()
+            await release.wait()
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    engine = TaskEngine([WaitingAgent()])
+    task = engine.create(plan())
+    running = asyncio.create_task(engine.run(task.task_id))
+    await started.wait()
+    with pytest.raises(TaskEngineError, match="already running"):
+        await engine.run(task.task_id)
+    release.set()
+    assert (await running).status is TaskStatus.COMPLETED
+
+
+@pytest.mark.asyncio
+async def test_cancelled_agent_exception_does_not_overwrite_task_cancellation():
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class FailingAfterCancelAgent(StubAgent):
+        async def run(self, request):
+            started.set()
+            await release.wait()
+            raise RuntimeError("private failure")
+
+    engine = TaskEngine([FailingAfterCancelAgent()])
+    task = engine.create(plan())
+    running = asyncio.create_task(engine.run(task.task_id))
+    await started.wait()
+    engine.cancel(task.task_id)
+    release.set()
+    result = await running
+    assert result.status is TaskStatus.CANCELLED
+    assert result.steps[0].status is StepStatus.CANCELLED

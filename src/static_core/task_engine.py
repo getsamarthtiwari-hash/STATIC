@@ -1,0 +1,256 @@
+"""Checkpointed, bounded orchestration for explicitly selected specialist agents.
+
+This first task runtime deliberately delegates only to registered read-only agents.
+It never interprets model output as authority and never executes operating-system actions.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from enum import StrEnum
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from static_core.agents import AgentOutput, SpecialistAgent
+from static_core.research import ResearchQuery
+
+
+class TaskStatus(StrEnum):
+    PLANNED = "planned"
+    RUNNING = "running"
+    AWAITING_APPROVAL = "awaiting_approval"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class StepStatus(StrEnum):
+    PENDING = "pending"
+    AWAITING_APPROVAL = "awaiting_approval"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+    CANCELLED = "cancelled"
+
+
+class TaskStep(BaseModel):
+    """One bounded read-only specialist-agent invocation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    step_id: str = Field(min_length=1, max_length=48, pattern=r"^[a-zA-Z0-9_-]+$")
+    agent: str = Field(min_length=1, max_length=48, pattern=r"^[a-z_]+$")
+    query: str = Field(min_length=2, max_length=1000)
+    max_results: int = Field(default=5, ge=1, le=10)
+    depends_on: list[str] = Field(default_factory=list, max_length=11)
+    requires_approval: bool = False
+
+    @model_validator(mode="after")
+    def validate_query_and_dependencies(self) -> TaskStep:
+        if len(self.query.strip()) < 2:
+            raise ValueError("Step query must contain at least two non-space characters.")
+        if self.step_id in self.depends_on or len(set(self.depends_on)) != len(self.depends_on):
+            raise ValueError("Step dependencies must be unique and cannot include itself.")
+        return self
+
+
+class TaskPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    title: str = Field(min_length=1, max_length=120)
+    steps: list[TaskStep] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def validate_dag(self) -> TaskPlan:
+        seen: set[str] = set()
+        for step in self.steps:
+            if step.step_id in seen:
+                raise ValueError("Task step IDs must be unique.")
+            if any(dependency not in seen for dependency in step.depends_on):
+                raise ValueError("Dependencies must reference earlier steps in this plan.")
+            seen.add(step.step_id)
+        return self
+
+
+class TaskStepRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    step: TaskStep
+    status: StepStatus = StepStatus.PENDING
+    approved: bool = False
+    output: AgentOutput | None = None
+    error: str | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+class TaskRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: UUID = Field(default_factory=uuid4)
+    title: str
+    status: TaskStatus = TaskStatus.PLANNED
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    steps: list[TaskStepRecord]
+    checkpoint: int = 0
+
+
+class TaskEngineError(ValueError):
+    """A task request cannot be accepted or advanced."""
+
+
+class TaskEngine:
+    """In-memory task ledger with deterministic checkpoints and approval gates."""
+
+    def __init__(
+        self,
+        agents: list[SpecialistAgent],
+        *,
+        max_tasks: int = 100,
+    ) -> None:
+        if max_tasks < 1:
+            raise ValueError("max_tasks must be positive.")
+        self._agents = {agent.name: agent for agent in agents}
+        self._max_tasks = max_tasks
+        self._tasks: dict[UUID, TaskRecord] = {}
+
+    @property
+    def available_agents(self) -> list[str]:
+        return sorted(self._agents)
+
+    def create(self, plan: TaskPlan) -> TaskRecord:
+        missing = sorted({step.agent for step in plan.steps if step.agent not in self._agents})
+        if missing:
+            raise TaskEngineError(f"Unregistered specialist agent(s): {', '.join(missing)}")
+        record = TaskRecord(
+            title=plan.title,
+            steps=[TaskStepRecord(step=step) for step in plan.steps],
+        )
+        self._tasks[record.task_id] = record
+        while len(self._tasks) > self._max_tasks:
+            oldest = next(iter(self._tasks))
+            del self._tasks[oldest]
+        return record.model_copy(deep=True)
+
+    def get(self, task_id: UUID) -> TaskRecord:
+        record = self._tasks.get(task_id)
+        if record is None:
+            raise TaskEngineError(
+                "Task was not found or has expired from the bounded task history."
+            )
+        return record.model_copy(deep=True)
+
+    def list(self, *, limit: int = 50) -> list[TaskRecord]:
+        if not 1 <= limit <= 100:
+            raise TaskEngineError("Task history limit must be between 1 and 100.")
+        records = [record.model_copy(deep=True) for record in list(self._tasks.values())[-limit:]]
+        return records[::-1]
+
+    def approve(self, task_id: UUID, step_id: str, *, confirmed: bool) -> TaskRecord:
+        if not confirmed:
+            raise TaskEngineError("Explicit confirmation is required to approve this checkpoint.")
+        record = self._require(task_id)
+        if record.status is not TaskStatus.AWAITING_APPROVAL:
+            raise TaskEngineError("Task is not waiting for approval.")
+        step_record = self._step(record, step_id)
+        if step_record.status is not StepStatus.AWAITING_APPROVAL:
+            raise TaskEngineError("Step is not awaiting approval.")
+        step_record.approved = True
+        step_record.status = StepStatus.PENDING
+        record.status = TaskStatus.PLANNED
+        self._touch(record)
+        return record.model_copy(deep=True)
+
+    async def run(self, task_id: UUID) -> TaskRecord:
+        record = self._require(task_id)
+        if record.status is TaskStatus.RUNNING:
+            raise TaskEngineError("Task is already running.")
+        if record.status in {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
+            raise TaskEngineError(f"Task cannot run from state '{record.status.value}'.")
+        record.status = TaskStatus.RUNNING
+        self._touch(record)
+        for index, step_record in enumerate(record.steps):
+            if step_record.status is StepStatus.COMPLETED:
+                continue
+            if step_record.status in {StepStatus.FAILED, StepStatus.SKIPPED}:
+                record.status = TaskStatus.FAILED
+                self._touch(record)
+                return record.model_copy(deep=True)
+            if step_record.step.requires_approval and not step_record.approved:
+                step_record.status = StepStatus.AWAITING_APPROVAL
+                record.status = TaskStatus.AWAITING_APPROVAL
+                record.checkpoint = index
+                self._touch(record)
+                return record.model_copy(deep=True)
+            step_record.status = StepStatus.RUNNING
+            step_record.started_at = datetime.now(UTC)
+            self._touch(record)
+            try:
+                agent = self._agents[step_record.step.agent]
+                query = ResearchQuery(
+                    query=step_record.step.query,
+                    include_web=agent.name == "web_research",
+                    include_files=agent.name == "file_search",
+                    max_results=step_record.step.max_results,
+                )
+                output = await agent.run(query)
+                if record.status is TaskStatus.CANCELLED:
+                    return record.model_copy(deep=True)
+                step_record.output = output
+                step_record.status = (
+                    StepStatus.COMPLETED if output.status == "completed" else StepStatus.FAILED
+                )
+                if step_record.status is StepStatus.FAILED:
+                    step_record.error = "Specialist agent did not complete successfully."
+                    record.status = TaskStatus.FAILED
+                    self._touch(record)
+                    return record.model_copy(deep=True)
+            except Exception:
+                if record.status is TaskStatus.CANCELLED:
+                    return record.model_copy(deep=True)
+                step_record.status = StepStatus.FAILED
+                step_record.error = "Specialist agent failed; internal details were withheld."
+                record.status = TaskStatus.FAILED
+                self._touch(record)
+                return record.model_copy(deep=True)
+            step_record.completed_at = datetime.now(UTC)
+            record.checkpoint = index + 1
+            self._touch(record)
+        record.status = TaskStatus.COMPLETED
+        self._touch(record)
+        return record.model_copy(deep=True)
+
+    def cancel(self, task_id: UUID) -> TaskRecord:
+        record = self._require(task_id)
+        if record.status in {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
+            raise TaskEngineError(f"Task cannot be cancelled from state '{record.status.value}'.")
+        for step in record.steps:
+            if step.status in {StepStatus.PENDING, StepStatus.AWAITING_APPROVAL}:
+                step.status = StepStatus.SKIPPED
+            elif step.status is StepStatus.RUNNING:
+                step.status = StepStatus.CANCELLED
+        record.status = TaskStatus.CANCELLED
+        self._touch(record)
+        return record.model_copy(deep=True)
+
+    def _require(self, task_id: UUID) -> TaskRecord:
+        record = self._tasks.get(task_id)
+        if record is None:
+            raise TaskEngineError(
+                "Task was not found or has expired from the bounded task history."
+            )
+        return record
+
+    @staticmethod
+    def _step(record: TaskRecord, step_id: str) -> TaskStepRecord:
+        for step in record.steps:
+            if step.step.step_id == step_id:
+                return step
+        raise TaskEngineError("Task step was not found.")
+
+    @staticmethod
+    def _touch(record: TaskRecord) -> None:
+        record.updated_at = datetime.now(UTC)

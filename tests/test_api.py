@@ -349,3 +349,110 @@ async def test_document_extract_is_blocked_by_emergency_stop(
     finally:
         if safety_controller.stopped:
             safety_controller.resume(confirmed=True)
+
+
+@pytest.mark.asyncio
+async def test_task_api_creates_runs_and_lists_checkpoints(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.agents import AgentOutput
+    from static_core.task_engine import TaskEngine
+
+    class StubAgent:
+        name = "web_research"
+
+        async def run(self, request):
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    monkeypatch.setattr("static_core.api.task_engine", TaskEngine([StubAgent()]))
+    created = await client.post(
+        "/v1/tasks",
+        json={
+            "title": "Research",
+            "steps": [{"step_id": "web", "agent": "web_research", "query": "STATIC architecture"}],
+        },
+    )
+    assert created.status_code == 201
+    task_id = created.json()["task_id"]
+    executed = await client.post(f"/v1/tasks/{task_id}/run")
+    assert executed.status_code == 200
+    assert executed.json()["status"] == "completed"
+    assert executed.json()["checkpoint"] == 1
+    fetched = await client.get(f"/v1/tasks/{task_id}")
+    listed = await client.get("/v1/tasks")
+    assert fetched.json()["status"] == "completed"
+    assert listed.json()[0]["task_id"] == task_id
+
+
+@pytest.mark.asyncio
+async def test_task_api_requires_explicit_checkpoint_approval(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.agents import AgentOutput
+    from static_core.task_engine import TaskEngine
+
+    class StubAgent:
+        name = "web_research"
+
+        async def run(self, request):
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    monkeypatch.setattr("static_core.api.task_engine", TaskEngine([StubAgent()]))
+    created = await client.post(
+        "/v1/tasks",
+        json={
+            "title": "Approval",
+            "steps": [
+                {
+                    "step_id": "web",
+                    "agent": "web_research",
+                    "query": "STATIC security",
+                    "requires_approval": True,
+                }
+            ],
+        },
+    )
+    task_id = created.json()["task_id"]
+    waiting = await client.post(f"/v1/tasks/{task_id}/run")
+    assert waiting.json()["status"] == "awaiting_approval"
+    denied = await client.post(f"/v1/tasks/{task_id}/approve/web", json={"confirmed": False})
+    assert denied.status_code == 409
+    approved = await client.post(f"/v1/tasks/{task_id}/approve/web", json={"confirmed": True})
+    assert approved.status_code == 200
+    completed = await client.post(f"/v1/tasks/{task_id}/run")
+    assert completed.json()["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_task_execution_is_blocked_by_emergency_stop(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from static_core.agents import AgentOutput
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+    from static_core.task_engine import TaskEngine
+
+    class StubAgent:
+        name = "web_research"
+
+        async def run(self, request):
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    monkeypatch.setattr("static_core.api.task_engine", TaskEngine([StubAgent()]))
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    created = await client.post(
+        "/v1/tasks",
+        json={
+            "title": "Protected",
+            "steps": [{"step_id": "web", "agent": "web_research", "query": "STATIC controls"}],
+        },
+    )
+    task_id = created.json()["task_id"]
+    safety_controller.stop()
+    try:
+        blocked = await client.post(f"/v1/tasks/{task_id}/run")
+        assert blocked.status_code == 423
+    finally:
+        if safety_controller.stopped:
+            safety_controller.resume(confirmed=True)
