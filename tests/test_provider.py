@@ -85,3 +85,41 @@ async def test_ollama_provider_handles_unavailable_service() -> None:
     with pytest.raises(ProviderError):
         await provider.chat([ChatMessage(role="user", content="Hi")])
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_ollama_provider_reads_model_description() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/show"
+        assert json.loads(request.content) == {"model": "vision-model"}
+        return httpx.Response(
+            200,
+            json={
+                "capabilities": ["completion", "vision"],
+                "model_info": {"llama.context_length": 32768},
+            },
+        )
+
+    client = httpx.AsyncClient(
+        base_url="http://ollama.test",
+        transport=httpx.MockTransport(handler),
+    )
+    result = await OllamaProvider(Settings(), client=client).show_model("vision-model")
+    await client.aclose()
+
+    assert result["capabilities"] == ["completion", "vision"]
+    assert result["model_info"]["llama.context_length"] == 32768
+
+
+@pytest.mark.asyncio
+async def test_ollama_provider_rejects_invalid_model_description() -> None:
+    async def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[])
+
+    client = httpx.AsyncClient(
+        base_url="http://ollama.test",
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError):
+        await OllamaProvider(Settings(), client=client).show_model("model")
+    await client.aclose()

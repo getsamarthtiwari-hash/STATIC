@@ -57,6 +57,21 @@ class OllamaProvider:
             message = "The local model service returned an unexpected model list."
             raise ProviderError(message) from exc
 
+    async def show_model(self, name: str) -> dict[str, object]:
+        """Return Ollama's descriptive metadata for one installed model."""
+        if not name or len(name) > 200:
+            raise ProviderError("A valid local model name is required.")
+        response = await self._request("POST", "/api/show", json={"model": name})
+        try:
+            data = response.json()
+            if not isinstance(data, dict):
+                raise ValueError("Invalid model description")
+            return data
+        except (TypeError, ValueError) as exc:
+            raise ProviderError(
+                "The local model service returned an unexpected model description."
+            ) from exc
+
     async def chat(self, messages: list[ChatMessage], *, model: str | None = None) -> ChatResult:
         if not messages:
             raise ProviderError("At least one chat message is required.")

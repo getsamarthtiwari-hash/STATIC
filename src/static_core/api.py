@@ -20,6 +20,7 @@ from static_core.memory import (
     MemoryRecord,
     SQLiteMemoryStore,
 )
+from static_core.model_capability_api import router as model_capability_router
 from static_core.model_manager import ModelManager
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.providers.base import ChatMessage, ProviderError
@@ -103,6 +104,7 @@ app = FastAPI(
 )
 provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
+app.state.model_manager = model_manager
 coordinator = Coordinator(provider=provider, model_manager=model_manager)
 memory_store = SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
 assistant_service = AssistantService(coordinator, memory_store)
@@ -390,6 +392,7 @@ async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
 
 
 # Desktop routes remain isolated from model/provider tool interfaces.
+app.include_router(model_capability_router)
 app.include_router(desktop_router)
 app.include_router(system_router)
 
