@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 from PIL import Image, UnidentifiedImageError
 
-
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_WIDTH = 8192
 MAX_IMAGE_HEIGHT = 8192
