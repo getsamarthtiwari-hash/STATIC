@@ -1,5 +1,9 @@
+import base64
+import io
+
 import httpx
 import pytest
+from PIL import Image
 
 from static_core.api import app, assistant_service, model_manager
 from static_core.model_manager import ModelInfo
@@ -216,3 +220,77 @@ async def test_assistant_endpoint_saves_only_with_explicit_opt_in(
     assert payload["saved"] is True
     assert payload["session_id"]
     assert store.get_conversation(payload["session_id"]) is not None
+
+
+@pytest.mark.asyncio
+async def test_vision_chat_normalizes_image_and_returns_local_processing_metadata(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.providers.base import ChatResult
+
+    output = io.BytesIO()
+    Image.new("RGB", (40, 30), color=(20, 40, 60)).save(output, format="PNG")
+
+    async def fake_vision_chat(messages, image_data):
+        assert messages[-1].content == "Describe this image."
+        with Image.open(io.BytesIO(image_data)) as normalized:
+            assert normalized.format == "JPEG"
+            assert not normalized.getexif()
+        return ChatResult(
+            content="A simple test image.",
+            model="local-vision-model",
+            provider="ollama",
+        )
+
+    monkeypatch.setattr("static_core.api.coordinator.chat_with_image", fake_vision_chat)
+    response = await client.post(
+        "/v1/vision/chat",
+        json={
+            "messages": [{"role": "user", "content": "Describe this image."}],
+            "image_base64": base64.b64encode(output.getvalue()).decode("ascii"),
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["content"] == "A simple test image."
+    assert payload["model"] == "local-vision-model"
+    assert payload["image"]["metadata_stripped"] is True
+    assert payload["image"]["persisted"] is False
+    assert payload["image"]["external_transfer"] is False
+
+
+@pytest.mark.asyncio
+async def test_vision_chat_rejects_invalid_base64(client: httpx.AsyncClient) -> None:
+    response = await client.post(
+        "/v1/vision/chat",
+        json={
+            "messages": [{"role": "user", "content": "Describe this image."}],
+            "image_base64": "not base64!",
+        },
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_vision_chat_is_blocked_by_emergency_stop(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    safety_controller.stop()
+    try:
+        response = await client.post(
+            "/v1/vision/chat",
+            json={
+                "messages": [{"role": "user", "content": "Describe this image."}],
+                "image_base64": "aGVsbG8=",
+            },
+        )
+        assert response.status_code == 423
+    finally:
+        if safety_controller.stopped:
+            safety_controller.resume(confirmed=True)
