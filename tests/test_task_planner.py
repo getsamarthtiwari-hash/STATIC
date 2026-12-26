@@ -18,7 +18,7 @@ class FakeCoordinator:
 async def test_task_planner_returns_validated_plan_without_executing():
     coordinator = FakeCoordinator(
         '{"title":"Research STATIC","steps":[{"step_id":"plan","agent":"planning",'
-        '"query":"Outline the STATIC agent architecture","depends_on":[]}]}' 
+        '"query":"Outline the STATIC agent architecture","depends_on":[]}]}'
     )
     planner = TaskPlanner(coordinator)
     plan = await planner.propose(
