@@ -10,6 +10,12 @@ from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict
 
+from static_core.window_control import (
+    WindowControlError,
+    enumerate_visible_windows,
+    focus_visible_window,
+)
+
 
 class DesktopError(RuntimeError):
     """A safe desktop-controller failure."""
@@ -29,6 +35,21 @@ class _Pending:
     expires_at: datetime
 
 
+@dataclass(frozen=True)
+class _ListedWindow:
+    handle: int
+    title: str
+    is_foreground: bool
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class _PendingFocus:
+    handle: int
+    title: str
+    expires_at: datetime
+
+
 class DesktopController:
     """Launch only fixed Windows apps after an explicit preview/confirm sequence."""
 
@@ -42,6 +63,8 @@ class DesktopController:
         self.enabled = enabled
         self.preview_ttl_seconds = preview_ttl_seconds
         self._pending: dict[str, _Pending] = {}
+        self._window_tokens: dict[str, _ListedWindow] = {}
+        self._pending_focus: dict[str, _PendingFocus] = {}
         self._stopped = False
 
     @property
@@ -85,9 +108,92 @@ class DesktopController:
             raise DesktopError("Windows could not launch the approved application.") from exc
         return {"launched": pending.app_id}
 
+
+    def list_windows(self, *, now: datetime | None = None) -> list[dict[str, object]]:
+        """Return one user-requested snapshot of visible window titles."""
+        if not self.enabled:
+            raise DesktopError("Desktop integration is disabled.")
+        if self._stopped:
+            raise DesktopError("Desktop actions are stopped.")
+        if sys.platform != "win32":
+            raise DesktopError("Window discovery is available only on Windows.")
+        current = now or datetime.now(UTC)
+        self._expire(current)
+        try:
+            visible = enumerate_visible_windows(limit=100)
+        except WindowControlError as exc:
+            raise DesktopError(str(exc)) from exc
+        self._window_tokens.clear()
+        results: list[dict[str, object]] = []
+        expires = current + timedelta(seconds=self.preview_ttl_seconds)
+        for window in visible[:100]:
+            token = secrets.token_urlsafe(24)
+            self._window_tokens[token] = _ListedWindow(
+                handle=window.handle,
+                title=window.title,
+                is_foreground=window.is_foreground,
+                expires_at=expires,
+            )
+            results.append(
+                {
+                    "window_token": token,
+                    "title": window.title,
+                    "is_foreground": window.is_foreground,
+                }
+            )
+        return results
+
+    def preview_focus(
+        self, window_token: str, *, now: datetime | None = None
+    ) -> dict[str, object]:
+        """Create a short-lived, single-use preview to focus a listed window."""
+        if not self.enabled or self._stopped:
+            raise DesktopError("Desktop actions are unavailable or stopped.")
+        if sys.platform != "win32":
+            raise DesktopError("Window focusing is available only on Windows.")
+        current = now or datetime.now(UTC)
+        self._expire(current)
+        window = self._window_tokens.pop(window_token, None)
+        if window is None:
+            raise DesktopError("Window selection is invalid or expired. Refresh the list.")
+        if len(self._pending_focus) >= 32:
+            raise DesktopError("Too many pending window previews; wait and try again.")
+        token = secrets.token_urlsafe(32)
+        expires = current + timedelta(seconds=self.preview_ttl_seconds)
+        self._pending_focus[token] = _PendingFocus(
+            handle=window.handle,
+            title=window.title,
+            expires_at=expires,
+        )
+        return {
+            "token": token,
+            "title": window.title,
+            "description": f"Bring this window to the foreground: {window.title}",
+            "expires_at": expires,
+        }
+
+    def focus_window(self, token: str, *, now: datetime | None = None) -> dict[str, str]:
+        """Focus only a previously previewed, still-visible window."""
+        if not self.enabled or self._stopped:
+            raise DesktopError("Desktop actions are unavailable or stopped.")
+        if sys.platform != "win32":
+            raise DesktopError("Window focusing is available only on Windows.")
+        current = now or datetime.now(UTC)
+        self._expire(current)
+        pending = self._pending_focus.pop(token, None)
+        if pending is None:
+            raise DesktopError("Window preview is invalid, expired, or already used.")
+        try:
+            focus_visible_window(pending.handle)
+        except WindowControlError as exc:
+            raise DesktopError(str(exc)) from exc
+        return {"focused": pending.title}
+
     def emergency_stop(self) -> None:
         self._stopped = True
         self._pending.clear()
+        self._window_tokens.clear()
+        self._pending_focus.clear()
 
     def reset_stop(self) -> None:
         """Re-arm only through an explicit local administrator/UI action."""
@@ -96,4 +202,14 @@ class DesktopController:
     def _expire(self, now: datetime) -> None:
         self._pending = {
             token: pending for token, pending in self._pending.items() if pending.expires_at > now
+        }
+        self._window_tokens = {
+            token: window
+            for token, window in self._window_tokens.items()
+            if window.expires_at > now
+        }
+        self._pending_focus = {
+            token: pending
+            for token, pending in self._pending_focus.items()
+            if pending.expires_at > now
         }
