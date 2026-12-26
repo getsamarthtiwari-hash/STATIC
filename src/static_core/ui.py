@@ -9,10 +9,10 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
-
-from PIL import Image, ImageTk
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+from PIL import Image, ImageTk
 
 from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
 from static_core.screenshot_capture import ScreenshotCaptureError, capture_primary_screen
