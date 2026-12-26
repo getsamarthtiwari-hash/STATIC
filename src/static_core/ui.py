@@ -710,14 +710,14 @@ class StaticDesktopApp:
         image_label = getattr(self, "image_label", None)
         if image_label is not None:
             image_label.configure(text="No image attached")
-        if image_base64 is not None:
-            operation = lambda: self.client.request(
-                "/v1/vision/chat",
-                {"messages": messages, "image_base64": image_base64},
-                timeout=180,
-            )
-        else:
-            operation = lambda: self.client.request(
+        def operation():
+            if image_base64 is not None:
+                return self.client.request(
+                    "/v1/vision/chat",
+                    {"messages": messages, "image_base64": image_base64},
+                    timeout=180,
+                )
+            return self.client.request(
                 "/v1/assistant/respond",
                 {"messages": messages, "session_id": session_id, "persist": persist},
             )
@@ -972,7 +972,8 @@ class StaticDesktopApp:
                         self._append(
                             "Vision",
                             "The selected image was analyzed by the active local vision model. "
-                            "It was normalized in memory and was not saved or sent to a cloud service.",
+                            ("It was normalized in memory and was not saved or sent "
+                            "to a cloud service."),
                         )
                     budget = value.get("context_budget") or {}
                     dropped = int(budget.get("dropped_message_count", 0) or 0)
