@@ -30,3 +30,8 @@ class ModelProvider(Protocol):
 
     async def list_models(self) -> list[dict[str, object]]:
         """Return metadata for models installed in the local provider."""
+
+    async def chat_with_image(
+        self, messages: list[ChatMessage], image_data: bytes, *, model: str | None = None
+    ) -> ChatResult:
+        """Analyze one user-selected image without exposing tool execution."""
