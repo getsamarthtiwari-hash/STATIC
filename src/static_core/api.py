@@ -507,7 +507,7 @@ app.include_router(system_router)
 async def safety_and_activity_middleware(request: Request, call_next):
     path = request.url.path
     protected = (
-        path in {"/v1/chat", "/v1/vision/chat"}
+        path in {"/v1/chat", "/v1/vision/chat", "/v1/documents/extract"}
         or path == "/v1/assistant/respond"
         or path == "/v1/research"
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
