@@ -87,9 +87,7 @@ async def test_computer_assistance_never_launches_applications():
             self.launches = 0
 
     desktop = FakeDesktop()
-    output = await ComputerAssistanceAgent(desktop).run(
-        AgentRequest(query="Please open Notepad")
-    )
+    output = await ComputerAssistanceAgent(desktop).run(AgentRequest(query="Please open Notepad"))
     assert output.status == "completed"
     assert "preview" in output.proposal
     assert desktop.launches == 0
