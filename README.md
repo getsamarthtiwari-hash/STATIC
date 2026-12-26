@@ -54,7 +54,7 @@ To inspect visible desktop windows, enable `STATIC_WINDOWS_INTELLIGENCE_ENABLED=
 
 OpenAPI docs: http://127.0.0.1:8765/docs
 
-Windows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable STATIC.exe and a per-user Windows installer with Start Menu and optional desktop shortcuts. The installer is not code-signed; microphone, GPU, and device-specific validation still require the target laptop.
+Windows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable STATIC.exe and a per-user Windows installer with Start Menu and optional desktop shortcuts. The installer is not code-signed. CI smoke-tests installer install/uninstall on a hosted Windows runner; microphone, GPU, UI, and device-specific validation still require the target laptop.
 
 ## Configuration defaults
 - Memory: disabled; conversation saving is opt-in.
@@ -72,3 +72,8 @@ See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHAS
 ## Stage E — Premium desktop experience
 
 The desktop chat provides explicit **New chat**, **Regenerate reply**, and **Export chat** controls, with Ctrl+N, Ctrl+R, and Ctrl+E shortcuts. New chat confirms before clearing the visible transcript; saved conversations are not deleted. Regeneration is limited to text-only turns and preserves the previous answer if the retry fails. Export creates a user-selected local Markdown transcript. These controls do not change the existing explicit local-memory opt-in. See [Stage E](docs/STAGE_E.md).
+
+
+## Stage F — Production readiness
+
+Stage F adds stricter local configuration validation, a dependency vulnerability audit in CI, and an explicit production acceptance checklist covering security, privacy, recovery, packaging, and target-device checks. It does not make the loopback API authenticated, encrypt SQLite, sign the installer, or claim hardware acceptance. See [Stage F](docs/STAGE_F.md).
