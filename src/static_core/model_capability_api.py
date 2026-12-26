@@ -1,5 +1,7 @@
 """Read-only API for conservative, provider-reported model capabilities."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from static_core.model_capabilities import TaskKind, recommend_models
@@ -36,9 +38,9 @@ async def model_capabilities(
 @router.get("/v1/models/recommendations")
 async def model_recommendations(
     request: Request,
-    task: TaskKind = Query(default=TaskKind.CHAT),
-    local_only: bool = Query(default=True),
-    max_vram_gb: float | None = Query(default=None, ge=0, le=256),
+    task: Annotated[TaskKind, Query()] = TaskKind.CHAT,
+    local_only: Annotated[bool, Query()] = True,
+    max_vram_gb: Annotated[float | None, Query(ge=0, le=256)] = None,
 ) -> dict[str, object]:
     """Recommend eligible installed models without changing the active selection."""
     manager = request.app.state.model_manager
