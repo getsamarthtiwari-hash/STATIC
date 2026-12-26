@@ -821,9 +821,7 @@ class StaticDesktopApp:
         task_id = record["task_id"]
         self._background(
             "task_context_preview",
-            lambda: self.client.request(
-                f"/v1/tasks/{task_id}/steps/{step_id}/context"
-            ),
+            lambda: self.client.request(f"/v1/tasks/{task_id}/steps/{step_id}/context"),
         )
 
     def approve_selected_task(self) -> None:
