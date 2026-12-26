@@ -3,7 +3,7 @@ name: Windows desktop package
 on:
   workflow_dispatch:
   push:
-    branches: ["work/premium-experience"]
+    branches: ["work/premium-experience", "work/stage-f-production-readiness"]
     tags: ["v*"]
 
 concurrency:
@@ -16,9 +16,10 @@ permissions:
 jobs:
   package:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
       - name: Install application and packaging dependencies
@@ -49,21 +50,44 @@ jobs:
             $compiler = Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"
           }
           & $compiler installer\STATIC.iss
-      - name: Smoke-test per-user installer lifecycle
+      - name: Smoke-test install, launch, upgrade, and uninstall
         shell: pwsh
         run: |
           $installDir = Join-Path $env:RUNNER_TEMP "STATIC-install-smoke"
           $installer = (Resolve-Path "dist/STATIC-Setup-0.9.0-x64.exe").Path
-          $process = Start-Process -FilePath $installer -ArgumentList @(
-            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$installDir"
-          ) -Wait -PassThru
+          $installArgs = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$installDir")
+          $process = Start-Process -FilePath $installer -ArgumentList $installArgs -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer failed with exit code $($process.ExitCode)." }
-          if (!(Test-Path (Join-Path $installDir "STATIC.exe"))) { throw "Installed executable is missing." }
+          $exe = Join-Path $installDir "STATIC.exe"
           $installedEnv = Join-Path $installDir ".env"
+          if (!(Test-Path $exe)) { throw "Installed executable is missing." }
           if (!(Test-Path $installedEnv)) { throw "Default .env was not installed." }
-          $envLines = Get-Content $installedEnv
-          if ($envLines -notcontains "STATIC_VOICE_MODEL_PATH=") { throw "Voice model setting is malformed." }
-          if ($envLines -notcontains "STATIC_VOICE_DEVICE=auto") { throw "Voice device setting is missing." }
+          $customConfig = "STATIC_LOG_LEVEL=WARNING"
+          Set-Content -Path $installedEnv -Value $customConfig -Encoding ascii
+
+          # Re-running the installer over an existing install must preserve user configuration.
+          $upgrade = Start-Process -FilePath $installer -ArgumentList $installArgs -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "Upgrade install failed with exit code $($upgrade.ExitCode)." }
+          if ((Get-Content $installedEnv -Raw).Trim() -ne $customConfig) {
+            throw "Upgrade overwrote the existing user configuration."
+          }
+
+          # Verify that the packaged desktop process can start, then stop the smoke-test process.
+          $app = Start-Process -FilePath $exe -WorkingDirectory $installDir -PassThru
+          Start-Sleep -Seconds 5
+          if ($app.HasExited) { throw "STATIC exited during the launch smoke test." }
+          # PyInstaller one-file builds use a parent/child process pair; stop the full tree.
+          $kill = Start-Process -FilePath (Join-Path $env:WINDIR "System32\\taskkill.exe") -ArgumentList @(
+            "/PID", "$($app.Id)", "/T", "/F"
+          ) -Wait -PassThru -WindowStyle Hidden
+          $deadline = (Get-Date).AddSeconds(15)
+          do {
+            Start-Sleep -Milliseconds 500
+            $remaining = Get-CimInstance Win32_Process -Filter "Name='STATIC.exe'" |
+              Where-Object { $_.ExecutablePath -eq $exe }
+          } while ($remaining -and (Get-Date) -lt $deadline)
+          if ($remaining) { throw "STATIC process tree remained active after termination." }
+
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $uninstaller)) { throw "Uninstaller is missing." }
           $uninstallLog = Join-Path $env:RUNNER_TEMP "STATIC-uninstall.log"
@@ -72,11 +96,21 @@ jobs:
           ) -Wait -PassThru
           if ($uninstallProcess.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($uninstallProcess.ExitCode)." }
           Start-Sleep -Seconds 2
-          if (Test-Path (Join-Path $installDir "STATIC.exe")) {
+          if (Test-Path $exe) {
             if (Test-Path $uninstallLog) { Get-Content $uninstallLog | Write-Host }
             throw "Executable remains after uninstall."
           }
           if (!(Test-Path $installedEnv)) { throw "Uninstall unexpectedly removed user configuration." }
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $files = @("dist/STATIC.exe", "dist/STATIC-Setup-0.9.0-x64.exe")
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $lines | Set-Content -Path "dist/SHA256SUMS.txt" -Encoding ascii
+          Get-Content "dist/SHA256SUMS.txt"
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
@@ -85,6 +119,7 @@ jobs:
             dist/STATIC.exe
             dist/STATIC-Setup-0.9.0-x64.exe
             dist/.env.example
+            dist/SHA256SUMS.txt
             dist/STATIC-support/
           if-no-files-found: error
           include-hidden-files: true

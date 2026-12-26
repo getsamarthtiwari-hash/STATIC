@@ -39,3 +39,26 @@ def test_wait_until_ready_does_not_accept_another_process_health(monkeypatch):
     )
 
     assert not _wait_until_ready(StartingServer(), "http://127.0.0.1:8765", timeout_seconds=0)
+
+
+def test_launcher_disables_uvicorn_console_logging_for_windowed_build(monkeypatch):
+    captured = {}
+
+    class FakeServer:
+        def __init__(self, config):
+            self.config = config
+
+    def fake_config(*args, **kwargs):
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr("static_core.launcher.uvicorn.Config", fake_config)
+    monkeypatch.setattr("static_core.launcher.uvicorn.Server", FakeServer)
+
+    from static_core.launcher import _create_server
+
+    server = _create_server()
+
+    assert isinstance(server, FakeServer)
+    assert captured["log_config"] is None
+    assert captured["access_log"] is False

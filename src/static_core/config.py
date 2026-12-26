@@ -60,21 +60,38 @@ class Settings(BaseSettings):
         default_factory=lambda: str(_user_data_dir() / "emergency_stop.flag")
     )
 
+    @field_validator("log_level")
+    @classmethod
+    def validate_log_level(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if normalized not in {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}:
+            raise ValueError("STATIC_LOG_LEVEL must be CRITICAL, ERROR, WARNING, INFO, or DEBUG")
+        return normalized
+
     @field_validator("host")
     @classmethod
     def require_loopback_host(cls, value: str) -> str:
-        if value not in {"127.0.0.1", "localhost", "::1"}:
+        normalized = value.strip().lower()
+        if normalized not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("STATIC currently supports loopback hosts only")
-        return value
+        return normalized
 
     @field_validator("ollama_base_url")
     @classmethod
     def validate_ollama_url(cls, value: str) -> str:
+        if any(character.isspace() or ord(character) < 32 for character in value):
+            raise ValueError("OLLAMA_BASE_URL must not contain whitespace or control characters")
         parsed = urlsplit(value)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("OLLAMA_BASE_URL must be an absolute HTTP(S) URL")
+        try:
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError("OLLAMA_BASE_URL contains an invalid port") from exc
         if parsed.username or parsed.password:
             raise ValueError("Credentials must not be embedded in OLLAMA_BASE_URL")
+        if parsed.query or parsed.fragment:
+            raise ValueError("OLLAMA_BASE_URL must not contain a query or fragment")
         hostname = parsed.hostname.lower()
         if hostname != "localhost":
             try:

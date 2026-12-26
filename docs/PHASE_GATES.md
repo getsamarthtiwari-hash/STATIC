@@ -41,3 +41,14 @@ A phase is accepted only when implementation, documentation, automated tests, an
 | Increment | Scope | Acceptance gate |
 |---|---|---|
 | E.1 | New chat, text reply regeneration, transcript export and keyboard shortcuts | Confirmation before clearing a non-empty transcript; no deletion of saved conversations; regenerate only text turns and preserve previous answer on failure; export only to a user-selected local path |
+
+
+## Stage F — Production readiness
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| F.1 | Configuration hardening | Reject non-loopback API/Ollama endpoints, malformed ports, URL credentials/query/fragments, and unknown log levels; cover with tests |
+| F.2 | Dependency hygiene | CI audits the resolved third-party dependency set for known vulnerabilities; known vulnerable versions are upgraded and failures block the security job |
+| F.3 | Operational and release readiness | Document safe defaults, recovery boundaries, installer lifecycle, unsigned-artifact warning, and a target-device acceptance checklist; no unsupported production claims |
+
+Stage F engineering acceptance does not equal release approval. Before daily use, complete the target Windows checklist in [Stage F](STAGE_F.md). Network exposure, encrypted-at-rest storage, code signing, reproducible dependency locking, and automatic update delivery remain future work.
