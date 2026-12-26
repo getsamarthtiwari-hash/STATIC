@@ -16,6 +16,7 @@ class VisibleWindow:
     handle: int
     title: str
     is_foreground: bool
+    process_id: int
 
 
 def enumerate_visible_windows(*, limit: int = 100) -> list[VisibleWindow]:
@@ -43,6 +44,8 @@ def enumerate_visible_windows(*, limit: int = 100) -> list[VisibleWindow]:
     user32.GetWindowTextW.restype = ctypes.c_int
     user32.GetForegroundWindow.argtypes = []
     user32.GetForegroundWindow.restype = hwnd_type
+    user32.GetWindowThreadProcessId.argtypes = [hwnd_type, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
 
     foreground = user32.GetForegroundWindow()
     foreground_value = int(getattr(foreground, "value", foreground) or 0)
@@ -62,11 +65,14 @@ def enumerate_visible_windows(*, limit: int = 100) -> list[VisibleWindow]:
             character if ord(character) >= 32 else " " for character in buffer.value
         ).strip()
         if title:
+            process_id = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process_id))
             windows.append(
                 VisibleWindow(
                     handle=int(getattr(hwnd, "value", hwnd) or 0),
                     title=title[:240],
                     is_foreground=int(getattr(hwnd, "value", hwnd) or 0) == foreground_value,
+                    process_id=int(process_id.value),
                 )
             )
         return True
@@ -79,7 +85,7 @@ def enumerate_visible_windows(*, limit: int = 100) -> list[VisibleWindow]:
     return windows
 
 
-def focus_visible_window(handle: int) -> None:
+def focus_visible_window(handle: int, expected_process_id: int) -> None:
     """Bring one previously selected visible window to the foreground."""
     if sys.platform != "win32":
         raise WindowControlError("Window focusing is available only on Windows.")
@@ -96,9 +102,15 @@ def focus_visible_window(handle: int) -> None:
     user32.IsWindowVisible.restype = wintypes.BOOL
     user32.SetForegroundWindow.argtypes = [hwnd_type]
     user32.SetForegroundWindow.restype = wintypes.BOOL
+    user32.GetWindowThreadProcessId.argtypes = [hwnd_type, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
 
     hwnd = hwnd_type(handle)
     if not user32.IsWindow(hwnd) or not user32.IsWindowVisible(hwnd):
         raise WindowControlError("The selected window is no longer visible.")
+    process_id = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process_id))
+    if int(process_id.value) != expected_process_id:
+        raise WindowControlError("The selected window identity changed; refresh the list.")
     if not user32.SetForegroundWindow(hwnd):
         raise WindowControlError("Windows did not allow STATIC to focus that window.")
