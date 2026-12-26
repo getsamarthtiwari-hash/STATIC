@@ -146,9 +146,7 @@ class DesktopController:
             )
         return results
 
-    def preview_focus(
-        self, window_token: str, *, now: datetime | None = None
-    ) -> dict[str, object]:
+    def preview_focus(self, window_token: str, *, now: datetime | None = None) -> dict[str, object]:
         """Create a short-lived, single-use preview to focus a listed window."""
         if not self.enabled or self._stopped:
             raise DesktopError("Desktop actions are unavailable or stopped.")
