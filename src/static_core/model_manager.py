@@ -36,19 +36,30 @@ class ModelManager:
             raise ProviderError("The local model service returned invalid model metadata.") from exc
 
     async def capability_profile(self, name: str) -> ModelCapabilityProfile:
-        """Build a conservative profile from Ollama's metadata for an installed model.
+        """Build a conservative profile for one exact installed model."""
+        if not name or len(name) > 200:
+            raise ValueError("A valid installed model name is required.")
+        installed = await self.list_models()
+        if name not in {model.name for model in installed}:
+            raise ValueError("That model is not installed in the local Ollama instance.")
+        return await self._profile_for_installed(name)
+
+    async def capability_profiles(self) -> list[ModelCapabilityProfile]:
+        """Inspect all installed models after fetching the installed list only once."""
+        installed = await self.list_models()
+        return [
+            await self._profile_for_installed(model.name)
+            for model in installed
+        ]
+
+    async def _profile_for_installed(self, name: str) -> ModelCapabilityProfile:
+        """Build a profile from provider metadata after the caller verified installation.
 
         Ollama-reported capabilities are advisory declarations, not runtime proof.
         Context length is accepted only from positive integer model_info entries.
         VRAM and structured-output support remain unknown unless STATIC later gains
         a reliable, independently validated source for those properties.
         """
-        if not name or len(name) > 200:
-            raise ValueError("A valid installed model name is required.")
-        installed = await self.list_models()
-        if name not in {model.name for model in installed}:
-            raise ValueError("That model is not installed in the local Ollama instance.")
-
         raw = await self._provider.show_model(name)
         capabilities = raw.get("capabilities", [])
         if not isinstance(capabilities, list) or any(
