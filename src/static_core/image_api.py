@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,7 +28,9 @@ async def normalize_uploaded_image(payload: ImageIntakeInput) -> dict[str, objec
     try:
         raw = base64.b64decode(payload.image_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise HTTPException(status_code=422, detail="The image payload is not valid base64.") from exc
+        raise HTTPException(
+            status_code=422, detail="The image payload is not valid base64."
+        ) from exc
     if len(raw) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="The image exceeds the 10 MiB intake limit.")
     try:
