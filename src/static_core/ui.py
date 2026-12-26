@@ -18,9 +18,28 @@ from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
 from static_core.screenshot_capture import ScreenshotCaptureError, capture_primary_screen
 
 
+def split_speech_text(text: str, max_chars: int = 4000) -> list[str]:
+    """Split long local speech into bounded chunks without dropping words."""
+    if max_chars < 1:
+        raise ValueError("Speech chunk size must be positive.")
+    remaining = text.strip()
+    chunks: list[str] = []
+    while remaining:
+        if len(remaining) <= max_chars:
+            chunks.append(remaining)
+            break
+        boundary = remaining.rfind(" ", 0, max_chars + 1)
+        if boundary < max_chars // 2:
+            boundary = max_chars
+        chunks.append(remaining[:boundary].strip())
+        remaining = remaining[boundary:].lstrip()
+    return chunks
+
+
 class StaticClient:
     def __init__(self, base_url: str = "http://127.0.0.1:8765") -> None:
         self.base_url = base_url.rstrip("/")
+        self._speech_stop_event = threading.Event()
 
     def request(
         self,
@@ -47,18 +66,39 @@ class StaticClient:
                 detail = str(exc)
             raise RuntimeError(f"STATIC API {exc.code}: {detail}") from exc
 
+    def prepare_speech(self) -> None:
+        """Arm one new user-authorized local speech playback operation."""
+        self._speech_stop_event.clear()
+
     def speak(self, text: str) -> bool:
-        request = Request(
-            self.base_url + "/v1/voice/speak",
-            data=json.dumps({"text": text}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(request, timeout=30) as response:
-            audio = response.read()
         import winsound
 
-        winsound.PlaySound(audio, winsound.SND_MEMORY)
+        for chunk in split_speech_text(text):
+            if self._speech_stop_event.is_set():
+                return False
+            request = Request(
+                self.base_url + "/v1/voice/speak",
+                data=json.dumps({"text": chunk}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(request, timeout=30) as response:
+                audio = response.read()
+            if self._speech_stop_event.is_set():
+                return False
+            winsound.PlaySound(audio, winsound.SND_MEMORY)
+        return not self._speech_stop_event.is_set()
+
+    def stop_speaking(self) -> bool:
+        self._speech_stop_event.set()
+        try:
+            import winsound
+        except ImportError:
+            return False
+        try:
+            winsound.PlaySound(None, 0)
+        except RuntimeError:
+            return False
         return True
 
 
@@ -93,6 +133,8 @@ class StaticDesktopApp:
         self.desktop_enabled = False
         self.voice_input_available = False
         self.voice_output_available = False
+        self.auto_speak_replies = tk.BooleanVar(value=False)
+        self.speech_active = False
         self.models_available = False
         self.saved_conversations: list[dict[str, str]] = []
         self.conversation_window: tk.Toplevel | None = None
@@ -282,6 +324,16 @@ class StaticDesktopApp:
             font=("Segoe UI", 9),
         ).pack(side=tk.LEFT, padx=(10, 0))
         self.voice_state = tk.StringVar(value="Voice idle")
+        self.auto_speak_checkbox = ttk.Checkbutton(
+            voice_row,
+            text="Speak replies automatically",
+            variable=self.auto_speak_replies,
+        )
+        self.auto_speak_checkbox.pack(side=tk.LEFT, padx=(12, 0))
+        self.stop_speech_button = ttk.Button(
+            voice_row, text="Stop speech", command=self.stop_speaking, state=tk.DISABLED
+        )
+        self.stop_speech_button.pack(side=tk.RIGHT, padx=(8, 0))
         ttk.Label(voice_row, textvariable=self.voice_state, style="Subtle.TLabel").pack(
             side=tk.RIGHT
         )
@@ -439,6 +491,10 @@ class StaticDesktopApp:
         if self.voice_output_available and not self.safety_stopped:
             voice_output_state = tk.NORMAL
         self.speak_button.configure(state=voice_output_state)
+        self.auto_speak_checkbox.configure(state=voice_output_state)
+        self.stop_speech_button.configure(
+            state=(tk.NORMAL if self.speech_active and not self.safety_stopped else tk.DISABLED)
+        )
         microphone_state = tk.DISABLED
         if self.voice_input_available and not self.safety_stopped:
             microphone_state = tk.NORMAL
@@ -466,6 +522,8 @@ class StaticDesktopApp:
     def _apply_safety_state(self, stopped: bool) -> None:
         self.safety_stopped = stopped
         if stopped:
+            if self.speech_active:
+                self.stop_speaking()
             self._close_screenshot_preview()
             self._close_document_preview()
             self.document_extract_pending = False
@@ -665,6 +723,30 @@ class StaticDesktopApp:
         self._append("Research", f"Searching for: {query}")
         self._background("research", lambda: self.client.request("/v1/research", {"query": query}))
 
+    def _start_speech(self, text: str) -> None:
+        if self.safety_stopped or not self.voice_output_available or self.speech_active:
+            return
+        if not text.strip():
+            return
+        prepare = getattr(self.client, "prepare_speech", None)
+        if prepare is not None:
+            prepare()
+        self.speech_active = True
+        self._sync_controls()
+        self._background("speak", lambda: self.client.speak(text))
+
+    def _maybe_speak_reply(self, text: str) -> None:
+        if self.auto_speak_replies.get():
+            self._start_speech(text)
+
+    def stop_speaking(self) -> None:
+        if not self.speech_active:
+            return
+        stop = getattr(self.client, "stop_speaking", None)
+        if stop is not None:
+            stop()
+        self.status.set("Stopping local speech playback…")
+
     def speak_last(self) -> None:
         if self.safety_stopped:
             return
@@ -679,7 +761,7 @@ class StaticDesktopApp:
         if not text:
             self._append("STATIC", "There is no assistant response to speak yet.")
             return
-        self._background("speak", lambda: self.client.speak(text))
+        self._start_speech(text)
 
     def begin_push_to_talk(self, _event=None):
         if self.safety_stopped or self._ptt_held:
@@ -1029,6 +1111,8 @@ class StaticDesktopApp:
         self._background("emergency", lambda: self.client.request("/v1/system/emergency-stop", {}))
 
     def close(self) -> None:
+        if self.speech_active:
+            self.stop_speaking()
         self._close_screenshot_preview()
         self._close_document_preview()
         self._ptt_held = False
@@ -1287,6 +1371,7 @@ class StaticDesktopApp:
                     self.busy = False
                     self._sync_controls()
                     self.cancel_button.configure(state=tk.DISABLED)
+                    self._maybe_speak_reply(answer)
             elif kind.startswith("chat:") and kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1].split("_", 1)[0])
                 if generation == self.generation:
@@ -1299,7 +1384,11 @@ class StaticDesktopApp:
             elif kind == "research":
                 self._append("Research", self._format_research(value)[:12000])
             elif kind == "speak":
-                self.status.set("Local speech playback finished")
+                self.speech_active = False
+                self._sync_controls()
+                self.status.set(
+                    "Local speech playback finished" if value else "Local speech playback stopped"
+                )
             elif kind == "models_error":
                 self.models_available = False
                 self._sync_controls()
@@ -1308,11 +1397,16 @@ class StaticDesktopApp:
                 self.desktop_enabled = False
                 self._sync_controls()
             elif kind == "voice_status_error":
+                if self.speech_active:
+                    self.stop_speaking()
                 self.voice_input_available = False
                 self.voice_output_available = False
                 self.voice_state.set("Voice unavailable")
                 self._sync_controls()
             elif kind.endswith("_error"):
+                if kind == "speak_error":
+                    self.speech_active = False
+                    self._sync_controls()
                 if kind.startswith("voice_"):
                     self.voice_state.set("Voice unavailable")
                 self._append("STATIC", f"{kind}: {value}")
