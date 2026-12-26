@@ -67,6 +67,10 @@ def make_app(prompt=""):
     app.voice_output_available = False
     app.auto_speak_replies = DummyVar(False)
     app.speech_active = False
+    app._ptt_held = False
+    app._capture = None
+    app._voice_session_id = None
+    app.mic_button = DummyWidget()
     app.events = queue.Queue()
     app.client = DummyWidget()
     app.requests = []
@@ -369,3 +373,44 @@ def test_stop_speech_requests_local_playback_cancellation():
 
     assert stopped == [True]
     assert app.speech_active is True
+
+
+def test_push_to_talk_release_anywhere_finishes_active_capture():
+    app = make_app()
+    app._ptt_held = True
+    finished = []
+    app.end_push_to_talk = lambda: finished.append(True)
+
+    StaticDesktopApp._release_push_to_talk_anywhere(app)
+
+    assert finished == [True]
+
+
+def test_push_to_talk_release_anywhere_is_noop_when_not_held():
+    app = make_app()
+    finished = []
+    app.end_push_to_talk = lambda: finished.append(True)
+
+    StaticDesktopApp._release_push_to_talk_anywhere(app)
+
+    assert finished == []
+
+
+def test_escape_cancels_active_voice_capture_and_session():
+    app = make_app()
+    app._ptt_held = True
+
+    result = StaticDesktopApp.cancel_push_to_talk(app)
+
+    assert result == "break"
+    assert ("discard_voice",) in app.calls
+    assert app.status.value == "Voice capture cancelled"
+
+
+def test_escape_without_active_voice_is_safe_noop():
+    app = make_app()
+
+    result = StaticDesktopApp.cancel_push_to_talk(app)
+
+    assert result == "break"
+    assert ("discard_voice",) not in app.calls
