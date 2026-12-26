@@ -1,5 +1,7 @@
 """Ollama HTTP adapter. Tool calling is deliberately not exposed."""
 
+import base64
+
 import httpx
 
 from static_core.config import Settings
@@ -91,6 +93,7 @@ class OllamaProvider:
         except (KeyError, TypeError, ValueError) as exc:
             raise ProviderError("The local model service returned an unexpected response.") from exc
         return ChatResult(content=content, model=returned_model, provider="ollama")
+
     async def chat_with_image(
         self,
         messages: list[ChatMessage],
@@ -99,8 +102,6 @@ class OllamaProvider:
         model: str | None = None,
     ) -> ChatResult:
         """Send one normalized image to the selected local Ollama vision model."""
-        import base64
-
         if not messages or messages[-1].role != "user":
             raise ProviderError("An image must be attached to the latest user message.")
         if not image_data:
