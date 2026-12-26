@@ -36,6 +36,30 @@ def split_speech_text(text: str, max_chars: int = 4000) -> list[str]:
     return chunks
 
 
+def can_regenerate_reply(
+    history: list[dict[str, str]], *, last_turn_had_image: bool = False
+) -> bool:
+    """Return whether the current text-only conversation has a reply to regenerate."""
+    return (
+        not last_turn_had_image
+        and len(history) >= 2
+        and history[-1].get("role") == "assistant"
+        and history[-2].get("role") == "user"
+    )
+
+
+def format_chat_export(history: list[dict[str, str]]) -> str:
+    """Format the current in-memory conversation as a portable Markdown transcript."""
+    labels = {"user": "You", "assistant": "STATIC"}
+    sections = ["# STATIC conversation", ""]
+    for item in history:
+        role = labels.get(item.get("role", ""), "Message")
+        content = str(item.get("content", "")).strip()
+        if content:
+            sections.extend([f"## {role}", "", content, ""])
+    return "\n".join(sections).rstrip() + "\n"
+
+
 class StaticClient:
     def __init__(self, base_url: str = "http://127.0.0.1:8765") -> None:
         self.base_url = base_url.rstrip("/")
@@ -112,6 +136,8 @@ class StaticDesktopApp:
         self.client = client or StaticClient()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.history: list[dict[str, str]] = []
+        self.last_turn_had_image = False
+        self.regenerating = False
         self.attached_image_base64: str | None = None
         self.attached_image_name: str | None = None
         self.attached_document_text: str | None = None
@@ -335,6 +361,9 @@ class StaticDesktopApp:
         self.mic_button.bind("<ButtonRelease-1>", self.end_push_to_talk)
         self.root.bind_all("<ButtonRelease-1>", self._release_push_to_talk_anywhere, add="+")
         self.root.bind("<Escape>", self.cancel_push_to_talk)
+        self.root.bind("<Control-n>", self._shortcut_new_conversation)
+        self.root.bind("<Control-r>", self._shortcut_regenerate)
+        self.root.bind("<Control-e>", self._shortcut_export_chat)
         ttk.Label(
             voice_row,
             text=(
@@ -362,6 +391,16 @@ class StaticDesktopApp:
         footer = ttk.Frame(shell)
         footer.pack(fill=tk.X, pady=(16, 0))
         ttk.Button(footer, text="Refresh", command=self.refresh).pack(side=tk.LEFT)
+        self.new_chat_button = ttk.Button(footer, text="New chat", command=self.new_conversation)
+        self.new_chat_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.regenerate_button = ttk.Button(
+            footer, text="Regenerate reply", command=self.regenerate_last_reply
+        )
+        self.regenerate_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.export_chat_button = ttk.Button(
+            footer, text="Export chat", command=self.export_current_chat
+        )
+        self.export_chat_button.pack(side=tk.LEFT, padx=(8, 0))
         self.speak_button = ttk.Button(footer, text="Speak last reply", command=self.speak_last)
         self.speak_button.pack(side=tk.LEFT, padx=(8, 0))
         ttk.Button(footer, text="Activity", command=self.show_activity).pack(
@@ -458,6 +497,30 @@ class StaticDesktopApp:
         self._background("windows_status", lambda: self.client.request("/v1/windows/status"))
 
     def _sync_controls(self) -> None:
+        if hasattr(self, "new_chat_button"):
+            self.new_chat_button.configure(
+                state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+            )
+        if hasattr(self, "regenerate_button"):
+            self.regenerate_button.configure(
+                state=(
+                    tk.NORMAL
+                    if not self.safety_stopped
+                    and not self.busy
+                    and can_regenerate_reply(
+                        self.history, last_turn_had_image=self.last_turn_had_image
+                    )
+                    else tk.DISABLED
+                )
+            )
+        if hasattr(self, "export_chat_button"):
+            self.export_chat_button.configure(
+                state=(
+                    tk.NORMAL
+                    if self.history and not self.safety_stopped
+                    else tk.DISABLED
+                )
+            )
         self.send_button.configure(
             state=(
                 tk.DISABLED
@@ -1465,6 +1528,7 @@ class StaticDesktopApp:
             prompt += attachment
         self.entry.delete(0, tk.END)
         self.history.append({"role": "user", "content": prompt})
+        self.regenerating = False
         self._append("You", prompt)
         self.busy = True
         self.generation += 1
@@ -1475,6 +1539,7 @@ class StaticDesktopApp:
         session_id = self.session_id
         persist = bool(self.persist_memory.get())
         image_base64 = getattr(self, "attached_image_base64", None)
+        self.last_turn_had_image = image_base64 is not None
         self.attached_image_base64 = None
         self.attached_image_name = None
         self.attached_document_text = None
@@ -1498,9 +1563,90 @@ class StaticDesktopApp:
 
         self._background(f"chat:{generation}", operation)
 
+    def _shortcut_new_conversation(self, _event=None):
+        self.new_conversation()
+        return "break"
+
+    def _shortcut_regenerate(self, _event=None):
+        self.regenerate_last_reply()
+        return "break"
+
+    def _shortcut_export_chat(self, _event=None):
+        self.export_current_chat()
+        return "break"
+
+    def new_conversation(self) -> None:
+        if self.safety_stopped or self.busy:
+            return
+        if self.history and not messagebox.askyesno(
+            "Start a new conversation",
+            "Clear the current on-screen conversation? Saved conversations remain in local memory.",
+            parent=self.root,
+        ):
+            return
+        self.history = []
+        self.session_id = None
+        self.last_turn_had_image = False
+        self.regenerating = False
+        self.chat.configure(state=tk.NORMAL)
+        self.chat.delete("1.0", tk.END)
+        self.chat.configure(state=tk.DISABLED)
+        self._append(
+            "STATIC",
+            "New conversation ready. Nothing is saved unless you explicitly enable local saving.",
+        )
+        self._sync_controls()
+
+    def regenerate_last_reply(self) -> None:
+        if (
+            self.safety_stopped
+            or self.busy
+            or not can_regenerate_reply(
+                self.history, last_turn_had_image=self.last_turn_had_image
+            )
+        ):
+            return
+        messages = list(self.history[:-1])
+        self.busy = True
+        self.regenerating = True
+        self.generation += 1
+        generation = self.generation
+        session_id = self.session_id
+        persist = bool(self.persist_memory.get())
+        self._append("Activity", "Regenerating the last text reply…")
+        self.cancel_button.configure(state=tk.NORMAL)
+        self._sync_controls()
+        self._background(
+            f"chat:{generation}",
+            lambda: self.client.request(
+                "/v1/assistant/respond",
+                {"messages": messages, "session_id": session_id, "persist": persist},
+            ),
+        )
+
+    def export_current_chat(self) -> None:
+        if self.safety_stopped or not self.history:
+            return
+        destination = filedialog.asksaveasfilename(
+            title="Export current STATIC conversation",
+            defaultextension=".md",
+            filetypes=(("Markdown files", "*.md"), ("Text files", "*.txt")),
+        )
+        if not destination:
+            return
+        try:
+            Path(destination).write_text(format_chat_export(self.history), encoding="utf-8")
+        except OSError as exc:
+            messagebox.showerror(
+                "Export failed", f"Could not save the conversation: {exc}", parent=self.root
+            )
+            return
+        self._append("Activity", f"Current conversation exported to {destination}")
+
     def cancel_display(self) -> None:
         self.generation += 1
         self.busy = False
+        self.regenerating = False
         if self.history and self.history[-1]["role"] == "user":
             self.history.pop()
         self._sync_controls()
@@ -1660,6 +1806,8 @@ class StaticDesktopApp:
             elif kind == "conversation_loaded":
                 self.session_id = value["session_id"]
                 self.history = list(value.get("messages", []))
+                self.last_turn_had_image = False
+                self.regenerating = False
                 self.chat.configure(state=tk.NORMAL)
                 self.chat.delete("1.0", tk.END)
                 self.chat.configure(state=tk.DISABLED)
@@ -1845,6 +1993,9 @@ class StaticDesktopApp:
                 if generation == self.generation:
                     answer = value.get("content", "")
                     self.session_id = value.get("session_id") or self.session_id
+                    if self.regenerating and self.history and self.history[-1]["role"] == "assistant":
+                        self.history.pop()
+                    self.regenerating = False
                     self.history.append({"role": "assistant", "content": answer})
                     self._append("STATIC", answer)
                     if value.get("image"):
@@ -1874,6 +2025,7 @@ class StaticDesktopApp:
                 generation = int(kind.split(":", 1)[1].split("_", 1)[0])
                 if generation == self.generation:
                     self._append("STATIC", f"Request failed: {value}")
+                    self.regenerating = False
                     if self.history and self.history[-1]["role"] == "user":
                         self.history.pop()
                     self.busy = False
