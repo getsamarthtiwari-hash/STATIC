@@ -266,10 +266,10 @@ def test_screenshot_is_attached_only_after_review_and_discarded_by_emergency_sto
 
     assert app.attached_image_base64 == base64.b64encode(capture.data).decode("ascii")
     assert app.attached_image_name == "screenshot.jpg"
-    assert app.image_label.value == "Attached: screenshot.jpg"
+    assert app.image_label.options["text"] == "Attached: screenshot.jpg"
 
     app._apply_safety_state(True)
 
     assert app.attached_image_base64 is None
     assert app.attached_image_name is None
-    assert app.image_label.value == "No image attached"
+    assert app.image_label.options["text"] == "No image attached"
