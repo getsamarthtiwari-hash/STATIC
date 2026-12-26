@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from static_core.agents import AgentOutput, AgentRequest, SpecialistAgent
+from static_core.agents import AgentContext, AgentOutput, AgentRequest, SpecialistAgent
 from static_core.task_store import TaskStoreError
 
 
@@ -45,7 +45,7 @@ class TaskStep(BaseModel):
     agent: str = Field(min_length=1, max_length=48, pattern=r"^[a-z_]+$")
     query: str = Field(min_length=2, max_length=1000)
     max_results: int = Field(default=5, ge=1, le=10)
-    depends_on: list[str] = Field(default_factory=list, max_length=11)
+    depends_on: list[str] = Field(default_factory=list, max_length=5)
     requires_approval: bool = False
 
     @model_validator(mode="after")
@@ -174,6 +174,52 @@ class TaskEngine:
             )
         return record.model_copy(deep=True)
 
+    def preview_context(self, task_id: UUID, step_id: str) -> list[AgentContext]:
+        """Return the exact bounded dependency context without running the specialist."""
+        record = self._require(task_id)
+        step_record = self._step(record, step_id)
+        return self._dependency_context(record, step_record.step)
+
+    @staticmethod
+    def _dependency_context(record: TaskRecord, step: TaskStep) -> list[AgentContext]:
+        """Build context only from the step's explicitly declared completed dependencies."""
+        if not step.depends_on:
+            return []
+        by_id = {item.step.step_id: item for item in record.steps}
+        context: list[AgentContext] = []
+        for dependency_id in step.depends_on:
+            dependency = by_id.get(dependency_id)
+            if (
+                dependency is None
+                or dependency.status is not StepStatus.COMPLETED
+                or dependency.output is None
+            ):
+                raise TaskEngineError(
+                    f"Dependency '{dependency_id}' has no completed result; "
+                    "the dependent step cannot run."
+                )
+            output = dependency.output
+            sources = [
+                source.model_copy(
+                    update={
+                        "title": source.title[:200],
+                        "uri": source.uri[:1000],
+                        "snippet": source.snippet[:500],
+                    }
+                )
+                for source in output.sources[:2]
+            ]
+            context.append(
+                AgentContext(
+                    step_id=dependency.step.step_id,
+                    agent=dependency.step.agent,
+                    summary=output.summary[:1000],
+                    proposal=output.proposal[:1000] if output.proposal else None,
+                    sources=sources,
+                )
+            )
+        return context
+
     def list(self, *, limit: int = 50) -> list[TaskRecord]:
         if not 1 <= limit <= 100:
             raise TaskEngineError("Task history limit must be between 1 and 100.")
@@ -220,6 +266,15 @@ class TaskEngine:
                 self._touch(record)
                 self._persist(record)
                 return record.model_copy(deep=True)
+            try:
+                prior_results = self._dependency_context(record, step_record.step)
+            except TaskEngineError as exc:
+                step_record.status = StepStatus.FAILED
+                step_record.error = str(exc)
+                record.status = TaskStatus.FAILED
+                self._touch(record)
+                self._persist(record)
+                return record.model_copy(deep=True)
             step_record.status = StepStatus.RUNNING
             step_record.started_at = datetime.now(UTC)
             step_record.error = None
@@ -230,11 +285,14 @@ class TaskEngine:
                 request = AgentRequest(
                     query=step_record.step.query,
                     max_results=step_record.step.max_results,
+                    prior_results=prior_results,
                 )
                 output = await agent.run(request)
                 if record.status is TaskStatus.CANCELLED:
                     return record.model_copy(deep=True)
-                step_record.output = output
+                step_record.output = output.model_copy(
+                    update={"context_step_ids": [item.step_id for item in prior_results]}
+                )
                 step_record.status = (
                     StepStatus.COMPLETED if output.status == "completed" else StepStatus.FAILED
                 )
