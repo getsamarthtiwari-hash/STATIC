@@ -46,10 +46,10 @@ def normalize_image(data: bytes) -> NormalizedImage:
                 image_format = probe.format
                 width, height = probe.size
                 frames = getattr(probe, "n_frames", 1)
-                if image_format not in SUPPORTED_FORMATS:
-                    raise ImageIntakeError("Only JPEG, PNG, and WebP images are supported.")
                 if frames != 1:
                     raise ImageIntakeError("Animated or multi-frame images are not supported.")
+                if image_format not in SUPPORTED_FORMATS:
+                    raise ImageIntakeError("Only JPEG, PNG, and WebP images are supported.")
                 if width < 1 or height < 1:
                     raise ImageIntakeError("The image dimensions are invalid.")
                 if width > MAX_IMAGE_WIDTH or height > MAX_IMAGE_HEIGHT:
