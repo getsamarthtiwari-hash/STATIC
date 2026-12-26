@@ -9,10 +9,13 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
+
+from PIL import Image, ImageTk
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from static_core.audio_capture import AudioCaptureError, MicrophoneCapture
+from static_core.screenshot_capture import ScreenshotCaptureError, capture_primary_screen
 
 
 class StaticClient:
@@ -71,6 +74,8 @@ class StaticDesktopApp:
         self.history: list[dict[str, str]] = []
         self.attached_image_base64: str | None = None
         self.attached_image_name: str | None = None
+        self.screenshot_preview_window: tk.Toplevel | None = None
+        self.screenshot_preview_photo: ImageTk.PhotoImage | None = None
         self.session_id: str | None = None
         self.persist_memory = tk.BooleanVar(value=False)
         self.model_var = tk.StringVar()
@@ -229,6 +234,10 @@ class StaticDesktopApp:
         self.entry.bind("<Return>", lambda _event: self.send())
         self.attach_button = ttk.Button(composer, text="Attach image", command=self.attach_image)
         self.attach_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.capture_button = ttk.Button(
+            composer, text="Capture screen", command=self.capture_screenshot
+        )
+        self.capture_button.pack(side=tk.LEFT, padx=(8, 0))
         self.image_label = ttk.Label(composer, text="No image attached", style="Subtle.TLabel")
         self.image_label.pack(side=tk.LEFT, padx=(8, 0))
         self.send_button = ttk.Button(
@@ -369,6 +378,11 @@ class StaticDesktopApp:
             attach_button.configure(
                 state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
             )
+        capture_button = getattr(self, "capture_button", None)
+        if capture_button is not None:
+            capture_button.configure(
+                state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+            )
         self.research_button.configure(
             state=tk.NORMAL if self.research_enabled and not self.safety_stopped else tk.DISABLED
         )
@@ -406,6 +420,7 @@ class StaticDesktopApp:
     def _apply_safety_state(self, stopped: bool) -> None:
         self.safety_stopped = stopped
         if stopped:
+            self._close_screenshot_preview()
             self.attached_image_base64 = None
             self.attached_image_name = None
             image_label = getattr(self, "image_label", None)
@@ -689,6 +704,69 @@ class StaticDesktopApp:
         self.attached_image_name = image_path.name
         self.image_label.configure(text=f"Attached: {image_path.name[:32]}")
 
+
+    def capture_screenshot(self) -> None:
+        """Capture the primary display only after an explicit user action."""
+        if self.safety_stopped or self.busy:
+            return
+        try:
+            capture = capture_primary_screen()
+        except ScreenshotCaptureError as exc:
+            messagebox.showerror("Screenshot unavailable", str(exc), parent=self.root)
+            return
+
+        window = tk.Toplevel(self.root)
+        self.screenshot_preview_window = window
+        window.title("Review screenshot")
+        window.transient(self.root)
+        window.resizable(False, False)
+
+        preview = capture.preview.copy()
+        preview.thumbnail((760, 440), Image.Resampling.LANCZOS)
+        photo = ImageTk.PhotoImage(preview)
+        self.screenshot_preview_photo = photo
+        ttk.Label(
+            window,
+            text=(
+                f"Primary display • {capture.width} × {capture.height} pixels\n"
+                "Preview only. Nothing is sent until you attach it and press Send."
+            ),
+            justify=tk.CENTER,
+        ).pack(padx=14, pady=(14, 8))
+        ttk.Label(window, image=photo).pack(padx=14, pady=6)
+
+        buttons = ttk.Frame(window)
+        buttons.pack(fill=tk.X, padx=14, pady=(8, 14))
+
+        def attach_capture() -> None:
+            if self.safety_stopped or self.busy:
+                self._close_screenshot_preview()
+                return
+            self.attached_image_base64 = base64.b64encode(capture.data).decode("ascii")
+            self.attached_image_name = "screenshot.jpg"
+            self.image_label.configure(text="Attached: screenshot.jpg")
+            self._append("Vision", "Screenshot attached. Send a question to analyze it locally.")
+            self._close_screenshot_preview()
+
+        ttk.Button(buttons, text="Attach screenshot", command=attach_capture).pack(
+            side=tk.RIGHT, padx=(8, 0)
+        )
+        ttk.Button(
+            buttons, text="Cancel", command=self._close_screenshot_preview
+        ).pack(side=tk.RIGHT)
+        window.protocol("WM_DELETE_WINDOW", self._close_screenshot_preview)
+
+    def _close_screenshot_preview(self) -> None:
+        window = getattr(self, "screenshot_preview_window", None)
+        self.screenshot_preview_window = None
+        self.screenshot_preview_photo = None
+        if window is not None:
+            try:
+                if window.winfo_exists():
+                    window.destroy()
+            except tk.TclError:
+                pass
+
     def send(self) -> None:
         prompt = self.entry.get().strip()
         if not prompt or self.busy or self.safety_stopped:
@@ -745,6 +823,7 @@ class StaticDesktopApp:
         self._background("emergency", lambda: self.client.request("/v1/system/emergency-stop", {}))
 
     def close(self) -> None:
+        self._close_screenshot_preview()
         self._ptt_held = False
         if self._capture is not None:
             try:
