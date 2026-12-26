@@ -146,6 +146,7 @@ class StaticDesktopApp:
         self.task_records: list[dict] = []
         self.task_plan_payload: dict | None = None
         self.task_history_enabled = False
+        self.task_history_label: ttk.Label | None = None
         self.conversation_window: tk.Toplevel | None = None
         self.conversation_listbox: tk.Listbox | None = None
         self._ptt_held = False
@@ -599,7 +600,9 @@ class StaticDesktopApp:
             text=(
                 "Task history is stored locally and survives restarts."
                 if self.task_history_enabled
-                else "Task history is in memory only; enable STATIC_TASK_HISTORY_ENABLED to persist it."
+                else (
+                    "Task history is in memory only; enable STATIC_TASK_HISTORY_ENABLED to persist it."
+                )
             ),
             style="Subtle.TLabel",
         )
@@ -692,6 +695,7 @@ class StaticDesktopApp:
         self.task_plan_preview = None
         self.task_goal_entry = None
         self.task_create_button = None
+        self.task_history_label = None
         self.task_plan_payload = None
         if window is not None:
             try:
@@ -1410,7 +1414,9 @@ class StaticDesktopApp:
                         text=(
                             "Task history is stored locally and survives restarts."
                             if self.task_history_enabled
-                            else "Task history is in memory only; enable STATIC_TASK_HISTORY_ENABLED to persist it."
+                            else (
+                                "Task history is in memory only; enable STATIC_TASK_HISTORY_ENABLED to persist it."
+                            )
                         )
                     )
                 if not self.safety_stopped:
