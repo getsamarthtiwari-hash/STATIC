@@ -56,7 +56,8 @@ async def test_agent_directory_is_explicit_about_disabled_features(
     response = await client.get("/v1/agents")
     assert response.status_code == 200
     assert response.json()["available"] == []
-    assert {"planning", "coding", "computer_assistance"} <= set(response.json()["task_agents"])
+    assert {"planning", "coding", "computer_assistance", "research_synthesis"}
+        <= set(response.json()["task_agents"])
 
 
 @pytest.mark.asyncio
