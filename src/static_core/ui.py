@@ -96,7 +96,10 @@ class StaticClient:
             import winsound
         except ImportError:
             return False
-        winsound.PlaySound(None, winsound.SND_PURGE)
+        try:
+            winsound.PlaySound(None, 0)
+        except RuntimeError:
+            return False
         return True
 
 
