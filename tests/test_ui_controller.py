@@ -236,7 +236,7 @@ def test_send_uses_local_vision_endpoint_when_image_is_attached():
 
     assert app.history == [{"role": "user", "content": "Describe this picture"}]
     assert app.attached_image_base64 is None
-    kind, operation = app.calls[0]
+    kind, operation = app.calls[-1]
     assert kind == "chat:1"
     operation()
     assert app.requests[0][0] == "/v1/vision/chat"
