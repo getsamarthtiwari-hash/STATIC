@@ -510,7 +510,8 @@ async def test_task_plan_endpoint_returns_preview_without_creating_or_running_ta
     assert response.json()["plan"]["title"] == "Preview only"
     assert response.json()["execution_started"] is False
     assert response.json()["persisted"] is False
-    assert await client.get("/v1/tasks").json() == []
+    tasks = await client.get("/v1/tasks")
+    assert tasks.json() == []
 
 
 @pytest.mark.asyncio
