@@ -83,7 +83,7 @@ class SQLiteTaskStore:
         from static_core.task_engine import TaskRecord
 
         try:
-            with self._lock, self._connect() as connection:
+            with self._lock, closing(self._connect()) as connection, connection:
                 rows = connection.execute(
                     "SELECT payload FROM tasks ORDER BY created_at ASC, task_id ASC LIMIT ?",
                     (limit,),
@@ -94,7 +94,7 @@ class SQLiteTaskStore:
 
     def delete(self, task_id: UUID) -> bool:
         try:
-            with self._lock, self._connect() as connection:
+            with self._lock, closing(self._connect()) as connection, connection:
                 cursor = connection.execute("DELETE FROM tasks WHERE task_id = ?", (str(task_id),))
                 return cursor.rowcount > 0
         except (OSError, sqlite3.Error) as exc:
@@ -102,7 +102,7 @@ class SQLiteTaskStore:
 
     def clear(self) -> int:
         try:
-            with self._lock, self._connect() as connection:
+            with self._lock, closing(self._connect()) as connection, connection:
                 cursor = connection.execute("DELETE FROM tasks")
                 return cursor.rowcount
         except (OSError, sqlite3.Error) as exc:
