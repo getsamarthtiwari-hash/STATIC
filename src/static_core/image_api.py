@@ -2,8 +2,6 @@
 
 import base64
 import binascii
-from typing import Annotated
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
