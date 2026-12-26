@@ -33,7 +33,7 @@ The CI security job installs the application and optional extras, upgrades the r
 - The separate Windows packaging workflow builds the portable executable and per-user installer, then performs a hosted-runner install/uninstall smoke test while checking that user configuration is preserved.
 - Dependency audit checks known vulnerabilities in the resolved third-party dependency environment, with the explicitly documented temporary Pillow advisory exception.
 
-The latest PR #31 Actions attempt could not allocate hosted runners: all three jobs reported runner ID 0 and had no executed steps. This is an infrastructure/startup failure, not a test result. The latest code revision therefore has no passing CI result yet. Re-run CI after hosted runners are available.
+The latest PR #31 Actions attempts could not allocate hosted runners: all three jobs reported runner ID 0 and had no executed steps or logs. This is a pre-execution runner-allocation failure, not a test result; the latest code revision therefore has no passing CI result yet. For this private repository, the owner should check GitHub Actions included compute usage, any spend-stopping budget, payment/billing notices, and the failed job's annotation in GitHub Settings. If billing and usage are clear, provide the run IDs to GitHub Support. Do not weaken CI checks to disguise a runner-allocation failure.
 
 ## Required target-device acceptance (not completed by CI)
 
