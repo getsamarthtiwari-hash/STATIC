@@ -1,7 +1,10 @@
 """Read-only API for conservative, provider-reported model capabilities."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from static_core.model_capabilities import TaskKind, recommend_models
 from static_core.providers.base import ProviderError
 
 router = APIRouter()
@@ -28,5 +31,41 @@ async def model_capabilities(
         "note": (
             "Provider-reported capabilities are declarations, not a runtime guarantee. "
             "VRAM use and structured-output support are not inferred."
+        ),
+    }
+
+
+@router.get("/v1/models/recommendations")
+async def model_recommendations(
+    request: Request,
+    task: Annotated[TaskKind, Query()] = TaskKind.CHAT,
+    local_only: Annotated[bool, Query()] = True,
+    max_vram_gb: Annotated[float | None, Query(ge=0, le=256)] = None,
+) -> dict[str, object]:
+    """Recommend eligible installed models without changing the active selection."""
+    manager = request.app.state.model_manager
+    try:
+        profiles = await manager.capability_profiles()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    recommendations = recommend_models(
+        task,
+        profiles,
+        local_only=local_only,
+        max_vram_gb=max_vram_gb,
+    )
+    return {
+        "task": task.value,
+        "selected_model": manager.selected_model,
+        "selection_changed": False,
+        "local_only": local_only,
+        "max_vram_gb": max_vram_gb,
+        "recommendations": [item.model_dump() for item in recommendations],
+        "note": (
+            "Recommendations are advisory. STATIC has not changed the selected model. "
+            "Unknown VRAM estimates are excluded when a VRAM budget is supplied."
         ),
     }

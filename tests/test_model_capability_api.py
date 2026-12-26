@@ -62,3 +62,73 @@ async def test_model_capabilities_endpoint_reports_provider_unavailable(
     response = await client.get("/v1/models/capabilities", params={"name": "model"})
 
     assert response.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_model_recommendations_are_advisory_and_do_not_change_selection(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profiles = [
+        ModelCapabilityProfile(provider="ollama", model_name="short", context_window_tokens=4096),
+        ModelCapabilityProfile(provider="ollama", model_name="long", context_window_tokens=32768),
+    ]
+
+    async def fake_profiles() -> list[ModelCapabilityProfile]:
+        return profiles
+
+    monkeypatch.setattr(model_manager, "capability_profiles", fake_profiles)
+    selected_before = model_manager.selected_model
+
+    response = await client.get("/v1/models/recommendations", params={"task": "coding"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert [item["model_name"] for item in payload["recommendations"]] == ["long", "short"]
+    assert payload["selected_model"] == selected_before
+    assert payload["selection_changed"] is False
+    assert model_manager.selected_model == selected_before
+
+
+@pytest.mark.asyncio
+async def test_model_recommendations_require_reported_vision_capability(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profiles = [
+        ModelCapabilityProfile(provider="ollama", model_name="text"),
+        ModelCapabilityProfile(provider="ollama", model_name="vision", supports_vision=True),
+    ]
+
+    async def fake_profiles() -> list[ModelCapabilityProfile]:
+        return profiles
+
+    monkeypatch.setattr(model_manager, "capability_profiles", fake_profiles)
+
+    response = await client.get("/v1/models/recommendations", params={"task": "vision"})
+
+    assert response.status_code == 200
+    assert [item["model_name"] for item in response.json()["recommendations"]] == ["vision"]
+
+
+@pytest.mark.asyncio
+async def test_model_recommendations_exclude_unknown_vram_when_budget_is_set(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_profiles() -> list[ModelCapabilityProfile]:
+        return [ModelCapabilityProfile(provider="ollama", model_name="unknown-vram")]
+
+    monkeypatch.setattr(model_manager, "capability_profiles", fake_profiles)
+
+    response = await client.get("/v1/models/recommendations", params={"max_vram_gb": 16})
+
+    assert response.status_code == 200
+    assert response.json()["recommendations"] == []
+    assert "Unknown VRAM estimates are excluded" in response.json()["note"]
+
+
+@pytest.mark.asyncio
+async def test_model_recommendations_reject_invalid_task(
+    client: httpx.AsyncClient,
+) -> None:
+    response = await client.get("/v1/models/recommendations", params={"task": "unknown-task"})
+
+    assert response.status_code == 422
