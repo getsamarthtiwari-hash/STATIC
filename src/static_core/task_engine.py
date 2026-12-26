@@ -166,12 +166,9 @@ class TaskEngine:
 
     async def run(self, task_id: UUID) -> TaskRecord:
         record = self._require(task_id)
-        if record.status in {
-            TaskStatus.RUNNING,
-            TaskStatus.COMPLETED,
-            TaskStatus.FAILED,
-            TaskStatus.CANCELLED,
-        }:
+        if record.status is TaskStatus.RUNNING:
+            raise TaskEngineError("Task is already running.")
+        if record.status in {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
             raise TaskEngineError(f"Task cannot run from state '{record.status.value}'.")
         record.status = TaskStatus.RUNNING
         self._touch(record)
@@ -212,6 +209,8 @@ class TaskEngine:
                     self._touch(record)
                     return record.model_copy(deep=True)
             except Exception:
+                if record.status is TaskStatus.CANCELLED:
+                    return record.model_copy(deep=True)
                 step_record.status = StepStatus.FAILED
                 step_record.error = "Specialist agent failed; internal details were withheld."
                 record.status = TaskStatus.FAILED
