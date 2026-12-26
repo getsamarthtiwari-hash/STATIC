@@ -13,6 +13,8 @@ The API binds to a loopback address only. It has no authentication or multi-user
 
 The coordinator sends user/assistant conversation messages to the configured local Ollama provider. Provider output is plain text. Model output cannot invoke research agents, grant permissions, launch applications, or execute commands.
 
+The Stage B task engine accepts explicit bounded plans and dispatches only to registered read-only specialists. Plans are ordered, limited to 12 steps, and may depend only on earlier steps. Optional approval checkpoints pause before an agent is invoked; approval does not grant operating-system authority. Task history is currently bounded and in-memory only, so it is lost when the API process restarts. Emergency Stop blocks task mutations and execution.
+
 The original policy evaluator checks structured capability/resource requests and fails closed without a valid grant. It is not a filesystem sandbox and does not authorize the separate fixed desktop allowlist.
 
 ## Local data and memory
