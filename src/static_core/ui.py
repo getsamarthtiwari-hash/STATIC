@@ -376,7 +376,9 @@ class StaticDesktopApp:
             tk.NORMAL if self.models_available and not self.safety_stopped else tk.DISABLED
         )
         self.model_button.configure(state=model_controls_state)
-        self.recommend_button.configure(state=model_controls_state)
+        recommend_button = getattr(self, "recommend_button", None)
+        if recommend_button is not None:
+            recommend_button.configure(state=model_controls_state)
         self.model_box.configure(
             state="readonly" if self.models_available and not self.safety_stopped else tk.DISABLED
         )
