@@ -34,7 +34,7 @@ The CI security job installs the application and optional extras, upgrades the r
 - Dependency audit checks known vulnerabilities in the resolved third-party dependency environment, with the explicitly documented temporary Pillow advisory exception.
 - Gitleaks scans checked-out files and the complete Git history on pushes and pull requests; the workflow fetches full history and pins the scanner action and scanner version.
 
-The initial runner-allocation failures were resolved after the repository became public. The final Stage F revision passed Linux, Windows, and dependency-audit jobs. The cumulative Windows package workflow built the executable and installer, passed hosted-runner install, launch, upgrade, and uninstall tests, and published SHA-256 checksums as an Actions artifact. A separate full-history Gitleaks job has now been added; its result must pass before the public-history security review is marked complete.
+The initial runner-allocation failures were resolved after the repository became public. The final Stage F revision passed Linux, Windows, dependency-audit, and full-history Gitleaks checks. The cumulative Windows package workflow built the executable and installer, passed hosted-runner install, launch, upgrade, and uninstall tests, and published SHA-256 checksums as an Actions artifact. CI now uses pinned Node 24-compatible checkout and Python setup actions.
 
 ## Required target-device acceptance (not completed by CI)
 
