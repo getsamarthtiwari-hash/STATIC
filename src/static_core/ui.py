@@ -578,7 +578,6 @@ class StaticDesktopApp:
                 lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
             )
 
-
     def open_tasks(self) -> None:
         """Open the explicit plan-review and task-control workspace."""
         if self.safety_stopped:
