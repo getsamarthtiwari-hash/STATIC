@@ -369,3 +369,25 @@ def test_stop_speech_requests_local_playback_cancellation():
 
     assert stopped == [True]
     assert app.speech_active is True
+
+
+def test_window_state_action_uses_selected_opaque_token_and_explicit_preview():
+    app = make_app()
+
+    class SelectedListbox:
+        def curselection(self):
+            return (0,)
+
+    app.window_listbox = SelectedListbox()
+    app.window_items = [{"window_token": "opaque-window-token-123456789"}]
+
+    StaticDesktopApp.preview_selected_window_action(app, "minimize")
+
+    kind, operation = app.calls[-1]
+    assert kind == "window_state_preview"
+    operation()
+    assert app.requests[-1][0] == "/v1/desktop/window-state/preview"
+    assert app.requests[-1][1] == {
+        "window_token": "opaque-window-token-123456789",
+        "action": "minimize",
+    }

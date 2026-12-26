@@ -762,6 +762,16 @@ class StaticDesktopApp:
         buttons = ttk.Frame(window)
         buttons.pack(fill=tk.X, padx=12, pady=12)
         ttk.Button(buttons, text="Refresh", command=self.refresh_windows).pack(side=tk.LEFT)
+        ttk.Button(
+            buttons,
+            text="Minimize",
+            command=lambda: self.preview_selected_window_action("minimize"),
+        ).pack(side=tk.RIGHT, padx=(8, 0))
+        ttk.Button(
+            buttons,
+            text="Restore",
+            command=lambda: self.preview_selected_window_action("restore"),
+        ).pack(side=tk.RIGHT, padx=(8, 0))
         ttk.Button(buttons, text="Preview focus", command=self.preview_selected_window).pack(
             side=tk.RIGHT, padx=(8, 0)
         )
@@ -806,6 +816,30 @@ class StaticDesktopApp:
             lambda: self.client.request(
                 "/v1/desktop/focus/preview",
                 {"window_token": window_token},
+                timeout=15,
+            ),
+        )
+
+    def preview_selected_window_action(self, action: str) -> None:
+        if self.safety_stopped or self.window_listbox is None:
+            return
+        if action not in {"minimize", "restore"}:
+            return
+        selection = self.window_listbox.curselection()
+        if not selection:
+            self._append("Windows", "Select a window first.")
+            return
+        index = int(selection[0])
+        if index >= len(self.window_items):
+            return
+        window_token = self.window_items[index].get("window_token")
+        if not isinstance(window_token, str):
+            return
+        self._background(
+            "window_state_preview",
+            lambda: self.client.request(
+                "/v1/desktop/window-state/preview",
+                {"window_token": window_token, "action": action},
                 timeout=15,
             ),
         )
@@ -1467,6 +1501,30 @@ class StaticDesktopApp:
                         )
             elif kind == "window_focus":
                 self.status.set("Focused window: " + str(value.get("focused") or "window"))
+            elif kind == "window_state_preview":
+                description = str(value.get("description") or "Change the selected window state")
+                if (
+                    not self.safety_stopped
+                    and self._window_list_is_open()
+                    and messagebox.askyesno(
+                        "Confirm window state change",
+                        description + ". Continue?",
+                        parent=self.window_list_window,
+                    )
+                ):
+                    token = value.get("token")
+                    if isinstance(token, str):
+                        self._background(
+                            "window_state",
+                            lambda token=token: self.client.request(
+                                "/v1/desktop/window-state/execute",
+                                {"token": token},
+                                timeout=15,
+                            ),
+                        )
+            elif kind == "window_state":
+                action = str(value.get("action") or "changed").capitalize()
+                self.status.set(action + " window: " + str(value.get("window") or "window"))
             elif kind == "document_extract":
                 self.document_extract_pending = False
                 self._sync_controls()

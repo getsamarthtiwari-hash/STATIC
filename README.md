@@ -48,6 +48,8 @@ The voice row also offers **Speak replies automatically**, which is off by defau
 
 The **Windows** control lists visible window titles on demand. You can preview and confirm bringing a selected window to the foreground; STATIC does not read window contents or send keystrokes. See [Phase 12.1](docs/PHASE_12_1.md) for the safety boundaries.
 
+The same window picker also supports confirmed **Minimize** and **Restore** actions for a selected window. STATIC does not close windows or send keystrokes. See [Phase 12.2](docs/PHASE_12_2.md) for the boundaries.
+
 OpenAPI docs: http://127.0.0.1:8765/docs
 
 Windows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable STATIC.exe and a per-user Windows installer with Start Menu and optional desktop shortcuts. The installer is not code-signed; microphone, GPU, and device-specific validation still require the target laptop.

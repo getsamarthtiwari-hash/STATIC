@@ -14,6 +14,7 @@ from static_core.window_control import (
     WindowControlError,
     enumerate_visible_windows,
     focus_visible_window,
+    set_visible_window_state,
 )
 
 
@@ -52,6 +53,15 @@ class _PendingFocus:
     expires_at: datetime
 
 
+@dataclass(frozen=True)
+class _PendingWindowState:
+    handle: int
+    title: str
+    process_id: int
+    action: str
+    expires_at: datetime
+
+
 class DesktopController:
     """Launch only fixed Windows apps after an explicit preview/confirm sequence."""
 
@@ -67,6 +77,7 @@ class DesktopController:
         self._pending: dict[str, _Pending] = {}
         self._window_tokens: dict[str, _ListedWindow] = {}
         self._pending_focus: dict[str, _PendingFocus] = {}
+        self._pending_window_state: dict[str, _PendingWindowState] = {}
         self._stopped = False
 
     @property
@@ -126,6 +137,7 @@ class DesktopController:
             raise DesktopError(str(exc)) from exc
         self._window_tokens.clear()
         self._pending_focus.clear()
+        self._pending_window_state.clear()
         results: list[dict[str, object]] = []
         expires = current + timedelta(seconds=self.preview_ttl_seconds)
         for window in visible[:100]:
@@ -191,11 +203,69 @@ class DesktopController:
             raise DesktopError(str(exc)) from exc
         return {"focused": pending.title}
 
+
+    def preview_window_state(
+        self, window_token: str, action: str, *, now: datetime | None = None
+    ) -> dict[str, object]:
+        """Create a single-use preview for minimizing or restoring a listed window."""
+        if not self.enabled or self._stopped:
+            raise DesktopError("Desktop actions are unavailable or stopped.")
+        if sys.platform != "win32":
+            raise DesktopError("Window state changes are available only on Windows.")
+        if action not in {"minimize", "restore"}:
+            raise DesktopError("Only minimize and restore actions are supported.")
+        current = now or datetime.now(UTC)
+        self._expire(current)
+        window = self._window_tokens.pop(window_token, None)
+        if window is None:
+            raise DesktopError("Window selection is invalid or expired. Refresh the list.")
+        if len(self._pending_window_state) >= 32:
+            raise DesktopError("Too many pending window previews; wait and try again.")
+        token = secrets.token_urlsafe(32)
+        expires = current + timedelta(seconds=self.preview_ttl_seconds)
+        self._pending_window_state[token] = _PendingWindowState(
+            handle=window.handle,
+            title=window.title,
+            process_id=window.process_id,
+            action=action,
+            expires_at=expires,
+        )
+        verb = "Minimize" if action == "minimize" else "Restore"
+        return {
+            "token": token,
+            "title": window.title,
+            "action": action,
+            "description": f"{verb} this window: {window.title}",
+            "expires_at": expires,
+        }
+
+    def execute_window_state(
+        self, token: str, *, now: datetime | None = None
+    ) -> dict[str, str]:
+        """Apply one confirmed minimize/restore action to the same window process."""
+        if not self.enabled or self._stopped:
+            raise DesktopError("Desktop actions are unavailable or stopped.")
+        if sys.platform != "win32":
+            raise DesktopError("Window state changes are available only on Windows.")
+        current = now or datetime.now(UTC)
+        self._expire(current)
+        pending = self._pending_window_state.pop(token, None)
+        if pending is None:
+            raise DesktopError("Window state preview is invalid, expired, or already used.")
+        try:
+            set_visible_window_state(
+                pending.handle, pending.process_id, pending.action
+            )
+        except WindowControlError as exc:
+            raise DesktopError(str(exc)) from exc
+        return {"action": pending.action, "window": pending.title}
+
     def emergency_stop(self) -> None:
         self._stopped = True
         self._pending.clear()
         self._window_tokens.clear()
         self._pending_focus.clear()
+        self._pending_window_state.clear()
 
     def reset_stop(self) -> None:
         """Re-arm only through an explicit local administrator/UI action."""
@@ -213,5 +283,10 @@ class DesktopController:
         self._pending_focus = {
             token: pending
             for token, pending in self._pending_focus.items()
+            if pending.expires_at > now
+        }
+        self._pending_window_state = {
+            token: pending
+            for token, pending in self._pending_window_state.items()
             if pending.expires_at > now
         }

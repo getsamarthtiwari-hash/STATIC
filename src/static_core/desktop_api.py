@@ -1,5 +1,7 @@
 """HTTP surface for explicit preview-and-confirm desktop actions."""
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,6 +16,12 @@ desktop_controller = DesktopController(enabled=settings.desktop_enabled)
 class PreviewInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     app_id: str = Field(min_length=1, max_length=40)
+
+
+class WindowStatePreviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    window_token: str = Field(min_length=20, max_length=128)
+    action: Literal["minimize", "restore"]
 
 
 class FocusPreviewInput(BaseModel):
@@ -39,6 +47,27 @@ async def desktop_status() -> dict[str, object]:
 async def desktop_windows() -> dict[str, object]:
     try:
         return {"windows": desktop_controller.list_windows()}
+    except DesktopError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+
+@router.post("/window-state/preview")
+async def desktop_window_state_preview(
+    payload: WindowStatePreviewInput,
+) -> dict[str, object]:
+    try:
+        return desktop_controller.preview_window_state(
+            payload.window_token, payload.action
+        )
+    except DesktopError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@router.post("/window-state/execute")
+async def desktop_window_state_execute(payload: ExecuteInput) -> dict[str, str]:
+    try:
+        return desktop_controller.execute_window_state(payload.token)
     except DesktopError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
 
