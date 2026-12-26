@@ -11,7 +11,8 @@
 - Voice uses optional local faster-whisper and pyttsx3 adapters with explicit push-to-talk sessions; no always-on capture or audio retention.
 
 ## Windows desktop and UI
-- Desktop controller supports only Calculator, Notepad, and Paint on Windows.
+- Desktop controller supports a fixed Windows allowlist: Calculator, Notepad, Paint, File Explorer, Task Manager, Snipping Tool, and Control Panel.
+- Optional Windows intelligence exposes a user-triggered, read-only snapshot of visible window titles and classes; it is disabled by default, bounded, local-only, and non-persistent.
 - Every launch uses a short-lived preview and a one-use confirmation token.
 - Launches use a fixed executable name with shell disabled; no arbitrary command or argument input exists.
 - Tkinter desktop console communicates with the loopback API, keeps chat history in process memory, and discards stale displayed responses when cancelled.
@@ -19,7 +20,7 @@
 - The model has no desktop or research tool interface and cannot mint approval tokens.
 
 ## Safety and audit
-- Emergency stop is a persistent local latch. When active, middleware blocks assistant/chat, research, voice, and desktop action routes.
+- Emergency stop is a persistent local latch. When active, middleware blocks assistant/chat, research, voice, desktop action, and Windows inspection routes.
 - Re-arming requires a separate explicit confirmation request.
 - Activity log stores only event category, outcome, and timestamp. It excludes prompts, transcripts, model output, file contents, and credentials.
 - Activity log is bounded and rotates one backup.
