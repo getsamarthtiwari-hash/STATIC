@@ -35,7 +35,6 @@ async def desktop_status() -> dict[str, object]:
     }
 
 
-
 @router.get("/windows")
 async def desktop_windows() -> dict[str, object]:
     try:
