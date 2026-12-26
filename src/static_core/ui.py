@@ -742,10 +742,7 @@ class StaticDesktopApp:
             if self.safety_stopped or self.busy:
                 self._close_screenshot_preview()
                 return
-            self.attached_image_base64 = base64.b64encode(capture.data).decode("ascii")
-            self.attached_image_name = "screenshot.jpg"
-            self.image_label.configure(text="Attached: screenshot.jpg")
-            self._append("Vision", "Screenshot attached. Send a question to analyze it locally.")
+            self._attach_screenshot_capture(capture)
             self._close_screenshot_preview()
 
         ttk.Button(buttons, text="Attach screenshot", command=attach_capture).pack(
@@ -755,6 +752,15 @@ class StaticDesktopApp:
             buttons, text="Cancel", command=self._close_screenshot_preview
         ).pack(side=tk.RIGHT)
         window.protocol("WM_DELETE_WINDOW", self._close_screenshot_preview)
+
+    def _attach_screenshot_capture(self, capture) -> None:
+        """Attach a reviewed screenshot without submitting it."""
+        if self.safety_stopped or self.busy:
+            return
+        self.attached_image_base64 = base64.b64encode(capture.data).decode("ascii")
+        self.attached_image_name = "screenshot.jpg"
+        self.image_label.configure(text="Attached: screenshot.jpg")
+        self._append("Vision", "Screenshot attached. Send a question to analyze it locally.")
 
     def _close_screenshot_preview(self) -> None:
         window = getattr(self, "screenshot_preview_window", None)
