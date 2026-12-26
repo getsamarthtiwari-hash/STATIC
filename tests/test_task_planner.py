@@ -39,8 +39,7 @@ async def test_task_planner_rejects_invalid_json_and_unknown_agents():
 
     unknown = TaskPlanner(
         FakeCoordinator(
-            '{"title":"Unsafe","steps":[{"step_id":"x","agent":"shell",'
-            '"query":"Run a command"}]}'
+            '{"title":"Unsafe","steps":[{"step_id":"x","agent":"shell","query":"Run a command"}]}'
         )
     )
     with pytest.raises(TaskPlannerError, match="unavailable specialist"):
