@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from pydantic import ValidationError
 
@@ -145,7 +147,6 @@ def test_cancel_marks_pending_steps_skipped_and_terminal():
     assert cancelled.status is TaskStatus.CANCELLED
     assert all(step.status is StepStatus.SKIPPED for step in cancelled.steps)
     with pytest.raises(TaskEngineError, match="cannot run"):
-        import asyncio
         asyncio.run(engine.run(task.task_id))
 
 
@@ -174,8 +175,6 @@ def test_unknown_task_and_invalid_history_limit_are_rejected():
 
 @pytest.mark.asyncio
 async def test_cancelling_in_flight_step_prevents_later_steps():
-    import asyncio
-
     started = asyncio.Event()
     release = asyncio.Event()
 
@@ -203,8 +202,6 @@ async def test_cancelling_in_flight_step_prevents_later_steps():
 
 @pytest.mark.asyncio
 async def test_duplicate_concurrent_run_is_rejected():
-    import asyncio
-
     started = asyncio.Event()
     release = asyncio.Event()
 
