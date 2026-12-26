@@ -30,10 +30,10 @@ The CI security job installs the application and optional extras, upgrades the r
 - Configuration validation tests cover allowed and rejected values.
 - Linux and Windows lint, formatting, and automated test suites run on pull requests.
 - Windows CI imports the desktop launcher and microphone adapter.
-- The separate Windows packaging workflow builds the portable executable and per-user installer, then performs a hosted-runner install/uninstall smoke test while checking that user configuration is preserved.
+- The separate Windows packaging workflow builds the portable executable and per-user installer, then performs hosted-runner install, launch, upgrade, and uninstall checks while verifying user configuration is preserved. It generates SHA-256 checksums for the executable and installer.
 - Dependency audit checks known vulnerabilities in the resolved third-party dependency environment, with the explicitly documented temporary Pillow advisory exception.
 
-The latest PR #31 Actions attempts could not allocate hosted runners: all three jobs reported runner ID 0 and had no executed steps or logs. This is a pre-execution runner-allocation failure, not a test result; the latest code revision therefore has no passing CI result yet. For this private repository, the owner should check GitHub Actions included compute usage, any spend-stopping budget, payment/billing notices, and the failed job's annotation in GitHub Settings. If billing and usage are clear, provide the run IDs to GitHub Support. Do not weaken CI checks to disguise a runner-allocation failure.
+The initial runner-allocation failures were resolved after the repository became public. The updated Stage F commit has passing Linux, Windows, and dependency-audit jobs. The separate Windows package workflow is also run from the cumulative Stage F branch; it builds the executable and installer, tests installation, launch, upgrade, and uninstall, and publishes SHA-256 checksums as an Actions artifact. A failed lifecycle smoke test must be fixed and rerun before treating the package as release-ready.
 
 ## Required target-device acceptance (not completed by CI)
 
