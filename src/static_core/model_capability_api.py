@@ -43,11 +43,7 @@ async def model_recommendations(
     """Recommend eligible installed models without changing the active selection."""
     manager = request.app.state.model_manager
     try:
-        installed = await manager.list_models()
-        profiles = [
-            await manager.capability_profile(model.name)
-            for model in installed
-        ]
+        profiles = await manager.capability_profiles()
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ProviderError as exc:
