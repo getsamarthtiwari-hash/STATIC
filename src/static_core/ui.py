@@ -77,6 +77,7 @@ class StaticDesktopApp:
         self.attached_document_text: str | None = None
         self.attached_document_name: str | None = None
         self.document_preview_window: tk.Toplevel | None = None
+        self.document_extract_pending = False
         self.screenshot_preview_window: tk.Toplevel | None = None
         self.screenshot_preview_photo: ImageTk.PhotoImage | None = None
         self.session_id: str | None = None
@@ -393,7 +394,11 @@ class StaticDesktopApp:
         document_button = getattr(self, "document_button", None)
         if document_button is not None:
             document_button.configure(
-                state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+                state=(
+                    tk.DISABLED
+                    if self.safety_stopped or self.busy or self.document_extract_pending
+                    else tk.NORMAL
+                )
             )
         self.research_button.configure(
             state=tk.NORMAL if self.research_enabled and not self.safety_stopped else tk.DISABLED
@@ -434,6 +439,7 @@ class StaticDesktopApp:
         if stopped:
             self._close_screenshot_preview()
             self._close_document_preview()
+            self.document_extract_pending = False
             self.attached_image_base64 = None
             self.attached_image_name = None
             self.attached_document_text = None
@@ -725,7 +731,7 @@ class StaticDesktopApp:
 
     def attach_document(self) -> None:
         """Read one user-selected document and request local text extraction."""
-        if self.safety_stopped or self.busy:
+        if self.safety_stopped or self.busy or self.document_extract_pending:
             return
         if getattr(self, "attached_image_base64", None):
             messagebox.showinfo("Attachment in use", "Send or clear the attached image first.")
@@ -750,6 +756,8 @@ class StaticDesktopApp:
             messagebox.showerror("Could not attach document", str(exc), parent=self.root)
             return
         encoded = base64.b64encode(document_data).decode("ascii")
+        self.document_extract_pending = True
+        self._sync_controls()
         self.status.set("Extracting document locally…")
         self._background(
             "document_extract",
@@ -1200,8 +1208,14 @@ class StaticDesktopApp:
             elif kind == "desktop_execute":
                 self.status.set(f"Launched: {value.get('launched', 'application')}")
             elif kind == "document_extract":
+                self.document_extract_pending = False
+                self._sync_controls()
                 if not self.safety_stopped:
                     self._show_document_preview(value)
+            elif kind == "document_extract_error":
+                self.document_extract_pending = False
+                self._sync_controls()
+                self._append("Document", f"Could not extract document: {value}")
             elif kind.startswith("chat:") and not kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1])
                 if generation == self.generation:
