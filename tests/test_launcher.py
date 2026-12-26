@@ -40,6 +40,7 @@ def test_wait_until_ready_does_not_accept_another_process_health(monkeypatch):
 
     assert not _wait_until_ready(StartingServer(), "http://127.0.0.1:8765", timeout_seconds=0)
 
+
 def test_launcher_disables_uvicorn_console_logging_for_windowed_build(monkeypatch):
     captured = {}
 
