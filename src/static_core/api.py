@@ -44,6 +44,7 @@ from static_core.research import (
 from static_core.safety import safety_controller
 from static_core.system_api import activity_log
 from static_core.system_api import router as system_router
+from static_core.task_engine import TaskEngine, TaskEngineError, TaskPlan, TaskRecord
 from static_core.voice import (
     AudioInput,
     FasterWhisperRecognizer,
@@ -110,6 +111,11 @@ class UnderstandInput(BaseModel):
     text: str = Field(min_length=1, max_length=32000)
 
 
+class TaskApprovalInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: bool = False
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     logger.info("STATIC API starting in %s mode", settings.environment)
@@ -145,6 +151,7 @@ agent_manager = AgentManager(
     timeout_seconds=settings.research_timeout_seconds,
     max_parallel=2,
 )
+task_engine = TaskEngine(research_agents)
 
 voice_recognizer = None
 voice_synthesizer = None
@@ -417,6 +424,56 @@ async def research(payload: ResearchQuery) -> dict[str, object]:
     }
 
 
+@app.post("/v1/tasks", response_model=TaskRecord, status_code=201)
+async def create_task(payload: TaskPlan) -> TaskRecord:
+    try:
+        return task_engine.create(payload)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/v1/tasks", response_model=list[TaskRecord])
+async def list_tasks(limit: int = Query(default=50, ge=1, le=100)) -> list[TaskRecord]:
+    try:
+        return task_engine.list(limit=limit)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/v1/tasks/{task_id}", response_model=TaskRecord)
+async def get_task(task_id: UUID) -> TaskRecord:
+    try:
+        return task_engine.get(task_id)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/v1/tasks/{task_id}/run", response_model=TaskRecord)
+async def run_task(task_id: UUID) -> TaskRecord:
+    try:
+        return await task_engine.run(task_id)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/tasks/{task_id}/approve/{step_id}", response_model=TaskRecord)
+async def approve_task_step(
+    task_id: UUID, step_id: str, payload: TaskApprovalInput
+) -> TaskRecord:
+    try:
+        return task_engine.approve(task_id, step_id, confirmed=payload.confirmed)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/v1/tasks/{task_id}/cancel", response_model=TaskRecord)
+async def cancel_task(task_id: UUID) -> TaskRecord:
+    try:
+        return task_engine.cancel(task_id)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.post("/v1/memory", response_model=MemoryRecord, status_code=201)
 async def create_memory(payload: MemoryCreate) -> MemoryRecord:
     return require_memory().create(payload)
@@ -507,6 +564,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
         path in {"/v1/chat", "/v1/vision/chat", "/v1/documents/extract"}
         or path == "/v1/assistant/respond"
         or path == "/v1/research"
+        or (path.startswith("/v1/tasks") and request.method in {"POST", "PUT", "DELETE"})
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
         or path in {"/v1/desktop/preview", "/v1/desktop/execute", "/v1/images/normalize"}
     )
@@ -528,6 +586,8 @@ async def safety_and_activity_middleware(request: Request, call_next):
             event = "assistant_request"
         elif path == "/v1/research":
             event = "research_request"
+        elif path.startswith("/v1/tasks"):
+            event = "task_request"
         elif path.startswith("/v1/voice/"):
             event = "voice_request"
         elif path.startswith("/v1/desktop/"):
