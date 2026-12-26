@@ -1422,7 +1422,8 @@ class StaticDesktopApp:
                 self._background("voice_status", lambda: self.client.request("/v1/voice/status"))
             elif kind == "desktop_preview":
                 description = value.get("description", "Launch the selected app")
-                if not self.safety_stopped and messagebox.askyesno(
+                window_exists = self.window_list_window is not None and self.window_list_window.winfo_exists()
+                if not self.safety_stopped and window_exists and messagebox.askyesno(
                     "Confirm desktop action",
                     f"{description}. STATIC will launch this allowlisted app. Continue?",
                 ):
