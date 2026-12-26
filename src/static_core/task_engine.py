@@ -161,7 +161,7 @@ class TaskEngine:
 
     async def run(self, task_id: UUID) -> TaskRecord:
         record = self._require(task_id)
-        if record.status in {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
+        if record.status in {TaskStatus.RUNNING, TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
             raise TaskEngineError(f"Task cannot run from state '{record.status.value}'.")
         record.status = TaskStatus.RUNNING
         self._touch(record)
