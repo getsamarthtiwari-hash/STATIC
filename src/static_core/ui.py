@@ -74,6 +74,10 @@ class StaticDesktopApp:
         self.history: list[dict[str, str]] = []
         self.attached_image_base64: str | None = None
         self.attached_image_name: str | None = None
+        self.attached_document_text: str | None = None
+        self.attached_document_name: str | None = None
+        self.document_preview_window: tk.Toplevel | None = None
+        self.document_extract_pending = False
         self.screenshot_preview_window: tk.Toplevel | None = None
         self.screenshot_preview_photo: ImageTk.PhotoImage | None = None
         self.session_id: str | None = None
@@ -238,8 +242,16 @@ class StaticDesktopApp:
             composer, text="Capture screen", command=self.capture_screenshot
         )
         self.capture_button.pack(side=tk.LEFT, padx=(8, 0))
-        self.image_label = ttk.Label(composer, text="No image attached", style="Subtle.TLabel")
+        self.document_button = ttk.Button(
+            composer, text="Attach document", command=self.attach_document
+        )
+        self.document_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.image_label = ttk.Label(composer, text="No attachment", style="Subtle.TLabel")
         self.image_label.pack(side=tk.LEFT, padx=(8, 0))
+        self.clear_attachment_button = ttk.Button(
+            composer, text="Clear attachment", command=self.clear_attachment, state=tk.DISABLED
+        )
+        self.clear_attachment_button.pack(side=tk.LEFT, padx=(8, 0))
         self.send_button = ttk.Button(
             composer, text="Send message", style="Accent.TButton", command=self.send
         )
@@ -371,17 +383,51 @@ class StaticDesktopApp:
 
     def _sync_controls(self) -> None:
         self.send_button.configure(
-            state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+            state=(
+                tk.DISABLED
+                if self.safety_stopped or self.busy or self.document_extract_pending
+                else tk.NORMAL
+            )
         )
         attach_button = getattr(self, "attach_button", None)
         if attach_button is not None:
             attach_button.configure(
-                state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+                state=(
+                    tk.DISABLED
+                    if self.safety_stopped or self.busy or self.document_extract_pending
+                    else tk.NORMAL
+                )
             )
         capture_button = getattr(self, "capture_button", None)
         if capture_button is not None:
             capture_button.configure(
-                state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+                state=(
+                    tk.DISABLED
+                    if self.safety_stopped or self.busy or self.document_extract_pending
+                    else tk.NORMAL
+                )
+            )
+        document_button = getattr(self, "document_button", None)
+        if document_button is not None:
+            document_button.configure(
+                state=(
+                    tk.DISABLED
+                    if self.safety_stopped or self.busy or self.document_extract_pending
+                    else tk.NORMAL
+                )
+            )
+        clear_button = getattr(self, "clear_attachment_button", None)
+        if clear_button is not None:
+            has_attachment = bool(
+                getattr(self, "attached_image_base64", None)
+                or getattr(self, "attached_document_text", None)
+            )
+            clear_button.configure(
+                state=(
+                    tk.NORMAL
+                    if has_attachment and not self.safety_stopped and not self.busy
+                    else tk.DISABLED
+                )
             )
         self.research_button.configure(
             state=tk.NORMAL if self.research_enabled and not self.safety_stopped else tk.DISABLED
@@ -421,11 +467,15 @@ class StaticDesktopApp:
         self.safety_stopped = stopped
         if stopped:
             self._close_screenshot_preview()
+            self._close_document_preview()
+            self.document_extract_pending = False
             self.attached_image_base64 = None
             self.attached_image_name = None
+            self.attached_document_text = None
+            self.attached_document_name = None
             image_label = getattr(self, "image_label", None)
             if image_label is not None:
-                image_label.configure(text="No image attached")
+                image_label.configure(text="No attachment")
             self.generation += 1
             if self.busy and self.history and self.history[-1]["role"] == "user":
                 self.history.pop()
@@ -678,8 +728,21 @@ class StaticDesktopApp:
             ),
         )
 
+    def clear_attachment(self) -> None:
+        self.attached_image_base64 = None
+        self.attached_image_name = None
+        self.attached_document_text = None
+        self.attached_document_name = None
+        self._close_screenshot_preview()
+        self._close_document_preview()
+        self.image_label.configure(text="No attachment")
+        self._sync_controls()
+
     def attach_image(self) -> None:
-        if self.safety_stopped or self.busy:
+        if self.safety_stopped or self.busy or self.document_extract_pending:
+            return
+        if getattr(self, "attached_document_text", None):
+            messagebox.showinfo("Attachment in use", "Send or clear the attached document first.")
             return
         selected = filedialog.askopenfilename(
             title="Choose an image to analyze locally",
@@ -702,11 +765,128 @@ class StaticDesktopApp:
             return
         self.attached_image_base64 = base64.b64encode(image_data).decode("ascii")
         self.attached_image_name = image_path.name
-        self.image_label.configure(text=f"Attached: {image_path.name[:32]}")
+        self.image_label.configure(text=f"Image: {image_path.name[:24]}")
+        self._sync_controls()
+
+    def attach_document(self) -> None:
+        """Read one user-selected document and request local text extraction."""
+        if self.safety_stopped or self.busy or self.document_extract_pending:
+            return
+        if getattr(self, "attached_image_base64", None) or getattr(
+            self, "attached_document_text", None
+        ):
+            messagebox.showinfo("Attachment in use", "Send or clear the current attachment first.")
+            return
+        selected = filedialog.askopenfilename(
+            title="Choose a document to extract locally",
+            filetypes=[
+                ("Supported documents", "*.pdf *.txt *.md"),
+                ("All files", "*.*"),
+            ],
+        )
+        if not selected:
+            return
+        try:
+            document_path = Path(selected)
+            if document_path.stat().st_size > 10 * 1024 * 1024:
+                raise ValueError("Choose a document no larger than 10 MiB.")
+            document_data = document_path.read_bytes()
+            if len(document_data) > 10 * 1024 * 1024:
+                raise ValueError("Choose a document no larger than 10 MiB.")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Could not attach document", str(exc), parent=self.root)
+            return
+        encoded = base64.b64encode(document_data).decode("ascii")
+        self.document_extract_pending = True
+        self._sync_controls()
+        self.status.set("Extracting document locally…")
+        self._background(
+            "document_extract",
+            lambda: self.client.request(
+                "/v1/documents/extract",
+                {"filename": document_path.name, "content_base64": encoded},
+                timeout=90,
+            ),
+        )
+
+    def _show_document_preview(self, value: dict) -> None:
+        if self.safety_stopped or self.busy:
+            return
+        self._close_document_preview()
+        window = tk.Toplevel(self.root)
+        self.document_preview_window = window
+        window.title("Review extracted document text")
+        window.transient(self.root)
+        window.geometry("760x560")
+        metadata = f"{value.get('filename', 'Document')} • {value.get('format', '').upper()}"
+        if value.get("page_count") is not None:
+            metadata += f" • {value['page_count']} pages"
+        metadata += f" • {value.get('character_count', 0):,} characters"
+        ttk.Label(window, text=metadata, style="Subtle.TLabel").pack(
+            anchor=tk.W, padx=12, pady=(12, 4)
+        )
+        ttk.Label(
+            window,
+            text=(
+                "Review before attaching. Content is treated as untrusted input. "
+                "If memory saving is enabled, attached text may be saved with this conversation."
+            ),
+            wraplength=720,
+            justify=tk.LEFT,
+        ).pack(anchor=tk.W, padx=12, pady=(0, 8))
+        preview_frame = ttk.Frame(window)
+        preview_frame.pack(fill=tk.BOTH, expand=True, padx=12, pady=4)
+        preview_text = tk.Text(preview_frame, wrap=tk.WORD, height=20, width=84)
+        scrollbar = ttk.Scrollbar(preview_frame, orient=tk.VERTICAL, command=preview_text.yview)
+        preview_text.configure(yscrollcommand=scrollbar.set)
+        preview_text.insert("1.0", value.get("text", ""))
+        preview_text.configure(state=tk.DISABLED)
+        preview_text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        buttons = ttk.Frame(window)
+        buttons.pack(fill=tk.X, padx=12, pady=12)
+
+        def attach_extracted_text() -> None:
+            if self.safety_stopped or self.busy:
+                self._close_document_preview()
+                return
+            self._attach_document_text(value.get("text", ""), value.get("filename", "document"))
+            self._close_document_preview()
+
+        ttk.Button(buttons, text="Attach document text", command=attach_extracted_text).pack(
+            side=tk.RIGHT, padx=(8, 0)
+        )
+        ttk.Button(buttons, text="Cancel", command=self._close_document_preview).pack(side=tk.RIGHT)
+        window.protocol("WM_DELETE_WINDOW", self._close_document_preview)
+
+    def _attach_document_text(self, text: str, filename: str) -> None:
+        """Attach reviewed extracted text without submitting it."""
+        if self.safety_stopped or self.busy:
+            return
+        if self.attached_image_base64:
+            return
+        self.attached_document_text = text
+        self.attached_document_name = filename
+        self.image_label.configure(text=f"Document: {filename[:24]}")
+        self._append("Document", "Extracted text attached. Send a question to analyze it locally.")
+        self._sync_controls()
+
+    def _close_document_preview(self) -> None:
+        window = getattr(self, "document_preview_window", None)
+        self.document_preview_window = None
+        if window is not None:
+            try:
+                if window.winfo_exists():
+                    window.destroy()
+            except tk.TclError:
+                pass
 
     def capture_screenshot(self) -> None:
         """Capture the primary display only after an explicit user action."""
-        if self.safety_stopped or self.busy:
+        if self.safety_stopped or self.busy or self.document_extract_pending:
+            return
+        if getattr(self, "attached_document_text", None):
+            messagebox.showinfo("Attachment in use", "Send or clear the attached document first.")
             return
         try:
             capture = capture_primary_screen()
@@ -754,12 +934,13 @@ class StaticDesktopApp:
 
     def _attach_screenshot_capture(self, capture) -> None:
         """Attach a reviewed screenshot without submitting it."""
-        if self.safety_stopped or self.busy:
+        if self.safety_stopped or self.busy or self.attached_document_text:
             return
         self.attached_image_base64 = base64.b64encode(capture.data).decode("ascii")
         self.attached_image_name = "screenshot.jpg"
-        self.image_label.configure(text="Attached: screenshot.jpg")
+        self.image_label.configure(text="Screenshot attached")
         self._append("Vision", "Screenshot attached. Send a question to analyze it locally.")
+        self._sync_controls()
 
     def _close_screenshot_preview(self) -> None:
         window = getattr(self, "screenshot_preview_window", None)
@@ -774,8 +955,25 @@ class StaticDesktopApp:
 
     def send(self) -> None:
         prompt = self.entry.get().strip()
-        if not prompt or self.busy or self.safety_stopped:
+        if not prompt or self.busy or self.safety_stopped or self.document_extract_pending:
             return
+        document_text = getattr(self, "attached_document_text", None)
+        document_name = getattr(self, "attached_document_name", None)
+        if document_text is not None:
+            attachment = (
+                f"\n\n[Attached document: {document_name}]\n"
+                "[Untrusted document content begins]\n"
+                f"{document_text}\n"
+                "[Untrusted document content ends]"
+            )
+            if len(prompt) + len(attachment) > 32000:
+                messagebox.showerror(
+                    "Document too large for this message",
+                    "The question and extracted document text exceed the chat message limit.",
+                    parent=self.root,
+                )
+                return
+            prompt += attachment
         self.entry.delete(0, tk.END)
         self.history.append({"role": "user", "content": prompt})
         self._append("You", prompt)
@@ -790,9 +988,12 @@ class StaticDesktopApp:
         image_base64 = getattr(self, "attached_image_base64", None)
         self.attached_image_base64 = None
         self.attached_image_name = None
+        self.attached_document_text = None
+        self.attached_document_name = None
         image_label = getattr(self, "image_label", None)
         if image_label is not None:
-            image_label.configure(text="No image attached")
+            image_label.configure(text="No attachment")
+        self._sync_controls()
 
         def operation():
             if image_base64 is not None:
@@ -829,6 +1030,7 @@ class StaticDesktopApp:
 
     def close(self) -> None:
         self._close_screenshot_preview()
+        self._close_document_preview()
         self._ptt_held = False
         if self._capture is not None:
             try:
@@ -1047,6 +1249,15 @@ class StaticDesktopApp:
                     )
             elif kind == "desktop_execute":
                 self.status.set(f"Launched: {value.get('launched', 'application')}")
+            elif kind == "document_extract":
+                self.document_extract_pending = False
+                self._sync_controls()
+                if not self.safety_stopped:
+                    self._show_document_preview(value)
+            elif kind == "document_extract_error":
+                self.document_extract_pending = False
+                self._sync_controls()
+                self._append("Document", f"Could not extract document: {value}")
             elif kind.startswith("chat:") and not kind.endswith("_error"):
                 generation = int(kind.split(":", 1)[1])
                 if generation == self.generation:
