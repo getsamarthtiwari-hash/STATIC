@@ -643,3 +643,60 @@ async def test_windows_inspection_is_blocked_by_emergency_stop(
     finally:
         if safety_controller.stopped:
             safety_controller.resume(confirmed=True)
+
+
+@pytest.mark.asyncio
+async def test_task_context_preview_endpoint_exposes_only_completed_declared_evidence(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.agents import AgentOutput
+    from static_core.research import ResearchSource
+    from static_core.task_engine import TaskEngine, TaskPlan
+
+    class EvidenceAgent:
+        name = "web_research"
+
+        async def run(self, request):
+            return AgentOutput(
+                agent=self.name,
+                status="completed",
+                summary="One source was found.",
+                sources=[
+                    ResearchSource(
+                        source_type="web",
+                        title="Architecture",
+                        uri="https://example.com/architecture",
+                        snippet="Local-first architecture.",
+                    )
+                ],
+            )
+
+    engine = TaskEngine([EvidenceAgent()])
+    task = engine.create(
+        TaskPlan(
+            title="Research",
+            steps=[
+                {"step_id": "first", "agent": "web_research", "query": "Architecture"},
+                {
+                    "step_id": "second",
+                    "agent": "web_research",
+                    "query": "Follow-up",
+                    "depends_on": ["first"],
+                },
+            ],
+        )
+    )
+    monkeypatch.setattr("static_core.api.task_engine", engine)
+
+    blocked = await client.get(f"/v1/tasks/{task.task_id}/steps/second/context")
+    assert blocked.status_code == 409
+
+    await engine.run(task.task_id)
+    response = await client.get(f"/v1/tasks/{task.task_id}/steps/second/context")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["preview_only"] is True
+    assert payload["execution_started"] is False
+    assert payload["untrusted_evidence"] is True
+    assert payload["prior_results"][0]["step_id"] == "first"
+    assert payload["prior_results"][0]["sources"][0]["uri"] == "https://example.com/architecture"
