@@ -26,9 +26,11 @@ def enumerate_visible_windows(*, limit: int = 100) -> list[VisibleWindow]:
         raise ValueError("Window discovery limit must be between 1 and 200.")
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
-    hwnd_type = ctypes.wintypes.HWND
-    bool_type = ctypes.wintypes.BOOL
-    lparam_type = ctypes.wintypes.LPARAM
+    from ctypes import wintypes
+
+    hwnd_type = wintypes.HWND
+    bool_type = wintypes.BOOL
+    lparam_type = wintypes.LPARAM
     enum_proc_type = ctypes.WINFUNCTYPE(bool_type, hwnd_type, lparam_type)
 
     user32.EnumWindows.argtypes = [enum_proc_type, lparam_type]
@@ -37,12 +39,13 @@ def enumerate_visible_windows(*, limit: int = 100) -> list[VisibleWindow]:
     user32.IsWindowVisible.restype = bool_type
     user32.GetWindowTextLengthW.argtypes = [hwnd_type]
     user32.GetWindowTextLengthW.restype = ctypes.c_int
-    user32.GetWindowTextW.argtypes = [hwnd_type, ctypes.c_wchar_p, ctypes.c_int]
+    user32.GetWindowTextW.argtypes = [hwnd_type, wintypes.LPWSTR, ctypes.c_int]
     user32.GetWindowTextW.restype = ctypes.c_int
     user32.GetForegroundWindow.argtypes = []
     user32.GetForegroundWindow.restype = hwnd_type
 
     foreground = user32.GetForegroundWindow()
+    foreground_value = int(getattr(foreground, "value", foreground) or 0)
     windows: list[VisibleWindow] = []
 
     def collect(hwnd, _lparam) -> bool:
@@ -59,12 +62,12 @@ def enumerate_visible_windows(*, limit: int = 100) -> list[VisibleWindow]:
         if title:
             windows.append(
                 VisibleWindow(
-                    handle=int(hwnd),
+                    handle=int(getattr(hwnd, "value", hwnd) or 0),
                     title=title[:240],
-                    is_foreground=hwnd == foreground,
+                    is_foreground=int(getattr(hwnd, "value", hwnd) or 0) == foreground_value,
                 )
             )
-        return len(windows) < limit
+        return True
 
     callback = enum_proc_type(collect)
     if not user32.EnumWindows(callback, 0):
@@ -82,13 +85,15 @@ def focus_visible_window(handle: int) -> None:
         raise WindowControlError("The selected window reference is invalid.")
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
-    hwnd_type = ctypes.wintypes.HWND
+    from ctypes import wintypes
+
+    hwnd_type = wintypes.HWND
     user32.IsWindow.argtypes = [hwnd_type]
-    user32.IsWindow.restype = ctypes.wintypes.BOOL
+    user32.IsWindow.restype = wintypes.BOOL
     user32.IsWindowVisible.argtypes = [hwnd_type]
-    user32.IsWindowVisible.restype = ctypes.wintypes.BOOL
+    user32.IsWindowVisible.restype = wintypes.BOOL
     user32.SetForegroundWindow.argtypes = [hwnd_type]
-    user32.SetForegroundWindow.restype = ctypes.wintypes.BOOL
+    user32.SetForegroundWindow.restype = wintypes.BOOL
 
     hwnd = hwnd_type(handle)
     if not user32.IsWindow(hwnd) or not user32.IsWindowVisible(hwnd):
