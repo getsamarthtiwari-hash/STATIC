@@ -8,6 +8,8 @@ This phase improves the reliability of explicit microphone capture in the Window
 - Pressing **Esc** cancels an active capture/session and discards the pending audio.
 - The UI explains both release-anywhere and Escape behavior.
 - Releasing when no capture is active and pressing Escape while idle are safe no-ops.
+- If cancellation happens while the local voice session is still starting, a late session response is immediately stopped rather than starting microphone capture.
+- Cancellation is reflected consistently in both the voice state and status indicators.
 - No always-on listening, wake-word detection, background recording, or automatic transcript submission is introduced.
 
 ## Safety and privacy
