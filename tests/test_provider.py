@@ -91,7 +91,7 @@ async def test_ollama_provider_handles_unavailable_service() -> None:
 async def test_ollama_provider_reads_model_description() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/show"
-        assert json.loads(request.content) == {"name": "vision-model"}
+        assert json.loads(request.content) == {"model": "vision-model"}
         return httpx.Response(
             200,
             json={
