@@ -108,6 +108,7 @@ def test_window_control_is_windows_only(monkeypatch: pytest.MonkeyPatch) -> None
         WindowControlError,
         enumerate_visible_windows,
         focus_visible_window,
+        set_visible_window_state,
     )
 
     monkeypatch.setattr("static_core.window_control.sys.platform", "linux")
@@ -115,6 +116,8 @@ def test_window_control_is_windows_only(monkeypatch: pytest.MonkeyPatch) -> None
         enumerate_visible_windows()
     with pytest.raises(WindowControlError, match="only on Windows"):
         focus_visible_window(1234, 4321)
+    with pytest.raises(WindowControlError, match="only on Windows"):
+        set_visible_window_state(1234, 4321, "minimize")
 
 
 def test_window_state_requires_preview_and_confirmation() -> None:
