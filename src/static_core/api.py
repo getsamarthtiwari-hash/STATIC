@@ -55,7 +55,6 @@ from static_core.system_api import router as system_router
 from static_core.task_engine import TaskEngine, TaskEngineError, TaskPlan, TaskRecord
 from static_core.task_planner import TaskPlanner, TaskPlannerError
 from static_core.task_store import SQLiteTaskStore
-from static_core.windows_intelligence import WindowsIntelligence, WindowsIntelligenceError
 from static_core.voice import (
     AudioInput,
     FasterWhisperRecognizer,
@@ -64,6 +63,7 @@ from static_core.voice import (
     VoiceController,
     VoiceError,
 )
+from static_core.windows_intelligence import WindowsIntelligence, WindowsIntelligenceError
 
 settings = get_settings()
 windows_intelligence = WindowsIntelligence(enabled=settings.windows_intelligence_enabled)
