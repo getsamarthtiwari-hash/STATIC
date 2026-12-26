@@ -241,3 +241,23 @@ async def test_cancelled_agent_exception_does_not_overwrite_task_cancellation():
     result = await running
     assert result.status is TaskStatus.CANCELLED
     assert result.steps[0].status is StepStatus.CANCELLED
+
+
+def test_task_engine_fails_closed_when_persistent_checkpoint_cannot_be_saved():
+    from static_core.task_engine import TaskEngineError
+    from static_core.task_store import TaskStoreError
+
+    class FailingStore:
+        def load(self, *, limit=100):
+            return []
+
+        def save(self, record):
+            raise TaskStoreError("private disk detail")
+
+        def clear(self):
+            return 0
+
+    engine = TaskEngine([StubAgent()], store=FailingStore())
+    with pytest.raises(TaskEngineError, match="could not be saved"):
+        engine.create(plan())
+    assert engine.list() == []
