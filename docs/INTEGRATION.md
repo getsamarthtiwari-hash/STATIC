@@ -10,8 +10,9 @@ Conversation persistence is strictly explicit: the request must set persist=true
 - Memory: assistant service -> opt-in SQLite store, only after explicit save request.
 - Research: explicit UI action -> bounded agent manager -> provenance-bearing results; model output cannot invoke agents.
 - Voice: hold-to-talk desktop capture -> push-to-talk session API -> local recognizer; release ends capture and the transcript is inserted into the composer without automatic submission. Optional local speech output uses Windows playback. Transcription remains plain text and grants no capability.
-- Desktop: preview -> visible user confirmation -> one-use allowlisted launch.
-- Safety: persistent emergency-stop middleware blocks assistant, chat, research, voice, and desktop actions until explicit resume.
+- Desktop: preview -> visible user confirmation -> one-use allowlisted launch. The fixed Windows app catalog includes Calculator, Notepad, Paint, File Explorer, Task Manager, Snipping Tool, and Control Panel.
+- Windows awareness: explicit user confirmation -> one-time bounded window-title/class snapshot -> local display only; no monitoring or persistence.
+- Safety: persistent emergency-stop middleware blocks assistant, chat, research, voice, desktop actions, and Windows inspection until explicit resume.
 - Audit: mutation middleware records metadata-only event categories and outcomes.
 
 ## Operational notes
