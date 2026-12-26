@@ -126,4 +126,3 @@ class OllamaProvider:
         except (KeyError, TypeError, ValueError) as exc:
             raise ProviderError("The local vision model returned an unexpected response.") from exc
         return ChatResult(content=content, model=returned_model, provider="ollama")
-
