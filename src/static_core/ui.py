@@ -849,6 +849,16 @@ class StaticDesktopApp:
                     self.session_id = value.get("session_id") or self.session_id
                     self.history.append({"role": "assistant", "content": answer})
                     self._append("STATIC", answer)
+                    budget = value.get("context_budget") or {}
+                    dropped = int(budget.get("dropped_message_count", 0) or 0)
+                    if dropped:
+                        kept = len(budget.get("kept_message_indices", []))
+                        self._append(
+                            "Context",
+                            f"For this reply, STATIC used the newest {kept} messages and "
+                            f"left out {dropped} older messages from the model input. "
+                            "Your original chat history remains in this conversation.",
+                        )
                     if value.get("saved"):
                         self._append("STATIC", "Conversation saved locally by your request.")
                     elif value.get("save_error"):
