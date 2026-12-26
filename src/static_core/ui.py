@@ -515,11 +515,7 @@ class StaticDesktopApp:
             )
         if hasattr(self, "export_chat_button"):
             self.export_chat_button.configure(
-                state=(
-                    tk.NORMAL
-                    if self.history and not self.safety_stopped
-                    else tk.DISABLED
-                )
+                state=(tk.NORMAL if self.history and not self.safety_stopped else tk.DISABLED)
             )
         self.send_button.configure(
             state=(
@@ -1601,9 +1597,7 @@ class StaticDesktopApp:
         if (
             self.safety_stopped
             or self.busy
-            or not can_regenerate_reply(
-                self.history, last_turn_had_image=self.last_turn_had_image
-            )
+            or not can_regenerate_reply(self.history, last_turn_had_image=self.last_turn_had_image)
         ):
             return
         messages = list(self.history[:-1])
