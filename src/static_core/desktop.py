@@ -40,6 +40,7 @@ class _ListedWindow:
     handle: int
     title: str
     is_foreground: bool
+    process_id: int
     expires_at: datetime
 
 
@@ -47,6 +48,7 @@ class _ListedWindow:
 class _PendingFocus:
     handle: int
     title: str
+    process_id: int
     expires_at: datetime
 
 
@@ -124,6 +126,7 @@ class DesktopController:
         except WindowControlError as exc:
             raise DesktopError(str(exc)) from exc
         self._window_tokens.clear()
+        self._pending_focus.clear()
         results: list[dict[str, object]] = []
         expires = current + timedelta(seconds=self.preview_ttl_seconds)
         for window in visible[:100]:
@@ -132,6 +135,7 @@ class DesktopController:
                 handle=window.handle,
                 title=window.title,
                 is_foreground=window.is_foreground,
+                process_id=window.process_id,
                 expires_at=expires,
             )
             results.append(
@@ -163,6 +167,7 @@ class DesktopController:
         self._pending_focus[token] = _PendingFocus(
             handle=window.handle,
             title=window.title,
+            process_id=window.process_id,
             expires_at=expires,
         )
         return {
@@ -184,7 +189,7 @@ class DesktopController:
         if pending is None:
             raise DesktopError("Window preview is invalid, expired, or already used.")
         try:
-            focus_visible_window(pending.handle)
+            focus_visible_window(pending.handle, pending.process_id)
         except WindowControlError as exc:
             raise DesktopError(str(exc)) from exc
         return {"focused": pending.title}
