@@ -1,8 +1,8 @@
 """Bounded, metadata-stripping image intake for local vision workflows."""
 
+from dataclasses import dataclass
 import io
 import warnings
-from dataclasses import dataclass
 
 from PIL import Image, UnidentifiedImageError
 
