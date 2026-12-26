@@ -20,8 +20,8 @@ from static_core.memory import (
     MemoryRecord,
     SQLiteMemoryStore,
 )
-from static_core.model_manager import ModelManager
 from static_core.model_capability_api import router as model_capability_router
+from static_core.model_manager import ModelManager
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.providers.base import ChatMessage, ProviderError
 from static_core.providers.ollama import OllamaProvider
