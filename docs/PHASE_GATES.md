@@ -20,6 +20,13 @@ A phase is accepted only when implementation, documentation, automated tests, an
 | C.1 | Read-only desktop awareness | Explicit one-time user request, bounded visible-window metadata, disabled by default, non-persistent, Emergency Stop protected |
 | C.2 | Expanded Windows app catalog | Fixed executable allowlist, shell-free launch, one-use preview and confirmation, unknown targets rejected |
 
+## Stage D — Advanced local intelligence
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| D.1 | Evidence-aware specialist handoffs | Only explicitly declared completed dependencies; bounded summaries/proposals/sources; read-only preview; dependency failure blocks downstream execution |
+| D.2 | Local research synthesis | Uses local coordinator; preserves source provenance; treats inherited data as untrusted; produces proposals only; no action authority |
+
 ## Global constraints
 - The model is never an authorization authority.
 - High-impact actions remain denied.

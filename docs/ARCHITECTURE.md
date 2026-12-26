@@ -8,6 +8,8 @@
 - SQLite memory is opt-in; notes and conversation history are explicit user operations. The assistant only persists a conversation when the request explicitly sets persist=true.
 - Web and file research agents are bounded and provenance-bearing. External search is disabled by default.
 - The task engine accepts bounded plans for registered non-executing specialists and records checkpoints in an optional SQLite ledger. A local-model planner returns a validated preview; the desktop Tasks workspace requires explicit create/run/approve actions. Emergency Stop cancels non-terminal tasks. Restart recovery makes in-flight proposal/evidence steps retryable but never auto-resumes them.
+- Dependent specialists receive only bounded outputs from explicitly declared, completed dependencies. Handoffs retain source attribution, are previewable without execution, and are treated as untrusted evidence.
+- The local research synthesis specialist combines completed task evidence into a proposal with source labels; it cannot execute actions or grant permissions.
 - Voice uses optional local faster-whisper and pyttsx3 adapters with explicit push-to-talk sessions; no always-on capture or audio retention.
 
 ## Windows desktop and UI

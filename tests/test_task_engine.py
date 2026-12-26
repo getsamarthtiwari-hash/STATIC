@@ -101,6 +101,8 @@ async def test_task_runs_steps_in_order_and_records_checkpoints():
     assert result.status is TaskStatus.COMPLETED
     assert result.checkpoint == 2
     assert [call.query for call in agent.calls] == ["STATIC architecture", "STATIC security"]
+    assert agent.calls[0].prior_results == []
+    assert [item.step_id for item in agent.calls[1].prior_results] == ["research"]
     assert all(step.status is StepStatus.COMPLETED for step in result.steps)
 
 
@@ -261,3 +263,138 @@ def test_task_engine_fails_closed_when_persistent_checkpoint_cannot_be_saved():
     with pytest.raises(TaskEngineError, match="could not be saved"):
         engine.create(plan())
     assert engine.list() == []
+
+
+@pytest.mark.asyncio
+async def test_dependent_step_receives_only_declared_completed_results():
+    from static_core.research import ResearchSource
+
+    class ResearchAgent(StubAgent):
+        async def run(self, request):
+            self.calls.append(request)
+            return AgentOutput(
+                agent=self.name,
+                status="completed",
+                summary="Found a relevant architecture document.",
+                sources=[
+                    ResearchSource(
+                        source_type="web",
+                        title="STATIC architecture",
+                        uri="https://example.com/static",
+                        snippet="The architecture uses a local coordinator.",
+                    )
+                ],
+            )
+
+    class SynthesisAgent:
+        name = "research_synthesis"
+
+        def __init__(self):
+            self.calls = []
+
+        async def run(self, request):
+            self.calls.append(request)
+            return AgentOutput(
+                agent=self.name,
+                status="completed",
+                summary="Synthesized dependency evidence.",
+                proposal="The design is local-first.",
+            )
+
+    research = ResearchAgent()
+    synthesis = SynthesisAgent()
+    engine = TaskEngine([research, synthesis])
+    task = engine.create(
+        TaskPlan(
+            title="Research and synthesize",
+            steps=[
+                {
+                    "step_id": "research",
+                    "agent": "web_research",
+                    "query": "STATIC architecture",
+                },
+                {
+                    "step_id": "synthesis",
+                    "agent": "research_synthesis",
+                    "query": "Summarize the architecture",
+                    "depends_on": ["research"],
+                },
+            ],
+        )
+    )
+
+    result = await engine.run(task.task_id)
+    assert result.status is TaskStatus.COMPLETED
+    inherited = synthesis.calls[0].prior_results
+    assert len(inherited) == 1
+    assert inherited[0].step_id == "research"
+    assert inherited[0].summary == "Found a relevant architecture document."
+    assert inherited[0].sources[0].uri == "https://example.com/static"
+    assert result.steps[1].output.context_step_ids == ["research"]
+
+
+def test_context_preview_is_read_only_and_requires_completed_dependencies():
+    engine = TaskEngine([StubAgent()])
+    task = engine.create(plan())
+    with pytest.raises(TaskEngineError, match="no completed result"):
+        engine.preview_context(task.task_id, "followup")
+
+    preview = engine.preview_context(task.task_id, "research")
+    assert preview == []
+
+
+@pytest.mark.asyncio
+async def test_context_preview_returns_bounded_attributed_dependency_results():
+    from static_core.research import ResearchSource
+
+    class EvidenceAgent(StubAgent):
+        async def run(self, request):
+            return AgentOutput(
+                agent=self.name,
+                status="completed",
+                summary="S" * 1500,
+                proposal="P" * 1500,
+                sources=[
+                    ResearchSource(
+                        source_type="file",
+                        title="T" * 400,
+                        uri="local-file://root-1/document.md",
+                        snippet="N" * 1000,
+                    )
+                ],
+            )
+
+    agent = EvidenceAgent()
+    engine = TaskEngine([agent])
+    task = engine.create(plan())
+    await engine.run(task.task_id)
+    preview = engine.preview_context(task.task_id, "followup")
+    assert len(preview) == 1
+    assert preview[0].step_id == "research"
+    assert len(preview[0].summary) == 1000
+    assert len(preview[0].proposal) == 1000
+    assert len(preview[0].sources[0].title) == 200
+    assert len(preview[0].sources[0].snippet) == 500
+
+
+def test_task_step_limits_dependency_count():
+    with pytest.raises(ValidationError):
+        TaskPlan(
+            title="Too many dependencies",
+            steps=[
+                {
+                    "step_id": f"source{i}",
+                    "agent": "web_research",
+                    "query": f"source query {i}",
+                }
+                for i in range(6)
+            ]
+            + [
+                {
+                    "step_id": "synthesis",
+                    "agent": "web_research",
+                    "query": "synthesis query",
+                    "depends_on": [f"source{i}" for i in range(6)],
+                }
+            ],
+        )
