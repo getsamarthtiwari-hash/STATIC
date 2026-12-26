@@ -1447,11 +1447,17 @@ class StaticDesktopApp:
             elif kind == "windows_list":
                 self._show_windows(value.get("windows", []))
             elif kind == "window_focus_preview":
-                description = str(value.get("description") or "Bring the selected window to the foreground")
-                if not self.safety_stopped and messagebox.askyesno(
+                description = str(
+                    value.get("description") or "Bring the selected window to the foreground"
+                )
+                if (
+                    not self.safety_stopped
+                    and self._window_list_is_open()
+                    and messagebox.askyesno(
                     "Confirm window focus",
                     description + ". Continue?",
                     parent=self.window_list_window,
+                    )
                 ):
                     token = value.get("token")
                     if isinstance(token, str):
