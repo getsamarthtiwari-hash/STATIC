@@ -66,6 +66,7 @@ from static_core.voice import (
 )
 
 settings = get_settings()
+windows_intelligence = WindowsIntelligence(enabled=settings.windows_intelligence_enabled)
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger("static")
 MAX_VISION_IMAGE_DIMENSION = 2048
