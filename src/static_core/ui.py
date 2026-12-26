@@ -710,6 +710,7 @@ class StaticDesktopApp:
         image_label = getattr(self, "image_label", None)
         if image_label is not None:
             image_label.configure(text="No image attached")
+
         def operation():
             if image_base64 is not None:
                 return self.client.request(
@@ -721,6 +722,7 @@ class StaticDesktopApp:
                 "/v1/assistant/respond",
                 {"messages": messages, "session_id": session_id, "persist": persist},
             )
+
         self._background(f"chat:{generation}", operation)
 
     def cancel_display(self) -> None:
