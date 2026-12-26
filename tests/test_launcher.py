@@ -62,4 +62,3 @@ def test_launcher_disables_uvicorn_console_logging_for_windowed_build(monkeypatc
     assert isinstance(server, FakeServer)
     assert captured["log_config"] is None
     assert captured["access_log"] is False
-
