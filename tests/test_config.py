@@ -9,7 +9,9 @@ from static_core.config import Settings
 
 
 def test_loopback_host_is_default() -> None:
-    assert Settings().host == "127.0.0.1"
+    settings = Settings()
+    assert settings.host == "127.0.0.1"
+    assert settings.task_history_enabled is False
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "example.com"])
@@ -47,6 +49,7 @@ def test_default_data_paths_are_scoped_to_user_data_directory(monkeypatch, tmp_p
     assert _user_data_dir() == tmp_path / "STATIC"
     settings = Settings()
     assert Path(settings.memory_db_path).parent == tmp_path / "STATIC"
+    assert Path(settings.task_history_db_path).parent == tmp_path / "STATIC"
     assert Path(settings.activity_log_path).parent == tmp_path / "STATIC"
     assert Path(settings.emergency_stop_path).parent == tmp_path / "STATIC"
 
@@ -65,4 +68,5 @@ def test_example_environment_has_separate_voice_settings() -> None:
     lines = example.read_text(encoding="utf-8").splitlines()
     assert "STATIC_VOICE_MODEL_PATH=" in lines
     assert "STATIC_VOICE_DEVICE=auto" in lines
+    assert "STATIC_TASK_HISTORY_ENABLED=false" in lines
     assert not any(r"\nSTATIC_VOICE_DEVICE" in line for line in lines)
