@@ -23,6 +23,7 @@ class ModelManager:
     def __init__(self, provider: OllamaProvider, default_model: str) -> None:
         self._provider = provider
         self._selected_model = default_model
+        self._profile_cache: dict[str, ModelCapabilityProfile] = {}
 
     @property
     def selected_model(self) -> str:
@@ -36,18 +37,31 @@ class ModelManager:
             raise ProviderError("The local model service returned invalid model metadata.") from exc
 
     async def capability_profile(self, name: str) -> ModelCapabilityProfile:
-        """Build a conservative profile for one exact installed model."""
+        """Build or reuse a conservative profile for one exact installed model."""
         if not name or len(name) > 200:
             raise ValueError("A valid installed model name is required.")
         installed = await self.list_models()
         if name not in {model.name for model in installed}:
+            self._profile_cache.pop(name, None)
             raise ValueError("That model is not installed in the local Ollama instance.")
-        return await self._profile_for_installed(name)
+        cached = self._profile_cache.get(name)
+        if cached is not None:
+            return cached
+        profile = await self._profile_for_installed(name)
+        self._profile_cache[name] = profile
+        return profile
 
     async def capability_profiles(self) -> list[ModelCapabilityProfile]:
         """Inspect all installed models after fetching the installed list only once."""
         installed = await self.list_models()
-        return [await self._profile_for_installed(model.name) for model in installed]
+        profiles = []
+        for model in installed:
+            profile = self._profile_cache.get(model.name)
+            if profile is None:
+                profile = await self._profile_for_installed(model.name)
+                self._profile_cache[model.name] = profile
+            profiles.append(profile)
+        return profiles
 
     async def _profile_for_installed(self, name: str) -> ModelCapabilityProfile:
         """Build a profile from provider metadata after the caller verified installation.
@@ -95,4 +109,5 @@ class ModelManager:
         if name not in {model.name for model in installed}:
             raise ValueError("That model is not installed in the local Ollama instance.")
         self._selected_model = name
+        self._profile_cache.clear()
         return name
