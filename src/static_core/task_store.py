@@ -43,7 +43,7 @@ class SQLiteTaskStore:
                 connection.execute(
                     "CREATE INDEX IF NOT EXISTS idx_tasks_created ON tasks(created_at)"
                 )
-        except sqlite3.Error as exc:
+        except (OSError, sqlite3.Error) as exc:
             raise TaskStoreError("Task history storage could not be initialized.") from exc
 
     def save(self, record: TaskRecord) -> None:
