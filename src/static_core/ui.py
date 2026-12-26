@@ -733,6 +733,8 @@ class StaticDesktopApp:
         self.attached_image_name = None
         self.attached_document_text = None
         self.attached_document_name = None
+        self._close_screenshot_preview()
+        self._close_document_preview()
         self.image_label.configure(text="No attachment")
         self._sync_controls()
 
@@ -774,7 +776,7 @@ class StaticDesktopApp:
         if getattr(self, "attached_image_base64", None) or getattr(
             self, "attached_document_text", None
         ):
-            messagebox.showinfo("Attachment in use", "Send or clear the attached image first.")
+            messagebox.showinfo("Attachment in use", "Send or clear the current attachment first.")
             return
         selected = filedialog.askopenfilename(
             title="Choose a document to extract locally",
@@ -935,7 +937,7 @@ class StaticDesktopApp:
 
     def _attach_screenshot_capture(self, capture) -> None:
         """Attach a reviewed screenshot without submitting it."""
-        if self.safety_stopped or self.busy:
+        if self.safety_stopped or self.busy or self.attached_document_text:
             return
         self.attached_image_base64 = base64.b64encode(capture.data).decode("ascii")
         self.attached_image_name = "screenshot.jpg"
