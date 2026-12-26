@@ -60,7 +60,7 @@ def test_window_focus_requires_listing_preview_and_single_use_confirmation() -> 
         patch("static_core.desktop.sys.platform", "win32"),
         patch(
             "static_core.desktop.enumerate_visible_windows",
-            return_value=[VisibleWindow(1234, "Notepad - notes", True)],
+            return_value=[VisibleWindow(1234, "Notepad - notes", True, 4321)],
         ),
         patch("static_core.desktop.focus_visible_window") as focus,
     ):
@@ -87,7 +87,7 @@ def test_window_selection_expires_and_emergency_stop_invalidates_it() -> None:
         patch("static_core.desktop.sys.platform", "win32"),
         patch(
             "static_core.desktop.enumerate_visible_windows",
-            return_value=[VisibleWindow(1234, "Calculator", False)],
+            return_value=[VisibleWindow(1234, "Calculator", False, 4321)],
         ),
     ):
         windows = controller.list_windows(now=now)
@@ -114,4 +114,4 @@ def test_window_control_is_windows_only(monkeypatch: pytest.MonkeyPatch) -> None
     with pytest.raises(WindowControlError, match="only on Windows"):
         enumerate_visible_windows()
     with pytest.raises(WindowControlError, match="only on Windows"):
-        focus_visible_window(1234)
+        focus_visible_window(1234, 4321)
