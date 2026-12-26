@@ -25,15 +25,15 @@ The CI security job installs the application and optional extras, upgrades the r
 - Voice, window inspection, research, and desktop capabilities remain opt-in/explicit. No wake-word or always-on microphone is introduced.
 - The installer is unsigned. A checksum can detect accidental corruption only when the checksum itself is obtained through a trusted channel; it does not establish publisher identity.
 
-## Automated acceptance completed by CI
+## Automated acceptance configured in CI
 
 - Configuration validation tests cover allowed and rejected values.
 - Linux and Windows lint, formatting, and automated test suites run on pull requests.
 - Windows CI imports the desktop launcher and microphone adapter.
 - The separate Windows packaging workflow builds the portable executable and per-user installer, then performs a hosted-runner install/uninstall smoke test while checking that user configuration is preserved.
-- Dependency audit checks known vulnerabilities in the resolved application/optional dependency environment.
+- Dependency audit checks known vulnerabilities in the resolved third-party dependency environment, with the explicitly documented temporary Pillow advisory exception.
 
-## Required target-device acceptance (not completed by CI)
+The latest PR #31 Actions attempt could not allocate hosted runners: all three jobs reported runner ID 0 and had no executed steps. This is an infrastructure/startup failure, not a test result. The latest code revision therefore has no passing CI result yet. Re-run CI after hosted runners are available.\n\n## Required target-device acceptance (not completed by CI)
 
 On the target Windows 11 laptop, before treating a build as a daily-use release:
 
