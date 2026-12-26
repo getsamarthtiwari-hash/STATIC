@@ -99,7 +99,7 @@ def test_unicode_estimation_uses_utf8_byte_length_plus_overhead() -> None:
     message = ChatMessage(role="user", content="Hi 🌍")
 
     assert estimate_message_tokens(message, overhead_tokens=3) == len(
-        "Hi 🌍".encode("utf-8")
+        "Hi 🌍".encode()
     ) + 3
 
 
