@@ -41,7 +41,7 @@ def test_inspection_returns_bounded_metadata_without_persistence(monkeypatch) ->
     assert result["window_count"] == MAX_WINDOWS
     assert result["truncated"] is True
     assert result["active_window_title"] == "Window 2"
-    assert result["windows"][1]["is_foreground"] is True
+    assert result["windows"][2]["is_foreground"] is True
     assert result["persisted"] is False
     assert result["automatic_monitoring"] is False
     assert "process_id" not in result["windows"][0]
