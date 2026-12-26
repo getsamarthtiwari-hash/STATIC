@@ -1454,9 +1454,9 @@ class StaticDesktopApp:
                     not self.safety_stopped
                     and self._window_list_is_open()
                     and messagebox.askyesno(
-                    "Confirm window focus",
-                    description + ". Continue?",
-                    parent=self.window_list_window,
+                        "Confirm window focus",
+                        description + ". Continue?",
+                        parent=self.window_list_window,
                     )
                 ):
                     token = value.get("token")
