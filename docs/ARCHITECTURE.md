@@ -30,4 +30,4 @@
 All model output, saved content, search results, and local file content are untrusted data. Prompt instructions are defense-in-depth, not a security boundary. The application does not expose shell, Python execution, arbitrary filesystem writes, keystroke injection, or unrestricted process control.
 
 ## Data protection and limitations
-Memory is disabled by default and SQLite is not encrypted at rest. Local API access is not authenticated; loopback binding reduces exposure but is not a multi-user security boundary. Native microphone capture, window scraping, GPU tuning, packaged installation, and target-Windows hardware validation remain deployment tasks.
+Memory is disabled by default and SQLite is not encrypted at rest. Local API access is not authenticated; loopback binding reduces exposure but is not a multi-user security boundary. Native microphone capture, full window-content inspection, GPU tuning, packaged installation, and target-Windows hardware validation remain deployment tasks.
