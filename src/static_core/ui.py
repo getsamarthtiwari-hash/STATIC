@@ -723,7 +723,6 @@ class StaticDesktopApp:
         self._append("Research", f"Searching for: {query}")
         self._background("research", lambda: self.client.request("/v1/research", {"query": query}))
 
-
     def _start_speech(self, text: str) -> None:
         if self.safety_stopped or not self.voice_output_available or self.speech_active:
             return
