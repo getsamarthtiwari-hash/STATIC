@@ -47,7 +47,7 @@ class TaskStep(BaseModel):
     requires_approval: bool = False
 
     @model_validator(mode="after")
-    def validate_query_and_dependencies(self) -> "TaskStep":
+    def validate_query_and_dependencies(self) -> TaskStep:
         if len(self.query.strip()) < 2:
             raise ValueError("Step query must contain at least two non-space characters.")
         if self.step_id in self.depends_on or len(set(self.depends_on)) != len(self.depends_on):
@@ -62,7 +62,7 @@ class TaskPlan(BaseModel):
     steps: list[TaskStep] = Field(min_length=1, max_length=12)
 
     @model_validator(mode="after")
-    def validate_dag(self) -> "TaskPlan":
+    def validate_dag(self) -> TaskPlan:
         seen: set[str] = set()
         for step in self.steps:
             if step.step_id in seen:
@@ -137,13 +137,16 @@ class TaskEngine:
     def get(self, task_id: UUID) -> TaskRecord:
         record = self._tasks.get(task_id)
         if record is None:
-            raise TaskEngineError("Task was not found or has expired from the bounded task history.")
+            raise TaskEngineError(
+                "Task was not found or has expired from the bounded task history."
+            )
         return record.model_copy(deep=True)
 
     def list(self, *, limit: int = 50) -> list[TaskRecord]:
         if not 1 <= limit <= 100:
             raise TaskEngineError("Task history limit must be between 1 and 100.")
-        return [record.model_copy(deep=True) for record in list(self._tasks.values())[-limit:]][::-1]
+        records = [record.model_copy(deep=True) for record in list(self._tasks.values())[-limit:]]
+        return records[::-1]
 
     def approve(self, task_id: UUID, step_id: str, *, confirmed: bool) -> TaskRecord:
         if not confirmed:
@@ -162,7 +165,12 @@ class TaskEngine:
 
     async def run(self, task_id: UUID) -> TaskRecord:
         record = self._require(task_id)
-        if record.status in {TaskStatus.RUNNING, TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
+        if record.status in {
+            TaskStatus.RUNNING,
+            TaskStatus.COMPLETED,
+            TaskStatus.FAILED,
+            TaskStatus.CANCELLED,
+        }:
             raise TaskEngineError(f"Task cannot run from state '{record.status.value}'.")
         record.status = TaskStatus.RUNNING
         self._touch(record)
