@@ -294,3 +294,58 @@ async def test_vision_chat_is_blocked_by_emergency_stop(
     finally:
         if safety_controller.stopped:
             safety_controller.resume(confirmed=True)
+
+
+@pytest.mark.asyncio
+async def test_document_extract_returns_local_text_and_non_persistence_metadata(
+    client: httpx.AsyncClient,
+) -> None:
+    response = await client.post(
+        "/v1/documents/extract",
+        json={
+            "filename": "notes.txt",
+            "content_base64": base64.b64encode(b"Local document text.").decode("ascii"),
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["filename"] == "notes.txt"
+    assert payload["format"] == "txt"
+    assert payload["text"] == "Local document text."
+    assert payload["character_count"] == len(payload["text"])
+    assert payload["persisted"] is False
+    assert payload["external_transfer"] is False
+
+
+@pytest.mark.asyncio
+async def test_document_extract_rejects_invalid_base64(client: httpx.AsyncClient) -> None:
+    response = await client.post(
+        "/v1/documents/extract",
+        json={"filename": "notes.txt", "content_base64": "not base64!"},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_document_extract_is_blocked_by_emergency_stop(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    safety_controller.stop()
+    try:
+        response = await client.post(
+            "/v1/documents/extract",
+            json={
+                "filename": "notes.txt",
+                "content_base64": base64.b64encode(b"Local text").decode("ascii"),
+            },
+        )
+        assert response.status_code == 423
+    finally:
+        if safety_controller.stopped:
+            safety_controller.resume(confirmed=True)
