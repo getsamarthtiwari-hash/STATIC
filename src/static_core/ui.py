@@ -1460,7 +1460,7 @@ class StaticDesktopApp:
                 ]
                 self._append("Activity", "\n".join(lines) or "No recent activity.")
             elif kind == "task_plan":
-                if self.safety_stopped:
+                if self.safety_stopped or self.task_window is None:
                     continue
                 self.task_plan_payload = value.get("plan")
                 if self.task_plan_preview is not None:
