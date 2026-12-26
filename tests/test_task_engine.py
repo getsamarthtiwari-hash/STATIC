@@ -101,6 +101,8 @@ async def test_task_runs_steps_in_order_and_records_checkpoints():
     assert result.status is TaskStatus.COMPLETED
     assert result.checkpoint == 2
     assert [call.query for call in agent.calls] == ["STATIC architecture", "STATIC security"]
+    assert agent.calls[0].prior_results == []
+    assert [item.step_id for item in agent.calls[1].prior_results] == ["research"]
     assert all(step.status is StepStatus.COMPLETED for step in result.steps)
 
 
