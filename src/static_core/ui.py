@@ -137,6 +137,15 @@ class StaticDesktopApp:
         self.speech_active = False
         self.models_available = False
         self.saved_conversations: list[dict[str, str]] = []
+        self.task_window: tk.Toplevel | None = None
+        self.task_listbox: tk.Listbox | None = None
+        self.task_details: tk.Text | None = None
+        self.task_plan_preview: tk.Text | None = None
+        self.task_goal_entry: ttk.Entry | None = None
+        self.task_create_button: ttk.Button | None = None
+        self.task_records: list[dict] = []
+        self.task_plan_payload: dict | None = None
+        self.task_history_enabled = False
         self.conversation_window: tk.Toplevel | None = None
         self.conversation_listbox: tk.Listbox | None = None
         self._ptt_held = False
@@ -348,6 +357,8 @@ class StaticDesktopApp:
         ttk.Button(footer, text="Activity", command=self.show_activity).pack(
             side=tk.LEFT, padx=(8, 0)
         )
+        self.tasks_button = ttk.Button(footer, text="Tasks", command=self.open_tasks)
+        self.tasks_button.pack(side=tk.LEFT, padx=(8, 0))
         self.history_button = ttk.Button(
             footer,
             text="Conversations",
@@ -520,6 +531,9 @@ class StaticDesktopApp:
             memory_state = tk.NORMAL
         self.history_button.configure(state=memory_state)
         self.export_button.configure(state=memory_state)
+        tasks_button = getattr(self, "tasks_button", None)
+        if tasks_button is not None:
+            tasks_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
 
     def _apply_safety_state(self, stopped: bool) -> None:
         self.safety_stopped = stopped
@@ -528,6 +542,7 @@ class StaticDesktopApp:
                 self.stop_speaking()
             self._close_screenshot_preview()
             self._close_document_preview()
+            self._close_task_window()
             self.document_extract_pending = False
             self.attached_image_base64 = None
             self.attached_image_name = None
