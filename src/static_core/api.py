@@ -239,7 +239,6 @@ async def chat(payload: ChatInput) -> dict[str, str]:
     }
 
 
-
 @app.post("/v1/vision/chat")
 async def vision_chat(payload: VisionChatInput) -> dict[str, object]:
     """Analyze one user-selected image using the currently selected local vision model."""
