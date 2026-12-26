@@ -239,7 +239,9 @@ class TaskEngine:
     def _require(self, task_id: UUID) -> TaskRecord:
         record = self._tasks.get(task_id)
         if record is None:
-            raise TaskEngineError("Task was not found or has expired from the bounded task history.")
+            raise TaskEngineError(
+                "Task was not found or has expired from the bounded task history."
+            )
         return record
 
     @staticmethod
