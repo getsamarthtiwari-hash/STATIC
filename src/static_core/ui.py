@@ -8,7 +8,7 @@ import queue
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -171,6 +171,10 @@ class StaticDesktopApp:
         self.model_box.pack(side=tk.LEFT, padx=(8, 6))
         self.model_button = ttk.Button(toolbar, text="Use model", command=self.select_model)
         self.model_button.pack(side=tk.LEFT)
+        self.recommend_button = ttk.Button(
+            toolbar, text="Recommend for task", command=self.recommend_model
+        )
+        self.recommend_button.pack(side=tk.LEFT, padx=(8, 0))
         ttk.Label(toolbar, text="WINDOWS APP", style="Subtle.TLabel").pack(
             side=tk.LEFT, padx=(22, 8)
         )
@@ -368,9 +372,11 @@ class StaticDesktopApp:
         if self.voice_input_available and not self.safety_stopped:
             microphone_state = tk.NORMAL
         self.mic_button.configure(state=microphone_state)
-        self.model_button.configure(
-            state=tk.NORMAL if self.models_available and not self.safety_stopped else tk.DISABLED
+        model_controls_state = (
+            tk.NORMAL if self.models_available and not self.safety_stopped else tk.DISABLED
         )
+        self.model_button.configure(state=model_controls_state)
+        self.recommend_button.configure(state=model_controls_state)
         self.model_box.configure(
             state="readonly" if self.models_available and not self.safety_stopped else tk.DISABLED
         )
@@ -520,6 +526,28 @@ class StaticDesktopApp:
             return
         self._background(
             "resume", lambda: self.client.request("/v1/system/resume", {"confirmed": True})
+        )
+
+    def recommend_model(self) -> None:
+        if self.safety_stopped or not self.models_available:
+            return
+        task = simpledialog.askstring(
+            "Model recommendation",
+            "Choose a task: chat, coding, research, vision, structured_output",
+            parent=self.root,
+        )
+        task = (task or "").strip().lower()
+        allowed = {"chat", "coding", "research", "vision", "structured_output"}
+        if not task:
+            return
+        if task not in allowed:
+            messagebox.showwarning(
+                "Unknown task", "Choose chat, coding, research, vision, or structured_output."
+            )
+            return
+        self._background(
+            "model_recommendations",
+            lambda: self.client.request(f"/v1/models/recommendations?task={task}"),
         )
 
     def select_model(self) -> None:
@@ -772,6 +800,42 @@ class StaticDesktopApp:
                 if apps and self.desktop_app_var.get() not in apps:
                     self.desktop_app_var.set(apps[0])
                 self._sync_controls()
+            elif kind == "model_recommendations":
+                recommendations = value.get("recommendations", [])
+                if not recommendations:
+                    self._append(
+                        "Model routing",
+                        "No installed model currently matches that task's reported capabilities.",
+                    )
+                    continue
+                if self.safety_stopped:
+                    continue
+                selected = recommendations[0]
+                candidate = selected.get("model_name", "")
+                reason = selected.get("reason", "No reason was supplied.")
+                current = value.get("selected_model", "unknown")
+                approved = messagebox.askyesno(
+                    "Approve model switch?",
+                    f"Task: {value.get('task', 'unknown')}\n"
+                    f"Current model: {current}\n"
+                    f"Recommended model: {candidate}\n\n"
+                    f"Why: {reason}\n\n"
+                    "Switch to this installed local model now? No switch happens unless "
+                    "you choose Yes.",
+                )
+                if approved and not self.safety_stopped and candidate:
+                    self._background(
+                        "model",
+                        lambda candidate=candidate: self.client.request(
+                            "/v1/models/select", {"name": candidate}
+                        ),
+                    )
+                else:
+                    self._append(
+                        "Model routing",
+                        f"Recommendation shown for {value.get('task', 'task')}; "
+                        "the selected model was not changed.",
+                    )
             elif kind == "model":
                 self.status.set(f"Selected local model: {value.get('selected', '')}")
             elif kind == "voice_status":
