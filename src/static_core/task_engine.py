@@ -1,7 +1,7 @@
 """Checkpointed, bounded orchestration for explicitly selected specialist agents.
 
-This first task runtime deliberately delegates only to registered read-only agents.
-It never interprets model output as authority and never executes operating-system actions.
+The task runtime delegates only to registered non-executing specialists.
+It never interprets model output as authority or executes operating-system actions.
 """
 
 from __future__ import annotations
