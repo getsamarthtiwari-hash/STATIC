@@ -361,6 +361,12 @@ async def test_document_extract_is_blocked_by_emergency_stop(
         (
             "post",
             "/v1/desktop/window-state/preview",
+            {"window_token": "x" * 32, "action": "restore"},
+        ),
+        ("post", "/v1/desktop/window-state/execute", {"token": "x" * 43}),
+        (
+            "post",
+            "/v1/desktop/window-state/preview",
             {"window_token": "x" * 32, "action": "minimize"},
         ),
         ("post", "/v1/desktop/window-state/execute", {"token": "x" * 43}),
