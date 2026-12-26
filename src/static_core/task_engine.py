@@ -112,7 +112,7 @@ class TaskStore(Protocol):
 
 
 class TaskEngine:
-    """In-memory task ledger with deterministic checkpoints and approval gates."""
+    """Bounded task ledger with deterministic checkpoints and optional persistence."""
 
     def __init__(
         self,
@@ -222,6 +222,7 @@ class TaskEngine:
                 return record.model_copy(deep=True)
             step_record.status = StepStatus.RUNNING
             step_record.started_at = datetime.now(UTC)
+            step_record.error = None
             self._touch(record)
             self._persist(record)
             try:
