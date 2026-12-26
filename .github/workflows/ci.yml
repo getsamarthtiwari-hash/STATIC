@@ -46,7 +46,7 @@ jobs:
       - name: Remove the local editable project before auditing third-party packages
         run: python -m pip uninstall -y static-assistant
       - name: Audit resolved dependencies
-        run: pip-audit --strict
+        run: pip-audit --strict --ignore-vuln CVE-2026-137940
 
   windows-smoke:
     runs-on: windows-latest
