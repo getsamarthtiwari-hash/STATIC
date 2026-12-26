@@ -50,6 +50,10 @@ def make_app(prompt=""):
     app.history = []
     app.attached_image_base64 = None
     app.attached_image_name = None
+    app.attached_document_text = None
+    app.attached_document_name = None
+    app.document_extract_pending = False
+    app.document_preview_window = None
     app.busy = False
     app.safety_stopped = False
     app.emergency_pending = False
@@ -72,6 +76,8 @@ def make_app(prompt=""):
     app.send_button = DummyWidget()
     app.attach_button = DummyWidget()
     app.capture_button = DummyWidget()
+    app.document_button = DummyWidget()
+    app.clear_attachment_button = DummyWidget()
     app.image_label = DummyWidget("No image attached")
     app.cancel_button = DummyWidget()
     app.research_button = DummyWidget()
@@ -273,3 +279,46 @@ def test_screenshot_is_attached_only_after_review_and_discarded_by_emergency_sto
     assert app.attached_image_base64 is None
     assert app.attached_image_name is None
     assert app.image_label.options["text"] == "No image attached"
+
+
+def test_document_is_attached_only_after_review_and_cleared_by_emergency_stop():
+    app = make_app()
+    app._apply_safety_state = StaticDesktopApp._apply_safety_state.__get__(app)
+
+    assert app.attached_document_text is None
+    StaticDesktopApp._attach_document_text(
+        app,
+        "Extracted document text.",
+        "notes.txt",
+    )
+
+    assert app.attached_document_text == "Extracted document text."
+    assert app.attached_document_name == "notes.txt"
+    assert app.image_label.options["text"] == "Document: notes.txt"
+
+    app._apply_safety_state(True)
+
+    assert app.attached_document_text is None
+    assert app.attached_document_name is None
+    assert app.image_label.options["text"] == "No attachment"
+
+
+def test_send_includes_reviewed_document_text_only_after_explicit_send():
+    app = make_app("Summarize this document")
+    app.attached_document_text = "The local report contains three findings."
+    app.attached_document_name = "report.md"
+
+    app.send()
+
+    assert len(app.history) == 1
+    message = app.history[0]["content"]
+    assert "Summarize this document" in message
+    assert "[Attached document: report.md]" in message
+    assert "The local report contains three findings." in message
+    assert "[Untrusted document content begins]" in message
+    assert app.attached_document_text is None
+    kind, operation = app.calls[-1]
+    assert kind == "chat:1"
+    operation()
+    assert app.requests[0][0] == "/v1/assistant/respond"
+    assert app.requests[0][1]["messages"][0]["content"] == message
