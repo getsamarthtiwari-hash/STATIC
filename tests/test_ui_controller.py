@@ -438,3 +438,32 @@ def test_escape_updates_voice_state_to_cancelled():
     StaticDesktopApp.cancel_push_to_talk(app)
 
     assert app.voice_state.value == "Voice capture cancelled"
+
+
+def test_discard_active_voice_stops_capture_and_local_session():
+    app = make_app()
+    del app._discard_active_voice
+
+    class Capture:
+        stopped = False
+
+        def stop(self):
+            self.stopped = True
+            return b"discarded audio"
+
+    capture = Capture()
+    app._ptt_held = True
+    app._capture = capture
+    app._voice_session_id = "active-session"
+
+    StaticDesktopApp._discard_active_voice(app)
+
+    assert capture.stopped is True
+    assert app._capture is None
+    assert app._voice_session_id is None
+    assert app._ptt_held is False
+    assert app.mic_button.options["text"] == "Hold to talk"
+    kind, operation = app.calls[-1]
+    assert kind == "voice_stop"
+    operation()
+    assert app.requests[-1][0] == "/v1/voice/session/active-session/stop"
