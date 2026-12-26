@@ -30,17 +30,29 @@ def _wait_until_ready(server: uvicorn.Server, base_url: str, timeout_seconds: fl
     return False
 
 
-def main() -> None:
-    """Start the loopback API, wait for readiness, then open the desktop UI."""
-    server = uvicorn.Server(
+def _create_server() -> uvicorn.Server:
+    """Create the API server without console-dependent default logging.
+
+    PyInstaller's --windowed build has no stdout/stderr streams. Uvicorn's
+    default formatter probes stderr.isatty(), which raises when stderr is None.
+    STATIC presents errors in its desktop UI, so it does not need Uvicorn's
+    console logging configuration.
+    """
+    return uvicorn.Server(
         uvicorn.Config(
             app,
             host=settings.host,
             port=settings.port,
             log_level="warning",
             access_log=False,
+            log_config=None,
         )
     )
+
+
+def main() -> None:
+    """Start the loopback API, wait for readiness, then open the desktop UI."""
+    server = _create_server()
     api_thread = threading.Thread(target=server.run, name="static-api", daemon=True)
     api_thread.start()
     try:
