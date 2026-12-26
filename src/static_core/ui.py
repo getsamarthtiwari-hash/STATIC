@@ -677,6 +677,9 @@ class StaticDesktopApp:
         ttk.Button(controls, text="Cancel task", command=self.cancel_selected_task).pack(
             side=tk.LEFT, padx=(8, 0)
         )
+        ttk.Button(controls, text="Clear history", command=self.clear_task_history).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
         ttk.Button(controls, text="Close", command=self._close_task_window).pack(side=tk.RIGHT)
         window.protocol("WM_DELETE_WINDOW", self._close_task_window)
         self.refresh_tasks()
@@ -781,6 +784,19 @@ class StaticDesktopApp:
         self._background(
             "task_action",
             lambda: self.client.request(f"/v1/tasks/{task_id}/cancel", {}),
+        )
+
+    def clear_task_history(self) -> None:
+        if self.safety_stopped:
+            return
+        if not messagebox.askyesno(
+            "Clear task history",
+            "Delete all task records from STATIC local history? This cannot be undone.",
+        ):
+            return
+        self._background(
+            "task_action",
+            lambda: self.client.request("/v1/tasks", method="DELETE"),
         )
 
     def _render_task_records(self) -> None:
@@ -1363,6 +1379,7 @@ class StaticDesktopApp:
             self.stop_speaking()
         self._close_screenshot_preview()
         self._close_document_preview()
+        self._close_task_window()
         self._ptt_held = False
         if self._capture is not None:
             try:
