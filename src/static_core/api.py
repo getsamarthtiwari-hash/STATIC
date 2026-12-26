@@ -86,9 +86,7 @@ class ChatInput(BaseModel):
 class DocumentExtractInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     filename: str = Field(min_length=1, max_length=512)
-    content_base64: str = Field(
-        min_length=4, max_length=((MAX_DOCUMENT_BYTES + 2) // 3) * 4 + 4
-    )
+    content_base64: str = Field(min_length=4, max_length=((MAX_DOCUMENT_BYTES + 2) // 3) * 4 + 4)
 
 
 class VisionChatInput(ChatInput):
