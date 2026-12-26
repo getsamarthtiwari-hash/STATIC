@@ -784,7 +784,6 @@ class StaticDesktopApp:
         self.mic_button.configure(text="Hold to talk")
         return "break"
 
-
     def _release_push_to_talk_anywhere(self, _event=None) -> None:
         if self._ptt_held:
             self.end_push_to_talk()
