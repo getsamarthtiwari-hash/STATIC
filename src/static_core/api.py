@@ -260,10 +260,7 @@ async def vision_chat(payload: VisionChatInput) -> dict[str, object]:
     ):
         raise HTTPException(
             status_code=422,
-            detail=(
-                "For local vision, images must be at most 2048 pixels per side "
-                "and 4 megapixels."
-            ),
+            detail="For local vision, image size must be <=2048 px per side and <=4 MP.",
         )
     try:
         result = await coordinator.chat_with_image(payload.messages, normalized.data)
