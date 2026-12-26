@@ -12,6 +12,14 @@ A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 1
 7. JARVIS interface — polished local chat console, model selector, explicit research, confirmed app launch, hold-to-talk microphone capture, local speech playback, and emergency stop.
 8. Security and integration — persistent emergency-stop latch, API safety middleware, privacy-minimizing activity log.
 
+## Stage D advanced intelligence
+
+Task plans can pass bounded results from explicitly declared completed dependencies to later specialist steps. The local `research_synthesis` specialist can synthesize those results while preserving source references. Handoffs are previewable, marked untrusted, and do not grant tools or permissions. See [Stage D](docs/STAGE_D.md).
+
+## Stage D advanced intelligence
+
+Task plans can pass bounded results from explicitly declared completed dependencies to later specialist steps. The local `research_synthesis` specialist can synthesize those results while preserving source references. Handoffs are previewable, marked untrusted, and do not grant tools or permissions. See [Stage D](docs/STAGE_D.md).
+
 ## Safety architecture
 The model is an untrusted proposer, not an authority. It cannot grant itself permissions or execute operating-system actions. The desktop controller accepts only fixed application IDs (Calculator, Notepad, Paint, File Explorer, Task Manager, Snipping Tool, and Control Panel), requires a short-lived preview token and explicit confirmation, and never invokes a shell or caller-supplied command. Memory, web research, voice, and desktop integration are opt-in.
 
