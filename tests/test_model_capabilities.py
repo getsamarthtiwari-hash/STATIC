@@ -59,8 +59,7 @@ def test_local_only_is_default_and_can_be_explicitly_disabled() -> None:
         "local-model"
     ]
     assert {
-        item.model_name
-        for item in recommend_models(TaskKind.CHAT, profiles, local_only=False)
+        item.model_name for item in recommend_models(TaskKind.CHAT, profiles, local_only=False)
     } == {"local-model", "remote-model"}
 
 
