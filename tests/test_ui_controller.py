@@ -414,3 +414,27 @@ def test_escape_without_active_voice_is_safe_noop():
 
     assert result == "break"
     assert ("discard_voice",) not in app.calls
+
+
+def test_late_voice_session_start_is_stopped_after_user_cancels():
+    app = make_app()
+    app.events.put(("voice_started", {"session_id": "late-session"}))
+
+    StaticDesktopApp._drain_events(app)
+
+    assert app._voice_session_id is None
+    assert app._capture is None
+    assert app.mic_button.options["text"] == "Hold to talk"
+    kind, operation = app.calls[-1]
+    assert kind == "voice_stop"
+    operation()
+    assert app.requests[-1][0] == "/v1/voice/session/late-session/stop"
+
+
+def test_escape_updates_voice_state_to_cancelled():
+    app = make_app()
+    app._ptt_held = True
+
+    StaticDesktopApp.cancel_push_to_talk(app)
+
+    assert app.voice_state.value == "Voice capture cancelled"
