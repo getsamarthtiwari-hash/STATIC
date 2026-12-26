@@ -110,7 +110,6 @@ class DesktopController:
             raise DesktopError("Windows could not launch the approved application.") from exc
         return {"launched": pending.app_id}
 
-
     def list_windows(self, *, now: datetime | None = None) -> list[dict[str, object]]:
         """Return one user-requested snapshot of visible window titles."""
         if not self.enabled:
