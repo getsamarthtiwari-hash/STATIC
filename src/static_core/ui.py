@@ -364,9 +364,11 @@ class StaticDesktopApp:
         self.send_button.configure(
             state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
         )
-        self.attach_button.configure(
-            state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
-        )
+        attach_button = getattr(self, "attach_button", None)
+        if attach_button is not None:
+            attach_button.configure(
+                state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+            )
         self.research_button.configure(
             state=tk.NORMAL if self.research_enabled and not self.safety_stopped else tk.DISABLED
         )
@@ -406,7 +408,9 @@ class StaticDesktopApp:
         if stopped:
             self.attached_image_base64 = None
             self.attached_image_name = None
-            self.image_label.configure(text="No image attached")
+            image_label = getattr(self, "image_label", None)
+            if image_label is not None:
+                image_label.configure(text="No image attached")
             self.generation += 1
             if self.busy and self.history and self.history[-1]["role"] == "user":
                 self.history.pop()
@@ -700,10 +704,12 @@ class StaticDesktopApp:
         messages = list(self.history)
         session_id = self.session_id
         persist = bool(self.persist_memory.get())
-        image_base64 = self.attached_image_base64
+        image_base64 = getattr(self, "attached_image_base64", None)
         self.attached_image_base64 = None
         self.attached_image_name = None
-        self.image_label.configure(text="No image attached")
+        image_label = getattr(self, "image_label", None)
+        if image_label is not None:
+            image_label.configure(text="No image attached")
         if image_base64 is not None:
             operation = lambda: self.client.request(
                 "/v1/vision/chat",
