@@ -115,3 +115,54 @@ def test_window_control_is_windows_only(monkeypatch: pytest.MonkeyPatch) -> None
         enumerate_visible_windows()
     with pytest.raises(WindowControlError, match="only on Windows"):
         focus_visible_window(1234, 4321)
+
+
+def test_window_state_requires_preview_and_confirmation() -> None:
+    controller = DesktopController(enabled=True)
+    now = datetime.now(UTC)
+    with (
+        patch("static_core.desktop.sys.platform", "win32"),
+        patch(
+            "static_core.desktop.enumerate_visible_windows",
+            return_value=[VisibleWindow(5678, "Calculator", False, 9876)],
+        ),
+        patch("static_core.desktop.set_visible_window_state") as change_state,
+    ):
+        windows = controller.list_windows(now=now)
+        preview = controller.preview_window_state(
+            str(windows[0]["window_token"]), "minimize", now=now
+        )
+        assert preview["action"] == "minimize"
+        assert preview["title"] == "Calculator"
+
+        result = controller.execute_window_state(str(preview["token"]), now=now)
+
+        assert result == {"action": "minimize", "window": "Calculator"}
+        change_state.assert_called_once_with(5678, 9876, "minimize")
+        with pytest.raises(DesktopError, match="invalid"):
+            controller.execute_window_state(str(preview["token"]), now=now)
+
+
+def test_window_state_rejects_unsupported_action_and_emergency_stop_clears_tokens() -> None:
+    controller = DesktopController(enabled=True)
+    now = datetime.now(UTC)
+    with (
+        patch("static_core.desktop.sys.platform", "win32"),
+        patch(
+            "static_core.desktop.enumerate_visible_windows",
+            return_value=[VisibleWindow(5678, "Calculator", False, 9876)],
+        ),
+    ):
+        windows = controller.list_windows(now=now)
+        with pytest.raises(DesktopError, match="Only minimize and restore"):
+            controller.preview_window_state(
+                str(windows[0]["window_token"]), "close", now=now
+            )
+
+        windows = controller.list_windows(now=now)
+        preview = controller.preview_window_state(
+            str(windows[0]["window_token"]), "restore", now=now
+        )
+        controller.emergency_stop()
+        with pytest.raises(DesktopError, match="stopped"):
+            controller.execute_window_state(str(preview["token"]), now=now)
