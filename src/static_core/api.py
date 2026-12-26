@@ -64,8 +64,6 @@ PROTECTED_DESKTOP_PATHS = {
     "/v1/desktop/focus/execute",
     "/v1/desktop/window-state/preview",
     "/v1/desktop/window-state/execute",
-    "/v1/desktop/window-state/preview",
-    "/v1/desktop/window-state/execute",
     "/v1/images/normalize",
 }
 MAX_VISION_IMAGE_DIMENSION = 2048
