@@ -459,3 +459,32 @@ async def test_task_execution_is_blocked_by_emergency_stop(
     finally:
         if safety_controller.stopped:
             safety_controller.resume(confirmed=True)
+
+
+@pytest.mark.asyncio
+async def test_task_history_can_be_cleared_explicitly(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.agents import AgentOutput
+    from static_core.task_engine import TaskEngine
+
+    class StubAgent:
+        name = "planning"
+
+        async def run(self, request):
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    monkeypatch.setattr("static_core.api.task_engine", TaskEngine([StubAgent()]))
+    created = await client.post(
+        "/v1/tasks",
+        json={
+            "title": "Clearable",
+            "steps": [{"step_id": "plan", "agent": "planning", "query": "Plan this task"}],
+        },
+    )
+    assert created.status_code == 201
+    cleared = await client.delete("/v1/tasks")
+    assert cleared.status_code == 200
+    assert cleared.json() == {"deleted": 1}
+    missing = await client.get(f"/v1/tasks/{created.json()['task_id']}")
+    assert missing.status_code == 404
