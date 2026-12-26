@@ -249,7 +249,6 @@ async def chat(payload: ChatInput) -> dict[str, str]:
     }
 
 
-
 @app.post("/v1/documents/extract")
 async def document_extract(payload: DocumentExtractInput) -> dict[str, object]:
     """Extract bounded PDF or UTF-8 text locally without saving the source."""
