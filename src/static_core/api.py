@@ -16,6 +16,11 @@ from static_core.assistant import AssistantError, AssistantService
 from static_core.config import get_settings
 from static_core.coordinator import Coordinator
 from static_core.desktop_api import router as desktop_router
+from static_core.document_intake import (
+    MAX_DOCUMENT_BYTES,
+    DocumentIntakeError,
+    extract_document,
+)
 from static_core.image_api import router as image_router
 from static_core.image_intake import MAX_IMAGE_BYTES, ImageIntakeError, normalize_image
 from static_core.memory import (
@@ -76,6 +81,14 @@ class ChatInput(BaseModel):
             if previous.role == current.role:
                 raise ValueError("Conversation messages must alternate user and assistant roles.")
         return self
+
+
+class DocumentExtractInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    filename: str = Field(min_length=1, max_length=512)
+    content_base64: str = Field(
+        min_length=4, max_length=((MAX_DOCUMENT_BYTES + 2) // 3) * 4 + 4
+    )
 
 
 class VisionChatInput(ChatInput):
@@ -235,6 +248,33 @@ async def chat(payload: ChatInput) -> dict[str, str]:
         "model": result.model,
         "provider": result.provider,
         "context_budget": result.context_budget,
+    }
+
+
+
+@app.post("/v1/documents/extract")
+async def document_extract(payload: DocumentExtractInput) -> dict[str, object]:
+    """Extract bounded PDF or UTF-8 text locally without saving the source."""
+    try:
+        raw = base64.b64decode(payload.content_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(
+            status_code=422, detail="The document payload is not valid base64."
+        ) from exc
+    if len(raw) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(status_code=413, detail="The document exceeds the 10 MiB input limit.")
+    try:
+        document = extract_document(raw, payload.filename)
+    except DocumentIntakeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "filename": document.filename,
+        "format": document.format,
+        "text": document.text,
+        "page_count": document.page_count,
+        "character_count": document.character_count,
+        "persisted": False,
+        "external_transfer": False,
     }
 
 
@@ -485,6 +525,8 @@ async def safety_and_activity_middleware(request: Request, call_next):
             event = "chat_request"
         elif path == "/v1/vision/chat":
             event = "vision_request"
+        elif path == "/v1/documents/extract":
+            event = "document_extract"
         elif path == "/v1/assistant/respond":
             event = "assistant_request"
         elif path == "/v1/research":
