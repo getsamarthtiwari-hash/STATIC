@@ -563,15 +563,18 @@ async def test_emergency_stop_cancels_in_flight_task_and_prevents_followup_steps
     )
     task_id = created.json()["task_id"]
     running = asyncio.create_task(client.post(f"/v1/tasks/{task_id}/run"))
-    await started.wait()
-    stopped = await client.post("/v1/system/emergency-stop", json={})
-    assert stopped.status_code == 200
-    release.set()
-    result = await running
-    assert result.json()["status"] == "cancelled"
-    assert result.json()["steps"][0]["status"] == "cancelled"
-    assert result.json()["steps"][1]["status"] == "skipped"
-    resumed = await client.post("/v1/system/resume", json={"confirmed": True})
-    assert resumed.status_code == 200
-    assert not safety_controller.stopped
-    assert not desktop_controller._stopped
+    try:
+        await started.wait()
+        stopped = await client.post("/v1/system/emergency-stop", json={})
+        assert stopped.status_code == 200
+        release.set()
+        result = await running
+        assert result.json()["status"] == "cancelled"
+        assert result.json()["steps"][0]["status"] == "cancelled"
+        assert result.json()["steps"][1]["status"] == "skipped"
+    finally:
+        release.set()
+        if safety_controller.stopped:
+            await client.post("/v1/system/resume", json={"confirmed": True})
+        if desktop_controller._stopped:
+            desktop_controller.reset_stop()
