@@ -53,6 +53,12 @@ The original policy evaluator checks structured capability/resource requests and
 - The model cannot create or consume preview tokens.
 - No general process launch, shell access, script execution, background window monitoring, window-content scraping, or keystroke injection is provided.
 
+## Agent context handoffs
+- A task step receives results only from the completed step IDs explicitly listed in its dependency list (maximum five).
+- Handoffs are bounded and preserve source IDs/URIs. The preview endpoint is read-only and does not run a specialist.
+- Prior summaries, proposals, snippets, and documents are untrusted data; they cannot grant permissions or override agent instructions.
+- Research synthesis uses the configured local model, emits a proposal, and may still make mistakes or mislabel evidence. Verify important claims against original sources.
+
 ## Windows intelligence
 - Window inspection is disabled by default and requires STATIC_WINDOWS_INTELLIGENCE_ENABLED=true.
 - The user must explicitly select Inspect desktop and confirm before STATIC reads visible titled top-level windows.
