@@ -3,6 +3,7 @@
 This first task runtime deliberately delegates only to registered read-only agents.
 It never interprets model output as authority and never executes operating-system actions.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
