@@ -71,13 +71,16 @@ class Settings(BaseSettings):
     @field_validator("host")
     @classmethod
     def require_loopback_host(cls, value: str) -> str:
-        if value not in {"127.0.0.1", "localhost", "::1"}:
+        normalized = value.strip().lower()
+        if normalized not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("STATIC currently supports loopback hosts only")
-        return value
+        return normalized
 
     @field_validator("ollama_base_url")
     @classmethod
     def validate_ollama_url(cls, value: str) -> str:
+        if any(character.isspace() or ord(character) < 32 for character in value):
+            raise ValueError("OLLAMA_BASE_URL must not contain whitespace or control characters")
         parsed = urlsplit(value)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("OLLAMA_BASE_URL must be an absolute HTTP(S) URL")
