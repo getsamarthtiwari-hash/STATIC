@@ -704,7 +704,6 @@ class StaticDesktopApp:
         self.attached_image_name = image_path.name
         self.image_label.configure(text=f"Attached: {image_path.name[:32]}")
 
-
     def capture_screenshot(self) -> None:
         """Capture the primary display only after an explicit user action."""
         if self.safety_stopped or self.busy:
