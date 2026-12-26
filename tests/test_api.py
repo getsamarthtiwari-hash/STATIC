@@ -518,3 +518,60 @@ async def test_task_plan_endpoint_returns_preview_without_creating_or_running_ta
 async def test_task_plan_endpoint_rejects_invalid_goal(client: httpx.AsyncClient) -> None:
     response = await client.post("/v1/tasks/plan", json={"goal": "x"})
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_emergency_stop_cancels_in_flight_task_and_prevents_followup_steps(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    import asyncio
+
+    from static_core.agents import AgentOutput
+    from static_core.desktop_api import desktop_controller
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+    from static_core.task_engine import TaskEngine
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class WaitingAgent:
+        name = "planning"
+
+        async def run(self, request):
+            started.set()
+            await release.wait()
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    monkeypatch.setattr("static_core.api.task_engine", TaskEngine([WaitingAgent()]))
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    created = await client.post(
+        "/v1/tasks",
+        json={
+            "title": "Stop test",
+            "steps": [
+                {"step_id": "first", "agent": "planning", "query": "First task"},
+                {
+                    "step_id": "second",
+                    "agent": "planning",
+                    "query": "Second task",
+                    "depends_on": ["first"],
+                },
+            ],
+        },
+    )
+    task_id = created.json()["task_id"]
+    running = asyncio.create_task(client.post(f"/v1/tasks/{task_id}/run"))
+    await started.wait()
+    stopped = await client.post("/v1/system/emergency-stop", json={})
+    assert stopped.status_code == 200
+    release.set()
+    result = await running
+    assert result.json()["status"] == "cancelled"
+    assert result.json()["steps"][0]["status"] == "cancelled"
+    assert result.json()["steps"][1]["status"] == "skipped"
+    resumed = await client.post("/v1/system/resume", json={"confirmed": True})
+    assert resumed.status_code == 200
+    assert not safety_controller.stopped
+    assert not desktop_controller._stopped
