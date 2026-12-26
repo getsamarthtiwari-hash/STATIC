@@ -601,7 +601,8 @@ class StaticDesktopApp:
                 "Task history is stored locally and survives restarts."
                 if self.task_history_enabled
                 else (
-                    "Task history is in memory only; enable STATIC_TASK_HISTORY_ENABLED to persist it."
+                    "Task history is in memory only; enable "
+                    "STATIC_TASK_HISTORY_ENABLED to persist it."
                 )
             ),
             style="Subtle.TLabel",
@@ -1415,7 +1416,8 @@ class StaticDesktopApp:
                             "Task history is stored locally and survives restarts."
                             if self.task_history_enabled
                             else (
-                                "Task history is in memory only; enable STATIC_TASK_HISTORY_ENABLED to persist it."
+                                "Task history is in memory only; enable "
+                    "STATIC_TASK_HISTORY_ENABLED to persist it."
                             )
                         )
                     )
