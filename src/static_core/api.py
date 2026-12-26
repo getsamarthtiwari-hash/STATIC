@@ -14,6 +14,7 @@ from static_core.assistant import AssistantError, AssistantService
 from static_core.config import get_settings
 from static_core.coordinator import Coordinator
 from static_core.desktop_api import router as desktop_router
+from static_core.image_api import router as image_router
 from static_core.memory import (
     ConversationSave,
     MemoryCreate,
@@ -398,6 +399,7 @@ async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
 
 # Desktop routes remain isolated from model/provider tool interfaces.
 app.include_router(model_capability_router)
+app.include_router(image_router)
 app.include_router(desktop_router)
 app.include_router(system_router)
 
@@ -410,7 +412,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
         or path == "/v1/assistant/respond"
         or path == "/v1/research"
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
-        or path in {"/v1/desktop/preview", "/v1/desktop/execute"}
+        or path in {"/v1/desktop/preview", "/v1/desktop/execute", "/v1/images/normalize"}
     )
     if protected and safety_controller.stopped:
         activity_log.record("protected_request", outcome="blocked")
@@ -430,6 +432,8 @@ async def safety_and_activity_middleware(request: Request, call_next):
             event = "voice_request"
         elif path.startswith("/v1/desktop/"):
             event = "desktop_request"
+        elif path.startswith("/v1/images/"):
+            event = "image_intake"
         else:
             event = "api_mutation"
         outcome = "ok" if response.status_code < 400 else "error"
