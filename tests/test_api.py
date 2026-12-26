@@ -579,7 +579,9 @@ async def test_emergency_stop_cancels_in_flight_task_and_prevents_followup_steps
 
 
 @pytest.mark.asyncio
-async def test_windows_intelligence_status_is_disabled_by_default(client: httpx.AsyncClient) -> None:
+async def test_windows_intelligence_status_is_disabled_by_default(
+    client: httpx.AsyncClient,
+) -> None:
     response = await client.get("/v1/windows/status")
     assert response.status_code == 200
     assert response.json()["enabled"] is False
@@ -605,7 +607,9 @@ async def test_windows_inspection_returns_user_requested_snapshot(
         def inspect(self):
             return {
                 "active_window_title": "Editor",
-                "windows": [{"title": "Editor", "class_name": "EditorWindow", "is_foreground": True}],
+                "windows": [
+                    {"title": "Editor", "class_name": "EditorWindow", "is_foreground": True}
+                ],
                 "window_count": 1,
                 "truncated": False,
                 "read_only": True,
