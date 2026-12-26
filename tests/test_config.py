@@ -24,6 +24,7 @@ def test_loopback_host_is_default() -> None:
     assert settings.host == "127.0.0.1"
     assert settings.task_history_enabled is False
 
+
 @pytest.mark.parametrize(
     ("host", "expected"),
     [("LOCALHOST", "localhost"), (" 127.0.0.1 ", "127.0.0.1"), ("::1", "::1")],
