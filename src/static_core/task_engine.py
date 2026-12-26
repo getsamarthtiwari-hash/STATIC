@@ -12,8 +12,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from static_core.agents import AgentOutput, SpecialistAgent
-from static_core.research import ResearchQuery
+from static_core.agents import AgentOutput, AgentRequest, SpecialistAgent
 
 
 class TaskStatus(StrEnum):
@@ -190,13 +189,11 @@ class TaskEngine:
             self._touch(record)
             try:
                 agent = self._agents[step_record.step.agent]
-                query = ResearchQuery(
+                request = AgentRequest(
                     query=step_record.step.query,
-                    include_web=agent.name == "web_research",
-                    include_files=agent.name == "file_search",
                     max_results=step_record.step.max_results,
                 )
-                output = await agent.run(query)
+                output = await agent.run(request)
                 if record.status is TaskStatus.CANCELLED:
                     return record.model_copy(deep=True)
                 step_record.output = output
