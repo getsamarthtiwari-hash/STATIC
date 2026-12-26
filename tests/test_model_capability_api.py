@@ -132,3 +132,77 @@ async def test_model_recommendations_reject_invalid_task(
     response = await client.get("/v1/models/recommendations", params={"task": "unknown-task"})
 
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_context_budget_endpoint_previews_without_sending_message_content(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_profile(name: str) -> ModelCapabilityProfile:
+        return ModelCapabilityProfile(
+            provider="ollama",
+            model_name=name,
+            context_window_tokens=100,
+        )
+
+    monkeypatch.setattr(model_manager, "capability_profile", fake_profile)
+    response = await client.post(
+        "/v1/models/context-budget",
+        json={
+            "messages": [
+                {"role": "user", "content": "earlier " * 30},
+                {"role": "assistant", "content": "old answer " * 30},
+                {"role": "user", "content": "latest"},
+            ],
+            "reserved_output_tokens": 10,
+            "system_overhead_tokens": 10,
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["preview_only"] is True
+    assert payload["messages_sent"] is False
+    assert payload["budget"]["kept_message_indices"] == [2]
+    assert payload["budget"]["dropped_message_count"] == 2
+    assert "latest" not in str(payload)
+
+
+@pytest.mark.asyncio
+async def test_context_budget_endpoint_rejects_unknown_context_window(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_profile(name: str) -> ModelCapabilityProfile:
+        return ModelCapabilityProfile(provider="ollama", model_name=name)
+
+    monkeypatch.setattr(model_manager, "capability_profile", fake_profile)
+    response = await client.post(
+        "/v1/models/context-budget",
+        json={"messages": [{"role": "user", "content": "Hello"}]},
+    )
+
+    assert response.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_context_budget_endpoint_rejects_oversized_latest_user_message(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_profile(name: str) -> ModelCapabilityProfile:
+        return ModelCapabilityProfile(
+            provider="ollama",
+            model_name=name,
+            context_window_tokens=50,
+        )
+
+    monkeypatch.setattr(model_manager, "capability_profile", fake_profile)
+    response = await client.post(
+        "/v1/models/context-budget",
+        json={
+            "messages": [{"role": "user", "content": "too long " * 100}],
+            "reserved_output_tokens": 10,
+            "system_overhead_tokens": 10,
+        },
+    )
+
+    assert response.status_code == 422
