@@ -49,6 +49,8 @@ def enumerate_visible_windows(*, limit: int = 100) -> list[VisibleWindow]:
     windows: list[VisibleWindow] = []
 
     def collect(hwnd, _lparam) -> bool:
+        if len(windows) >= limit:
+            return True
         if not user32.IsWindowVisible(hwnd):
             return True
         length = user32.GetWindowTextLengthW(hwnd)
