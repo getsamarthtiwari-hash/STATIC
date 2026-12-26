@@ -61,9 +61,7 @@ def test_regenerate_is_available_only_after_a_text_reply():
     assert can_regenerate_reply(history)
     assert not can_regenerate_reply(history, last_turn_had_image=True)
     assert not can_regenerate_reply(history[:1])
-    assert not can_regenerate_reply(
-        [{"role": "assistant", "content": "An orphaned reply."}]
-    )
+    assert not can_regenerate_reply([{"role": "assistant", "content": "An orphaned reply."}])
     assert not can_regenerate_reply(
         [
             {"role": "user", "content": "Question"},
