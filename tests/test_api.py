@@ -503,9 +503,7 @@ async def test_task_plan_endpoint_returns_preview_without_creating_or_running_ta
         )
 
     monkeypatch.setattr("static_core.api.task_planner.propose", fake_propose)
-    response = await client.post(
-        "/v1/tasks/plan", json={"goal": "Plan a STATIC milestone"}
-    )
+    response = await client.post("/v1/tasks/plan", json={"goal": "Plan a STATIC milestone"})
     assert response.status_code == 200
     assert response.json()["plan"]["title"] == "Preview only"
     assert response.json()["execution_started"] is False
