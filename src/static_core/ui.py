@@ -314,11 +314,13 @@ class StaticDesktopApp:
         self.mic_button.pack(side=tk.LEFT)
         self.mic_button.bind("<ButtonPress-1>", self.begin_push_to_talk)
         self.mic_button.bind("<ButtonRelease-1>", self.end_push_to_talk)
+        self.root.bind_all("<ButtonRelease-1>", self._release_push_to_talk_anywhere, add="+")
+        self.root.bind("<Escape>", self.cancel_push_to_talk)
         ttk.Label(
             voice_row,
             text=(
-                "Microphone is active only while this button is held. "
-                "Transcripts are not sent automatically."
+                "Microphone is active only while this button is held. Release anywhere to finish, "
+                "or press Esc to cancel. Transcripts are never sent automatically."
             ),
             style="Subtle.TLabel",
             font=("Segoe UI", 9),
@@ -780,6 +782,17 @@ class StaticDesktopApp:
         if self._capture is not None and self._voice_session_id is not None:
             self._finish_push_to_talk()
         self.mic_button.configure(text="Hold to talk")
+        return "break"
+
+    def _release_push_to_talk_anywhere(self, _event=None) -> None:
+        if self._ptt_held:
+            self.end_push_to_talk()
+
+    def cancel_push_to_talk(self, _event=None):
+        if self._ptt_held or self._capture is not None or self._voice_session_id is not None:
+            self._discard_active_voice()
+            self.voice_state.set("Voice capture cancelled")
+            self.status.set("Voice capture cancelled")
         return "break"
 
     def _finish_push_to_talk(self) -> None:

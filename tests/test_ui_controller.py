@@ -67,6 +67,10 @@ def make_app(prompt=""):
     app.voice_output_available = False
     app.auto_speak_replies = DummyVar(False)
     app.speech_active = False
+    app._ptt_held = False
+    app._capture = None
+    app._voice_session_id = None
+    app.mic_button = DummyWidget()
     app.events = queue.Queue()
     app.client = DummyWidget()
     app.requests = []
@@ -369,3 +373,99 @@ def test_stop_speech_requests_local_playback_cancellation():
 
     assert stopped == [True]
     assert app.speech_active is True
+
+
+def test_push_to_talk_release_anywhere_finishes_active_capture():
+    app = make_app()
+    app._ptt_held = True
+    finished = []
+    app.end_push_to_talk = lambda: finished.append(True)
+
+    StaticDesktopApp._release_push_to_talk_anywhere(app)
+
+    assert finished == [True]
+
+
+def test_push_to_talk_release_anywhere_is_noop_when_not_held():
+    app = make_app()
+    finished = []
+    app.end_push_to_talk = lambda: finished.append(True)
+
+    StaticDesktopApp._release_push_to_talk_anywhere(app)
+
+    assert finished == []
+
+
+def test_escape_cancels_active_voice_capture_and_session():
+    app = make_app()
+    app._ptt_held = True
+
+    result = StaticDesktopApp.cancel_push_to_talk(app)
+
+    assert result == "break"
+    assert ("discard_voice",) in app.calls
+    assert app.status.value == "Voice capture cancelled"
+
+
+def test_escape_without_active_voice_is_safe_noop():
+    app = make_app()
+
+    result = StaticDesktopApp.cancel_push_to_talk(app)
+
+    assert result == "break"
+    assert ("discard_voice",) not in app.calls
+
+
+def test_late_voice_session_start_is_stopped_after_user_cancels():
+    app = make_app()
+    app.root = DummyWidget()
+    app.root.after = lambda *_args: None
+    app.events.put(("voice_started", {"session_id": "late-session"}))
+
+    StaticDesktopApp._drain_events(app)
+
+    assert app._voice_session_id is None
+    assert app._capture is None
+    assert app.mic_button.options["text"] == "Hold to talk"
+    kind, operation = app.calls[-1]
+    assert kind == "voice_stop"
+    operation()
+    assert app.requests[-1][0] == "/v1/voice/session/late-session/stop"
+
+
+def test_escape_updates_voice_state_to_cancelled():
+    app = make_app()
+    app._ptt_held = True
+
+    StaticDesktopApp.cancel_push_to_talk(app)
+
+    assert app.voice_state.value == "Voice capture cancelled"
+
+
+def test_discard_active_voice_stops_capture_and_local_session():
+    app = make_app()
+    del app._discard_active_voice
+
+    class Capture:
+        stopped = False
+
+        def stop(self):
+            self.stopped = True
+            return b"discarded audio"
+
+    capture = Capture()
+    app._ptt_held = True
+    app._capture = capture
+    app._voice_session_id = "active-session"
+
+    StaticDesktopApp._discard_active_voice(app)
+
+    assert capture.stopped is True
+    assert app._capture is None
+    assert app._voice_session_id is None
+    assert app._ptt_held is False
+    assert app.mic_button.options["text"] == "Hold to talk"
+    kind, operation = app.calls[-1]
+    assert kind == "voice_stop"
+    operation()
+    assert app.requests[-1][0] == "/v1/voice/session/active-session/stop"
