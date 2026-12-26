@@ -1,9 +1,10 @@
 """Coordinator: routes text requests and evaluates proposed actions."""
 
+from static_core.context_budget import ContextBudgetError, budget_messages
 from static_core.model_manager import ModelManager
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.policy import PolicyEngine
-from static_core.providers.base import ChatMessage, ChatResult, ModelProvider
+from static_core.providers.base import ChatMessage, ChatResult, ModelProvider, ProviderError
 from static_core.request_router import RequestUnderstanding, understand_request
 
 
@@ -22,7 +23,32 @@ class Coordinator:
         if self._provider is None:
             raise RuntimeError("No model provider is configured.")
         model = self._model_manager.selected_model if self._model_manager else None
-        return await self._provider.chat(messages, model=model)
+        if self._model_manager is None or model is None:
+            raise ProviderError("A selected local model is required for safe context budgeting.")
+
+        # Inspect provider metadata before every chat. The manager caches profiles
+        # for this process and invalidates them when the user changes model.
+        try:
+            profile = await self._model_manager.capability_profile(model)
+        except ValueError as exc:
+            raise ProviderError("The selected local model is no longer installed.") from exc
+        if profile.context_window_tokens is None:
+            raise ProviderError(
+                "The selected model does not report its context window; "
+                "STATIC will not guess or send an unbudgeted conversation."
+            )
+
+        try:
+            budget = budget_messages(
+                messages,
+                context_window_tokens=profile.context_window_tokens,
+            )
+        except (ContextBudgetError, ValueError) as exc:
+            raise ProviderError(f"The conversation cannot safely fit this model: {exc}") from exc
+
+        selected_messages = [messages[index] for index in budget.kept_message_indices]
+        result = await self._provider.chat(selected_messages, model=model)
+        return result.model_copy(update={"context_budget": budget.model_dump()})
 
     async def list_models(self):
         if self._model_manager is None:

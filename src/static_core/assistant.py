@@ -22,6 +22,7 @@ class AssistantResult(BaseModel):
     session_id: str | None = None
     saved: bool = False
     save_error: str | None = None
+    context_budget: dict[str, object] | None = None
 
 
 class AssistantService:
@@ -69,4 +70,5 @@ class AssistantService:
             session_id=saved_session,
             saved=saved,
             save_error=save_error,
+            context_budget=result.context_budget,
         )

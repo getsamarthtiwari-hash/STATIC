@@ -93,3 +93,25 @@ async def test_model_manager_ignores_malformed_or_unknown_capability_metadata() 
     assert profile.context_window_tokens is None
     assert profile.supports_vision is False
     assert profile.supports_structured_output is False
+
+
+@pytest.mark.asyncio
+async def test_model_manager_caches_profile_until_model_selection_changes() -> None:
+    class CountingProvider(FakeProvider):
+        def __init__(self):
+            self.show_calls = 0
+
+        async def show_model(self, name: str) -> dict[str, object]:
+            self.show_calls += 1
+            return await super().show_model(name)
+
+    provider = CountingProvider()
+    manager = ModelManager(provider, "llama3.2")  # type: ignore[arg-type]
+
+    await manager.capability_profile("qwen2.5:7b")
+    await manager.capability_profile("qwen2.5:7b")
+    assert provider.show_calls == 1
+
+    await manager.select_model("llama3.2")
+    await manager.capability_profile("qwen2.5:7b")
+    assert provider.show_calls == 2

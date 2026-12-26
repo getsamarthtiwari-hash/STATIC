@@ -17,6 +17,7 @@ class ChatResult(BaseModel):
     model: str
     provider: str
     done: bool = True
+    context_budget: dict[str, object] | None = None
 
 
 class ProviderError(RuntimeError):
