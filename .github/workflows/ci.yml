@@ -41,6 +41,8 @@ jobs:
           cache: "pip"
       - name: Install application and optional dependencies
         run: python -m pip install -e ".[dev,desktop,voice,build]" pip-audit
+      - name: Update the runner-provided setuptools
+        run: python -m pip install --upgrade "setuptools>=84.1.0"
       - name: Remove the local editable project before auditing third-party packages
         run: python -m pip uninstall -y static-assistant
       - name: Audit resolved dependencies
