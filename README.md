@@ -40,6 +40,8 @@ To analyze an image, use **Attach image**, write a question, and send it. STATIC
 
 To analyze the current screen, press **Capture screen**, review the primary-display preview, and explicitly attach it. The screenshot is submitted only when you separately press **Send**. Capture is one-shot, in-memory, and never runs in the background. See [Phase 10.3](docs/PHASE_10_3.md) for limits and privacy details.
 
+To analyze a document, use **Attach document**, review the extracted text, and explicitly attach it before sending your question. STATIC supports bounded local PDF, TXT, and Markdown extraction; scanned PDFs are not OCR-processed. Extracted text may be saved only if conversation persistence is explicitly enabled. See [Phase 10.4](docs/PHASE_10_4.md) for limits and privacy details.
+
 Hold **Hold to talk** to capture microphone audio. Releasing the button ends capture and inserts a local transcript into the message box; it is never sent automatically. Enable voice in `.env` and configure an already-downloaded local speech model before using recognition.
 
 OpenAPI docs: http://127.0.0.1:8765/docs
