@@ -91,3 +91,38 @@ class OllamaProvider:
         except (KeyError, TypeError, ValueError) as exc:
             raise ProviderError("The local model service returned an unexpected response.") from exc
         return ChatResult(content=content, model=returned_model, provider="ollama")
+    async def chat_with_image(
+        self,
+        messages: list[ChatMessage],
+        image_data: bytes,
+        *,
+        model: str | None = None,
+    ) -> ChatResult:
+        """Send one normalized image to the selected local Ollama vision model."""
+        import base64
+
+        if not messages or messages[-1].role != "user":
+            raise ProviderError("An image must be attached to the latest user message.")
+        if not image_data:
+            raise ProviderError("The normalized image is empty.")
+
+        ollama_messages = build_ollama_messages(messages)
+        ollama_messages[-1]["images"] = [base64.b64encode(image_data).decode("ascii")]
+        payload = {
+            "model": model or self._settings.ollama_model,
+            "messages": ollama_messages,
+            "stream": False,
+        }
+        response = await self._request("POST", "/api/chat", json=payload)
+        try:
+            data = response.json()
+            content = data["message"]["content"]
+            returned_model = data.get("model", payload["model"])
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("Invalid model response")
+            if not isinstance(returned_model, str):
+                raise ValueError("Invalid returned model")
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ProviderError("The local vision model returned an unexpected response.") from exc
+        return ChatResult(content=content, model=returned_model, provider="ollama")
+
