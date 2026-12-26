@@ -159,3 +159,55 @@ def test_unknown_task_and_invalid_history_limit_are_rejected():
         engine.get(uuid4())
     with pytest.raises(TaskEngineError, match="limit"):
         engine.list(limit=0)
+
+
+@pytest.mark.asyncio
+async def test_cancelling_in_flight_step_prevents_later_steps():
+    import asyncio
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class WaitingAgent(StubAgent):
+        async def run(self, request):
+            self.calls.append(request)
+            started.set()
+            await release.wait()
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    agent = WaitingAgent()
+    engine = TaskEngine([agent])
+    task = engine.create(plan())
+    running = asyncio.create_task(engine.run(task.task_id))
+    await started.wait()
+    cancelled = engine.cancel(task.task_id)
+    assert cancelled.status is TaskStatus.CANCELLED
+    release.set()
+    result = await running
+    assert result.status is TaskStatus.CANCELLED
+    assert result.steps[0].status is StepStatus.CANCELLED
+    assert result.steps[1].status is StepStatus.SKIPPED
+    assert len(agent.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_duplicate_concurrent_run_is_rejected():
+    import asyncio
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class WaitingAgent(StubAgent):
+        async def run(self, request):
+            started.set()
+            await release.wait()
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    engine = TaskEngine([WaitingAgent()])
+    task = engine.create(plan())
+    running = asyncio.create_task(engine.run(task.task_id))
+    await started.wait()
+    with pytest.raises(TaskEngineError, match="already running"):
+        await engine.run(task.task_id)
+    release.set()
+    assert (await running).status is TaskStatus.COMPLETED
