@@ -973,9 +973,7 @@ class StaticDesktopApp:
                     if value.get("image"):
                         self._append(
                             "Vision",
-                            "The selected image was analyzed by the active local vision model. "
-                            ("It was normalized in memory and was not saved or sent "
-                            "to a cloud service."),
+                            "Image analyzed locally; not saved or sent to cloud.",
                         )
                     budget = value.get("context_budget") or {}
                     dropped = int(budget.get("dropped_message_count", 0) or 0)
