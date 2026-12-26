@@ -5,7 +5,7 @@ import tkinter as tk
 from PIL import Image
 
 from static_core.screenshot_capture import ScreenshotCapture
-from static_core.ui import StaticDesktopApp
+from static_core.ui import StaticDesktopApp, split_speech_text
 
 
 class DummyWidget:
@@ -64,6 +64,9 @@ def make_app(prompt=""):
     app.desktop_app_var = DummyVar("calculator")
     app.status = DummyVar("")
     app.voice_state = DummyVar("")
+    app.voice_output_available = False
+    app.auto_speak_replies = DummyVar(False)
+    app.speech_active = False
     app.events = queue.Queue()
     app.client = DummyWidget()
     app.requests = []
@@ -74,6 +77,9 @@ def make_app(prompt=""):
 
     app.client.request = request
     app.send_button = DummyWidget()
+    app.speak_button = DummyWidget()
+    app.auto_speak_checkbox = DummyWidget()
+    app.stop_speech_button = DummyWidget()
     app.attach_button = DummyWidget()
     app.capture_button = DummyWidget()
     app.document_button = DummyWidget()
@@ -322,3 +328,44 @@ def test_send_includes_reviewed_document_text_only_after_explicit_send():
     operation()
     assert app.requests[0][0] == "/v1/assistant/respond"
     assert app.requests[0][1]["messages"][0]["content"] == message
+
+
+def test_speech_chunks_respect_local_synthesis_limit_without_dropping_words():
+    text = " ".join(f"word{i}" for i in range(1800))
+    chunks = split_speech_text(text)
+
+    assert len(chunks) > 1
+    assert all(1 <= len(chunk) <= 4000 for chunk in chunks)
+    assert " ".join(chunks) == text
+
+
+def test_automatic_speech_is_opt_in_and_uses_local_client():
+    app = make_app()
+    app.voice_output_available = True
+    spoken = []
+    app.client.prepare_speech = lambda: app.calls.append(("prepare_speech",))
+    app.client.speak = lambda text: spoken.append(text) or True
+
+    StaticDesktopApp._maybe_speak_reply(app, "A reply")
+
+    assert not any(call[0] == "speak" for call in app.calls)
+    app.auto_speak_replies.set(True)
+    StaticDesktopApp._maybe_speak_reply(app, "An opted-in spoken reply")
+
+    assert app.speech_active is True
+    kind, operation = app.calls[-1]
+    assert kind == "speak"
+    operation()
+    assert spoken == ["An opted-in spoken reply"]
+
+
+def test_stop_speech_requests_local_playback_cancellation():
+    app = make_app()
+    app.speech_active = True
+    stopped = []
+    app.client.stop_speaking = lambda: stopped.append(True)
+
+    StaticDesktopApp.stop_speaking(app)
+
+    assert stopped == [True]
+    assert app.speech_active is True
