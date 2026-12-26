@@ -69,6 +69,8 @@ class StaticDesktopApp:
         self.client = client or StaticClient()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.history: list[dict[str, str]] = []
+        self.attached_image_base64: str | None = None
+        self.attached_image_name: str | None = None
         self.session_id: str | None = None
         self.persist_memory = tk.BooleanVar(value=False)
         self.model_var = tk.StringVar()
@@ -225,6 +227,10 @@ class StaticDesktopApp:
         self.entry = ttk.Entry(composer, font=("Segoe UI", 11))
         self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=5)
         self.entry.bind("<Return>", lambda _event: self.send())
+        self.attach_button = ttk.Button(composer, text="Attach image", command=self.attach_image)
+        self.attach_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.image_label = ttk.Label(composer, text="No image attached", style="Subtle.TLabel")
+        self.image_label.pack(side=tk.LEFT, padx=(8, 0))
         self.send_button = ttk.Button(
             composer, text="Send message", style="Accent.TButton", command=self.send
         )
@@ -358,6 +364,9 @@ class StaticDesktopApp:
         self.send_button.configure(
             state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
         )
+        self.attach_button.configure(
+            state=tk.DISABLED if self.safety_stopped or self.busy else tk.NORMAL
+        )
         self.research_button.configure(
             state=tk.NORMAL if self.research_enabled and not self.safety_stopped else tk.DISABLED
         )
@@ -395,6 +404,9 @@ class StaticDesktopApp:
     def _apply_safety_state(self, stopped: bool) -> None:
         self.safety_stopped = stopped
         if stopped:
+            self.attached_image_base64 = None
+            self.attached_image_name = None
+            self.image_label.configure(text="No image attached")
             self.generation += 1
             if self.busy and self.history and self.history[-1]["role"] == "user":
                 self.history.pop()
@@ -647,6 +659,32 @@ class StaticDesktopApp:
             ),
         )
 
+    def attach_image(self) -> None:
+        if self.safety_stopped or self.busy:
+            return
+        selected = filedialog.askopenfilename(
+            title="Choose an image to analyze locally",
+            filetypes=[
+                ("Supported images", "*.jpg *.jpeg *.png *.webp"),
+                ("All files", "*.*"),
+            ],
+        )
+        if not selected:
+            return
+        try:
+            image_path = Path(selected)
+            if image_path.stat().st_size > 10 * 1024 * 1024:
+                raise ValueError("Choose an image no larger than 10 MiB.")
+            image_data = image_path.read_bytes()
+            if len(image_data) > 10 * 1024 * 1024:
+                raise ValueError("Choose an image no larger than 10 MiB.")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Could not attach image", str(exc))
+            return
+        self.attached_image_base64 = base64.b64encode(image_data).decode("ascii")
+        self.attached_image_name = image_path.name
+        self.image_label.configure(text=f"Attached: {image_path.name[:32]}")
+
     def send(self) -> None:
         prompt = self.entry.get().strip()
         if not prompt or self.busy or self.safety_stopped:
@@ -662,13 +700,22 @@ class StaticDesktopApp:
         messages = list(self.history)
         session_id = self.session_id
         persist = bool(self.persist_memory.get())
-        self._background(
-            f"chat:{generation}",
-            lambda: self.client.request(
+        image_base64 = self.attached_image_base64
+        self.attached_image_base64 = None
+        self.attached_image_name = None
+        self.image_label.configure(text="No image attached")
+        if image_base64 is not None:
+            operation = lambda: self.client.request(
+                "/v1/vision/chat",
+                {"messages": messages, "image_base64": image_base64},
+                timeout=180,
+            )
+        else:
+            operation = lambda: self.client.request(
                 "/v1/assistant/respond",
                 {"messages": messages, "session_id": session_id, "persist": persist},
-            ),
-        )
+            )
+        self._background(f"chat:{generation}", operation)
 
     def cancel_display(self) -> None:
         self.generation += 1
@@ -915,6 +962,12 @@ class StaticDesktopApp:
                     self.session_id = value.get("session_id") or self.session_id
                     self.history.append({"role": "assistant", "content": answer})
                     self._append("STATIC", answer)
+                    if value.get("image"):
+                        self._append(
+                            "Vision",
+                            "The selected image was analyzed by the active local vision model. "
+                            "It was normalized in memory and was not saved or sent to a cloud service.",
+                        )
                     budget = value.get("context_budget") or {}
                     dropped = int(budget.get("dropped_message_count", 0) or 0)
                     if dropped:
