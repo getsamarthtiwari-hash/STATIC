@@ -747,9 +747,9 @@ class StaticDesktopApp:
         ttk.Button(buttons, text="Attach screenshot", command=attach_capture).pack(
             side=tk.RIGHT, padx=(8, 0)
         )
-        ttk.Button(
-            buttons, text="Cancel", command=self._close_screenshot_preview
-        ).pack(side=tk.RIGHT)
+        ttk.Button(buttons, text="Cancel", command=self._close_screenshot_preview).pack(
+            side=tk.RIGHT
+        )
         window.protocol("WM_DELETE_WINDOW", self._close_screenshot_preview)
 
     def _attach_screenshot_capture(self, capture) -> None:
