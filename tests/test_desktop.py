@@ -50,3 +50,49 @@ def test_emergency_stop_invalidates_previews() -> None:
         controller.emergency_stop()
         with pytest.raises(DesktopError, match="stopped"):
             controller.execute(preview.token)
+
+
+@pytest.mark.parametrize(
+    ("app_id", "executable"),
+    [
+        ("calculator", "calc.exe"),
+        ("notepad", "notepad.exe"),
+        ("paint", "mspaint.exe"),
+        ("file_explorer", "explorer.exe"),
+        ("task_manager", "taskmgr.exe"),
+        ("snipping_tool", "SnippingTool.exe"),
+        ("control_panel", "control.exe"),
+    ],
+)
+def test_allowlisted_windows_apps_use_fixed_shell_free_launch(app_id, executable) -> None:
+    controller = DesktopController(enabled=True)
+    with (
+        patch("static_core.desktop.sys.platform", "win32"),
+        patch("static_core.desktop.subprocess.Popen") as launch,
+    ):
+        preview = controller.preview(app_id)
+        assert preview.app_id == app_id
+        assert controller.execute(preview.token) == {"launched": app_id}
+        launch.assert_called_once_with([executable], shell=False, close_fds=True)
+
+
+def test_available_apps_are_the_fixed_allowlist() -> None:
+    controller = DesktopController(enabled=True)
+    with patch("static_core.desktop.sys.platform", "win32"):
+        assert controller.available_apps == [
+            "calculator",
+            "control_panel",
+            "file_explorer",
+            "notepad",
+            "paint",
+            "snipping_tool",
+            "task_manager",
+        ]
+
+
+def test_unknown_applications_remain_rejected() -> None:
+    controller = DesktopController(enabled=True)
+    with patch("static_core.desktop.sys.platform", "win32"):
+        for app_id in ("powershell", "cmd", "python", "terminal"):
+            with pytest.raises(DesktopError, match="allowlist"):
+                controller.preview(app_id)
