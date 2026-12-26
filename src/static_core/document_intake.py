@@ -40,11 +40,7 @@ def _safe_filename(filename: str) -> str:
 
 def _normalize_text(text: str) -> str:
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    cleaned = [
-        character
-        for character in normalized
-        if character in "\\n\\t" or ord(character) >= 32
-    ]
+    cleaned = [char for char in normalized if char in {chr(10), chr(9)} or ord(char) >= 32]
     normalized = "".join(cleaned).strip()
     if not normalized:
         raise DocumentIntakeError(
