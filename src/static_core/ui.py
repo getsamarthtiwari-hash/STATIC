@@ -602,7 +602,7 @@ class StaticDesktopApp:
                 if self.task_history_enabled
                 else (
                     "Task history is in memory only; enable "
-                    "STATIC_TASK_HISTORY_ENABLED to persist it."
+                                "STATIC_TASK_HISTORY_ENABLED to persist it."
                 )
             ),
             style="Subtle.TLabel",
