@@ -7,7 +7,7 @@
 - Each completed step records its output and a checkpoint. Failed steps stop the plan; completed steps are not repeated when a paused task resumes.
 - A step marked `requires_approval` pauses before agent invocation. It resumes only after an explicit approval call.
 - Cancellation marks unstarted work skipped and marks in-flight work cancelled; a late read-only agent result is discarded and cannot advance later steps. Concurrent duplicate runs are rejected. Terminal tasks cannot be restarted or cancelled.
-- Task history is held in a bounded in-memory ledger (default API instance lifetime); it is not durable across application restarts in this first increment.
+- Task history is held in a bounded in-memory ledger by default. Stage B.3 adds opt-in SQLite persistence and restart recovery through `STATIC_TASK_HISTORY_ENABLED`; persistence remains disabled unless explicitly enabled.
 
 ## Trust and safety
 
