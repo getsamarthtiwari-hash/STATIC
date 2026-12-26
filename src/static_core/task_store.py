@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING
@@ -28,7 +29,7 @@ class SQLiteTaskStore:
         self._lock = RLock()
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute(
                     """
                     CREATE TABLE IF NOT EXISTS tasks (
@@ -48,7 +49,7 @@ class SQLiteTaskStore:
     def save(self, record: TaskRecord) -> None:
         payload = json.dumps(record.model_dump(mode="json"), separators=(",", ":"))
         try:
-            with self._lock, self._connect() as connection:
+            with self._lock, closing(self._connect()) as connection, connection:
                 connection.execute(
                     """
                     INSERT INTO tasks(task_id, created_at, updated_at, payload)
@@ -88,7 +89,7 @@ class SQLiteTaskStore:
                     (limit,),
                 ).fetchall()
             return [TaskRecord.model_validate(json.loads(row["payload"])) for row in rows]
-        except (OSError, sqlite3.Error, TypeError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, sqlite3.Error, TypeError, ValueError) as exc:
             raise TaskStoreError("Task history could not be loaded safely.") from exc
 
     def delete(self, task_id: UUID) -> bool:
