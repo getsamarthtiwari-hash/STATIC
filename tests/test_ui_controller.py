@@ -1,6 +1,10 @@
+import base64
 import queue
 import tkinter as tk
 
+from PIL import Image
+
+from static_core.screenshot_capture import ScreenshotCapture
 from static_core.ui import StaticDesktopApp
 
 
@@ -67,6 +71,7 @@ def make_app(prompt=""):
     app.client.request = request
     app.send_button = DummyWidget()
     app.attach_button = DummyWidget()
+    app.capture_button = DummyWidget()
     app.image_label = DummyWidget("No image attached")
     app.cancel_button = DummyWidget()
     app.research_button = DummyWidget()
@@ -100,6 +105,7 @@ def test_sync_controls_disable_unavailable_capabilities():
     app._sync_controls()
 
     assert app.send_button.options["state"] == tk.NORMAL
+    assert app.capture_button.options["state"] == tk.NORMAL
     assert app.research_button.options["state"] == tk.DISABLED
     assert app.launch_button.options["state"] == tk.DISABLED
     assert app.speak_button.options["state"] == tk.DISABLED
@@ -128,6 +134,7 @@ def test_sync_controls_reflect_available_capabilities_and_emergency_lock():
     app.safety_stopped = True
     app._sync_controls()
     assert app.send_button.options["state"] == tk.DISABLED
+    assert app.capture_button.options["state"] == tk.DISABLED
     assert app.research_button.options["state"] == tk.DISABLED
     assert app.launch_button.options["state"] == tk.DISABLED
     assert app.mic_button.options["state"] == tk.DISABLED
@@ -242,3 +249,27 @@ def test_send_uses_local_vision_endpoint_when_image_is_attached():
     assert app.requests[0][0] == "/v1/vision/chat"
     assert app.requests[0][1]["image_base64"] == "aGVsbG8="
     assert app.requests[0][1]["messages"] == app.history
+
+
+def test_screenshot_is_attached_only_after_review_and_discarded_by_emergency_stop():
+    app = make_app()
+    app._apply_safety_state = StaticDesktopApp._apply_safety_state.__get__(app)
+    capture = ScreenshotCapture(
+        data=b"normalized-screenshot",
+        preview=Image.new("RGB", (64, 48)),
+        width=64,
+        height=48,
+    )
+
+    assert app.attached_image_base64 is None
+    StaticDesktopApp._attach_screenshot_capture(app, capture)
+
+    assert app.attached_image_base64 == base64.b64encode(capture.data).decode("ascii")
+    assert app.attached_image_name == "screenshot.jpg"
+    assert app.image_label.value == "Attached: screenshot.jpg"
+
+    app._apply_safety_state(True)
+
+    assert app.attached_image_base64 is None
+    assert app.attached_image_name is None
+    assert app.image_label.value == "No image attached"
