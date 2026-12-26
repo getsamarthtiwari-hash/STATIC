@@ -17,3 +17,9 @@ Conversation persistence is strictly explicit: the request must set persist=true
 
 ## Operational notes
 The UI's cancel control suppresses stale output but does not terminate Ollama inference. Emergency stop blocks new protected requests but does not terminate already-running inference or close applications already launched. The API remains loopback-only and unauthenticated, so it must not be exposed to a LAN or public network. SQLite is not encrypted at rest. Target Windows microphone permission behavior, GPU performance, packaged executable startup, and hardware-specific validation remain pending.
+
+
+## Stage D — Advanced intelligence
+- Task dependencies pass bounded completed outputs only to explicitly dependent steps.
+- The desktop task workspace can preview a handoff without running it.
+- Local research synthesis preserves source references and returns a proposal only; it does not execute actions.
