@@ -11,10 +11,18 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from static_core.agents import AgentManager, FileSearchAgent, WebResearchAgent
+from static_core.agents import (
+    AgentManager,
+    CodingProposalAgent,
+    ComputerAssistanceAgent,
+    FileSearchAgent,
+    PlanningAgent,
+    WebResearchAgent,
+)
 from static_core.assistant import AssistantError, AssistantService
 from static_core.config import get_settings
 from static_core.coordinator import Coordinator
+from static_core.desktop_api import desktop_controller
 from static_core.desktop_api import router as desktop_router
 from static_core.document_intake import (
     MAX_DOCUMENT_BYTES,
@@ -151,7 +159,13 @@ agent_manager = AgentManager(
     timeout_seconds=settings.research_timeout_seconds,
     max_parallel=2,
 )
-task_engine = TaskEngine(research_agents)
+task_agents = [
+    *research_agents,
+    PlanningAgent(),
+    CodingProposalAgent(coordinator),
+    ComputerAssistanceAgent(desktop_controller),
+]
+task_engine = TaskEngine(task_agents)
 
 voice_recognizer = None
 voice_synthesizer = None
@@ -197,6 +211,7 @@ async def status() -> dict[str, object]:
         "research_web_enabled": settings.research_web_enabled,
         "file_search_enabled": file_hunter is not None and file_hunter.enabled,
         "available_agents": agent_manager.available_agents,
+        "available_task_agents": task_engine.available_agents,
         "voice": voice_controller.status.model_dump(),
     }
 
@@ -404,6 +419,7 @@ async def voice_speak(payload: SpeakInput):
 async def list_agents() -> dict[str, object]:
     return {
         "available": agent_manager.available_agents,
+        "task_agents": task_engine.available_agents,
         "external_web_enabled": settings.research_web_enabled,
         "file_search_enabled": file_hunter is not None and file_hunter.enabled,
     }
