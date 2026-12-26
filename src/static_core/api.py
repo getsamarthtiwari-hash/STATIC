@@ -78,7 +78,6 @@ class ChatInput(BaseModel):
         return self
 
 
-
 class VisionChatInput(ChatInput):
     image_base64: str = Field(min_length=4, max_length=((MAX_IMAGE_BYTES + 2) // 3) * 4 + 4)
 
