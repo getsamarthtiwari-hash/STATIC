@@ -41,7 +41,9 @@ class WindowsIntelligence:
         try:
             windows, foreground = _enumerate_windows()
         except (OSError, AttributeError, ctypes.ArgumentError) as exc:
-            raise WindowsIntelligenceError("Windows could not provide desktop window metadata.") from exc
+            raise WindowsIntelligenceError(
+                "Windows could not provide desktop window metadata."
+            ) from exc
         visible = [
             {
                 "title": title[:MAX_TITLE_LENGTH],
