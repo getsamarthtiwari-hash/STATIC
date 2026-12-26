@@ -577,6 +577,226 @@ class StaticDesktopApp:
                 lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
             )
 
+
+    def open_tasks(self) -> None:
+        """Open the explicit plan-review and task-control workspace."""
+        if self.safety_stopped:
+            return
+        if self.task_window is not None and self.task_window.winfo_exists():
+            self.task_window.lift()
+            self.refresh_tasks()
+            return
+        window = tk.Toplevel(self.root)
+        self.task_window = window
+        window.title("STATIC | Task orchestration")
+        window.geometry("900x760")
+        window.configure(background="#0b1020")
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(frame, text="TASK PLANNER", font=("Segoe UI", 14, "bold")).pack(anchor=tk.W)
+        self.task_history_label = ttk.Label(
+            frame,
+            text=(
+                "Task history is stored locally and survives restarts."
+                if self.task_history_enabled
+                else "Task history is in memory only; enable STATIC_TASK_HISTORY_ENABLED to persist it."
+            ),
+            style="Subtle.TLabel",
+        )
+        self.task_history_label.pack(anchor=tk.W, pady=(2, 10))
+        ttk.Label(frame, text="Describe the outcome you want STATIC to plan.").pack(anchor=tk.W)
+        goal_row = ttk.Frame(frame)
+        goal_row.pack(fill=tk.X, pady=(6, 8))
+        self.task_goal_entry = ttk.Entry(goal_row)
+        self.task_goal_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        ttk.Button(goal_row, text="Create plan preview", command=self.plan_task).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        self.task_plan_preview = tk.Text(
+            frame,
+            wrap=tk.WORD,
+            height=10,
+            background="#101a2c",
+            foreground="#dbe4f0",
+            insertbackground="#e2e8f0",
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
+        )
+        self.task_plan_preview.pack(fill=tk.X, pady=(0, 6))
+        self.task_plan_preview.insert(
+            "1.0", "A proposed plan will appear here for review. Nothing runs automatically."
+        )
+        self.task_plan_preview.configure(state=tk.DISABLED)
+        self.task_create_button = ttk.Button(
+            frame,
+            text="Create reviewed task",
+            command=self.create_task_from_plan,
+            state=tk.DISABLED,
+        )
+        self.task_create_button.pack(anchor=tk.E, pady=(0, 12))
+        ttk.Label(frame, text="TASK HISTORY", font=("Segoe UI", 11, "bold")).pack(anchor=tk.W)
+        history = ttk.Frame(frame)
+        history.pack(fill=tk.BOTH, expand=True, pady=(6, 8))
+        self.task_listbox = tk.Listbox(
+            history,
+            background="#101a2c",
+            foreground="#dbe4f0",
+            selectbackground="#1d4ed8",
+            relief=tk.FLAT,
+            borderwidth=0,
+            font=("Segoe UI", 9),
+            height=7,
+        )
+        task_scroll = ttk.Scrollbar(history, orient=tk.VERTICAL, command=self.task_listbox.yview)
+        self.task_listbox.configure(yscrollcommand=task_scroll.set)
+        self.task_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        task_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        self.task_listbox.bind("<<ListboxSelect>>", self._show_selected_task)
+        self.task_details = tk.Text(
+            frame,
+            wrap=tk.WORD,
+            height=9,
+            background="#101a2c",
+            foreground="#cbd5e1",
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
+        )
+        self.task_details.pack(fill=tk.BOTH, expand=True)
+        self.task_details.configure(state=tk.DISABLED)
+        controls = ttk.Frame(frame)
+        controls.pack(fill=tk.X, pady=(8, 0))
+        ttk.Button(controls, text="Refresh", command=self.refresh_tasks).pack(side=tk.LEFT)
+        ttk.Button(controls, text="Run / resume", command=self.run_selected_task).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(controls, text="Approve checkpoint", command=self.approve_selected_task).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(controls, text="Cancel task", command=self.cancel_selected_task).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
+        ttk.Button(controls, text="Close", command=self._close_task_window).pack(side=tk.RIGHT)
+        window.protocol("WM_DELETE_WINDOW", self._close_task_window)
+        self.refresh_tasks()
+
+    def _close_task_window(self) -> None:
+        window = getattr(self, "task_window", None)
+        self.task_window = None
+        self.task_listbox = None
+        self.task_details = None
+        self.task_plan_preview = None
+        self.task_goal_entry = None
+        self.task_create_button = None
+        self.task_plan_payload = None
+        if window is not None:
+            try:
+                if window.winfo_exists():
+                    window.destroy()
+            except tk.TclError:
+                pass
+
+    def plan_task(self) -> None:
+        if self.safety_stopped or self.task_goal_entry is None:
+            return
+        goal = self.task_goal_entry.get().strip()
+        if len(goal) < 3:
+            messagebox.showinfo("Task goal", "Describe the task in at least three characters.")
+            return
+        self.task_plan_payload = None
+        if self.task_create_button is not None:
+            self.task_create_button.configure(state=tk.DISABLED)
+        self._background(
+            "task_plan",
+            lambda: self.client.request("/v1/tasks/plan", {"goal": goal}, timeout=180),
+        )
+
+    def create_task_from_plan(self) -> None:
+        if self.safety_stopped or self.task_plan_payload is None:
+            return
+        payload = dict(self.task_plan_payload)
+        self.task_plan_payload = None
+        if self.task_create_button is not None:
+            self.task_create_button.configure(state=tk.DISABLED)
+        self._background("task_action", lambda: self.client.request("/v1/tasks", payload))
+
+    def refresh_tasks(self) -> None:
+        if self.task_listbox is None or self.safety_stopped:
+            return
+        self._background("tasks", lambda: self.client.request("/v1/tasks?limit=50"))
+
+    def _selected_task(self) -> dict | None:
+        if self.task_listbox is None:
+            return None
+        selection = self.task_listbox.curselection()
+        if not selection or selection[0] >= len(self.task_records):
+            return None
+        return self.task_records[selection[0]]
+
+    def _show_selected_task(self, _event=None) -> None:
+        record = self._selected_task()
+        if record is None or self.task_details is None:
+            return
+        self.task_details.configure(state=tk.NORMAL)
+        self.task_details.delete("1.0", tk.END)
+        self.task_details.insert("1.0", json.dumps(record, indent=2))
+        self.task_details.configure(state=tk.DISABLED)
+
+    def run_selected_task(self) -> None:
+        record = self._selected_task()
+        if self.safety_stopped or record is None:
+            return
+        task_id = record["task_id"]
+        self._background(
+            "task_action",
+            lambda: self.client.request(f"/v1/tasks/{task_id}/run", {}),
+        )
+
+    def approve_selected_task(self) -> None:
+        record = self._selected_task()
+        if self.safety_stopped or record is None:
+            return
+        step = next(
+            (item for item in record.get("steps", []) if item.get("status") == "awaiting_approval"),
+            None,
+        )
+        if step is None:
+            messagebox.showinfo("Approval", "This task is not waiting for an approval checkpoint.")
+            return
+        task_id = record["task_id"]
+        step_id = step["step"]["step_id"]
+        self._background(
+            "task_action",
+            lambda: self.client.request(
+                f"/v1/tasks/{task_id}/approve/{step_id}", {"confirmed": True}
+            ),
+        )
+
+    def cancel_selected_task(self) -> None:
+        record = self._selected_task()
+        if self.safety_stopped or record is None:
+            return
+        task_id = record["task_id"]
+        self._background(
+            "task_action",
+            lambda: self.client.request(f"/v1/tasks/{task_id}/cancel", {}),
+        )
+
+    def _render_task_records(self) -> None:
+        if self.task_listbox is None:
+            return
+        self.task_listbox.delete(0, tk.END)
+        for record in self.task_records:
+            self.task_listbox.insert(
+                tk.END,
+                f"{record.get('title', 'Untitled')}  •  {record.get('status', 'unknown')}  •  "
+                f"{record.get('task_id', '')[:8]}",
+            )
+        if self.task_records:
+            self.task_listbox.selection_set(0)
+            self._show_selected_task()
+
     def open_conversations(self) -> None:
         if not self.memory_enabled:
             self._append(
