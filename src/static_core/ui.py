@@ -1993,7 +1993,11 @@ class StaticDesktopApp:
                 if generation == self.generation:
                     answer = value.get("content", "")
                     self.session_id = value.get("session_id") or self.session_id
-                    if self.regenerating and self.history and self.history[-1]["role"] == "assistant":
+                    if (
+                        self.regenerating
+                        and self.history
+                        and self.history[-1]["role"] == "assistant"
+                    ):
                         self.history.pop()
                     self.regenerating = False
                     self.history.append({"role": "assistant", "content": answer})
