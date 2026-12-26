@@ -76,8 +76,17 @@ jobs:
           $app = Start-Process -FilePath $exe -WorkingDirectory $installDir -PassThru
           Start-Sleep -Seconds 5
           if ($app.HasExited) { throw "STATIC exited during the launch smoke test." }
-          Stop-Process -Id $app.Id -Force
-          Wait-Process -Id $app.Id -Timeout 10 -ErrorAction SilentlyContinue
+          # PyInstaller one-file builds use a parent/child process pair; stop the full tree.
+          $kill = Start-Process -FilePath (Join-Path $env:WINDIR "System32\\taskkill.exe") -ArgumentList @(
+            "/PID", "$($app.Id)", "/T", "/F"
+          ) -Wait -PassThru -WindowStyle Hidden
+          $deadline = (Get-Date).AddSeconds(15)
+          do {
+            Start-Sleep -Milliseconds 500
+            $remaining = Get-CimInstance Win32_Process -Filter "Name='STATIC.exe'" |
+              Where-Object { $_.ExecutablePath -eq $exe }
+          } while ($remaining -and (Get-Date) -lt $deadline)
+          if ($remaining) { throw "STATIC process tree remained active after termination." }
 
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $uninstaller)) { throw "Uninstaller is missing." }
