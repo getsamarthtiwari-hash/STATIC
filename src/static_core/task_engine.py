@@ -45,7 +45,7 @@ class TaskStep(BaseModel):
     agent: str = Field(min_length=1, max_length=48, pattern=r"^[a-z_]+$")
     query: str = Field(min_length=2, max_length=1000)
     max_results: int = Field(default=5, ge=1, le=10)
-    depends_on: list[str] = Field(default_factory=list, max_length=5)
+    depends_on: list[str] = Field(default_factory=list, max_length=11)
     requires_approval: bool = False
 
     @model_validator(mode="after")
@@ -67,6 +67,8 @@ class TaskPlan(BaseModel):
     def validate_dag(self) -> TaskPlan:
         seen: set[str] = set()
         for step in self.steps:
+            if len(step.depends_on) > 5:
+                raise ValueError("A step may depend on at most five earlier steps.")
             if step.step_id in seen:
                 raise ValueError("Task step IDs must be unique.")
             if any(dependency not in seen for dependency in step.depends_on):
@@ -185,6 +187,8 @@ class TaskEngine:
         """Build context only from the step's explicitly declared completed dependencies."""
         if not step.depends_on:
             return []
+        if len(step.depends_on) > 5:
+            raise TaskEngineError("A dependent step may receive at most five prior results.")
         by_id = {item.step.step_id: item for item in record.steps}
         context: list[AgentContext] = []
         for dependency_id in step.depends_on:
