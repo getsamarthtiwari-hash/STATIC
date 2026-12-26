@@ -61,7 +61,7 @@ class OllamaProvider:
         """Return Ollama's descriptive metadata for one installed model."""
         if not name or len(name) > 200:
             raise ProviderError("A valid local model name is required.")
-        response = await self._request("POST", "/api/show", json={"name": name})
+        response = await self._request("POST", "/api/show", json={"model": name})
         try:
             data = response.json()
             if not isinstance(data, dict):
