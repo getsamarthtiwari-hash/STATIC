@@ -82,7 +82,7 @@ class Settings(BaseSettings):
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("OLLAMA_BASE_URL must be an absolute HTTP(S) URL")
         try:
-            parsed.port
+            _ = parsed.port
         except ValueError as exc:
             raise ValueError("OLLAMA_BASE_URL contains an invalid port") from exc
         if parsed.username or parsed.password:
