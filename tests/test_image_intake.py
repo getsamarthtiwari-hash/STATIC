@@ -16,7 +16,7 @@ def make_image(
     frames: int = 1,
 ) -> bytes:
     output = io.BytesIO()
-    images = [Image.new("RGB", size, color=(30, 80, 120)) for _ in range(frames)]
+    images = [Image.new("RGB", size, color=(30 + index, 80, 120)) for index in range(frames)]
     if frames > 1:
         images[0].save(
             output,
