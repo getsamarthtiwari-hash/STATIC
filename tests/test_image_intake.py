@@ -58,7 +58,7 @@ def test_reject_empty_or_oversized_input() -> None:
 
 def test_reject_unsupported_and_malformed_images() -> None:
     with pytest.raises(ImageIntakeError, match="JPEG, PNG, and WebP"):
-        normalize_image(b"GIF89a" + b"0" * 20)
+        normalize_image(make_image("GIF"))
     with pytest.raises(ImageIntakeError, match="malformed"):
         normalize_image(b"not an image")
 
