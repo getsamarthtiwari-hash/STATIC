@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Protocol
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from static_core.agents import AgentOutput, AgentRequest, SpecialistAgent
+from static_core.task_store import TaskStoreError
 
 
 class TaskStatus(StrEnum):
@@ -101,20 +103,45 @@ class TaskEngineError(ValueError):
     """A task request cannot be accepted or advanced."""
 
 
+class TaskStore(Protocol):
+    def load(self, *, limit: int = 100) -> list[TaskRecord]: ...
+
+    def save(self, record: TaskRecord) -> None: ...
+
+    def clear(self) -> int: ...
+
+
 class TaskEngine:
-    """In-memory task ledger with deterministic checkpoints and approval gates."""
+    """Bounded task ledger with deterministic checkpoints and optional persistence."""
 
     def __init__(
         self,
         agents: list[SpecialistAgent],
         *,
         max_tasks: int = 100,
+        store: TaskStore | None = None,
     ) -> None:
         if max_tasks < 1:
             raise ValueError("max_tasks must be positive.")
         self._agents = {agent.name: agent for agent in agents}
         self._max_tasks = max_tasks
+        self._store = store
         self._tasks: dict[UUID, TaskRecord] = {}
+        if self._store is not None:
+            for record in self._store.load(limit=max_tasks):
+                if record.status is TaskStatus.RUNNING:
+                    record.status = TaskStatus.PLANNED
+                    for step in record.steps:
+                        if step.status is StepStatus.RUNNING:
+                            step.status = StepStatus.PENDING
+                            step.started_at = None
+                            step.error = (
+                                "Interrupted by application restart; this non-executing "
+                                "specialist step is safe to retry."
+                            )
+                    self._touch(record)
+                    self._persist(record)
+                self._tasks[record.task_id] = record
 
     @property
     def available_agents(self) -> list[str]:
@@ -132,6 +159,11 @@ class TaskEngine:
         while len(self._tasks) > self._max_tasks:
             oldest = next(iter(self._tasks))
             del self._tasks[oldest]
+        try:
+            self._persist(record)
+        except TaskEngineError:
+            self._tasks.pop(record.task_id, None)
+            raise
         return record.model_copy(deep=True)
 
     def get(self, task_id: UUID) -> TaskRecord:
@@ -161,6 +193,7 @@ class TaskEngine:
         step_record.status = StepStatus.PENDING
         record.status = TaskStatus.PLANNED
         self._touch(record)
+        self._persist(record)
         return record.model_copy(deep=True)
 
     async def run(self, task_id: UUID) -> TaskRecord:
@@ -171,22 +204,27 @@ class TaskEngine:
             raise TaskEngineError(f"Task cannot run from state '{record.status.value}'.")
         record.status = TaskStatus.RUNNING
         self._touch(record)
+        self._persist(record)
         for index, step_record in enumerate(record.steps):
             if step_record.status is StepStatus.COMPLETED:
                 continue
             if step_record.status in {StepStatus.FAILED, StepStatus.SKIPPED}:
                 record.status = TaskStatus.FAILED
                 self._touch(record)
+                self._persist(record)
                 return record.model_copy(deep=True)
             if step_record.step.requires_approval and not step_record.approved:
                 step_record.status = StepStatus.AWAITING_APPROVAL
                 record.status = TaskStatus.AWAITING_APPROVAL
                 record.checkpoint = index
                 self._touch(record)
+                self._persist(record)
                 return record.model_copy(deep=True)
             step_record.status = StepStatus.RUNNING
             step_record.started_at = datetime.now(UTC)
+            step_record.error = None
             self._touch(record)
+            self._persist(record)
             try:
                 agent = self._agents[step_record.step.agent]
                 request = AgentRequest(
@@ -204,6 +242,7 @@ class TaskEngine:
                     step_record.error = "Specialist agent did not complete successfully."
                     record.status = TaskStatus.FAILED
                     self._touch(record)
+                    self._persist(record)
                     return record.model_copy(deep=True)
             except Exception:
                 if record.status is TaskStatus.CANCELLED:
@@ -212,12 +251,15 @@ class TaskEngine:
                 step_record.error = "Specialist agent failed; internal details were withheld."
                 record.status = TaskStatus.FAILED
                 self._touch(record)
+                self._persist(record)
                 return record.model_copy(deep=True)
             step_record.completed_at = datetime.now(UTC)
             record.checkpoint = index + 1
             self._touch(record)
+            self._persist(record)
         record.status = TaskStatus.COMPLETED
         self._touch(record)
+        self._persist(record)
         return record.model_copy(deep=True)
 
     def cancel(self, task_id: UUID) -> TaskRecord:
@@ -231,7 +273,26 @@ class TaskEngine:
                 step.status = StepStatus.CANCELLED
         record.status = TaskStatus.CANCELLED
         self._touch(record)
+        self._persist(record)
         return record.model_copy(deep=True)
+
+    def clear(self) -> int:
+        try:
+            deleted = self._store.clear() if self._store is not None else len(self._tasks)
+        except TaskStoreError as exc:
+            raise TaskEngineError("Task history could not be cleared.") from exc
+        self._tasks.clear()
+        return deleted
+
+    def _persist(self, record: TaskRecord) -> None:
+        if self._store is None:
+            return
+        try:
+            self._store.save(record)
+        except TaskStoreError as exc:
+            raise TaskEngineError(
+                "Task history could not be saved; task execution was stopped."
+            ) from exc
 
     def _require(self, task_id: UUID) -> TaskRecord:
         record = self._tasks.get(task_id)

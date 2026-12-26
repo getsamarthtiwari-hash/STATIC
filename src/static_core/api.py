@@ -53,6 +53,7 @@ from static_core.safety import safety_controller
 from static_core.system_api import activity_log
 from static_core.system_api import router as system_router
 from static_core.task_engine import TaskEngine, TaskEngineError, TaskPlan, TaskRecord
+from static_core.task_store import SQLiteTaskStore
 from static_core.voice import (
     AudioInput,
     FasterWhisperRecognizer,
@@ -165,7 +166,10 @@ task_agents = [
     CodingProposalAgent(coordinator),
     ComputerAssistanceAgent(desktop_controller),
 ]
-task_engine = TaskEngine(task_agents)
+task_store = (
+    SQLiteTaskStore(settings.task_history_db_path) if settings.task_history_enabled else None
+)
+task_engine = TaskEngine(task_agents, store=task_store)
 
 voice_recognizer = None
 voice_synthesizer = None
@@ -212,6 +216,7 @@ async def status() -> dict[str, object]:
         "file_search_enabled": file_hunter is not None and file_hunter.enabled,
         "available_agents": agent_manager.available_agents,
         "available_task_agents": task_engine.available_agents,
+        "task_history_enabled": settings.task_history_enabled,
         "voice": voice_controller.status.model_dump(),
     }
 
@@ -454,6 +459,14 @@ async def list_tasks(limit: int = Query(default=50, ge=1, le=100)) -> list[TaskR
         return task_engine.list(limit=limit)
     except TaskEngineError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.delete("/v1/tasks")
+async def clear_tasks() -> dict[str, int]:
+    try:
+        return {"deleted": task_engine.clear()}
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/v1/tasks/{task_id}", response_model=TaskRecord)

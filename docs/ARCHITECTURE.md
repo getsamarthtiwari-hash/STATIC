@@ -7,7 +7,7 @@
 - The assistant service provides one normalized response path from validated chat history through coordinator/model manager/provider.
 - SQLite memory is opt-in; notes and conversation history are explicit user operations. The assistant only persists a conversation when the request explicitly sets persist=true.
 - Web and file research agents are bounded and provenance-bearing. External search is disabled by default.
-- The task engine accepts bounded, ordered plans for registered specialists and records step outputs and checkpoints in a bounded in-memory ledger. Research/file agents gather read-only evidence; planning creates deterministic outlines; coding returns local-model proposals only; computer assistance explains the preview flow without launching apps. Approval gates pause before a gated step. Task endpoints do not expose operating-system execution.
+- The task engine accepts bounded, ordered plans for registered specialists and records step outputs and checkpoints in a bounded ledger. Research/file agents gather read-only evidence; planning creates deterministic outlines; coding returns local-model proposals only; computer assistance explains the preview flow without launching apps. Task history is optionally persisted to a separate SQLite store; in-flight work is recovered for explicit retry, never auto-resumed. Task endpoints do not expose operating-system execution.
 - Voice uses optional local faster-whisper and pyttsx3 adapters with explicit push-to-talk sessions; no always-on capture or audio retention.
 
 ## Windows desktop and UI
