@@ -70,7 +70,7 @@ def budget_messages(
         estimated += message_cost
         kept_indices.append(index)
 
-    if not kept_indices or kept_indices[-1] != len(messages) - 1:
+    if not kept_indices or kept_indices[0] != len(messages) - 1:
         raise ContextBudgetError("The latest user message does not fit in the available context.")
 
     kept_indices.reverse()
