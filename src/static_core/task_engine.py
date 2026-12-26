@@ -31,6 +31,7 @@ class StepStatus(StrEnum):
     COMPLETED = "completed"
     FAILED = "failed"
     SKIPPED = "skipped"
+    CANCELLED = "cancelled"
 
 
 class TaskStep(BaseModel):
@@ -190,6 +191,8 @@ class TaskEngine:
                     max_results=step_record.step.max_results,
                 )
                 output = await agent.run(query)
+                if record.status is TaskStatus.CANCELLED:
+                    return record.model_copy(deep=True)
                 step_record.output = output
                 step_record.status = (
                     StepStatus.COMPLETED if output.status == "completed" else StepStatus.FAILED
@@ -219,6 +222,8 @@ class TaskEngine:
         for step in record.steps:
             if step.status in {StepStatus.PENDING, StepStatus.AWAITING_APPROVAL}:
                 step.status = StepStatus.SKIPPED
+            elif step.status is StepStatus.RUNNING:
+                step.status = StepStatus.CANCELLED
         record.status = TaskStatus.CANCELLED
         self._touch(record)
         return record.model_copy(deep=True)
