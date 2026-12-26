@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import sys
+from ctypes import wintypes
 from typing import Any
 
 MAX_WINDOWS = 30
@@ -72,11 +73,23 @@ def _enumerate_windows() -> tuple[list[tuple[int, str, str]], int]:
     if sys.platform != "win32":
         raise OSError("Windows APIs are unavailable.")
     user32 = ctypes.WinDLL("user32", use_last_error=True)
-    wintypes = ctypes.wintypes
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+    user32.EnumWindows.restype = wintypes.BOOL
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
+    user32.GetForegroundWindow.restype = wintypes.HWND
     found: list[tuple[int, str, str]] = []
 
     def collect(hwnd: int, _lparam: int) -> bool:
+        if len(found) >= MAX_WINDOWS + 1:
+            return True
         if not user32.IsWindowVisible(hwnd):
             return True
         length = min(int(user32.GetWindowTextLengthW(hwnd)), MAX_TITLE_LENGTH)
@@ -89,11 +102,11 @@ def _enumerate_windows() -> tuple[list[tuple[int, str, str]], int]:
         title = title_buffer.value.strip()
         if title:
             found.append((int(hwnd), title, class_buffer.value))
-        return len(found) < MAX_WINDOWS + 1
+        return True
 
     callback = callback_type(collect)
     if not user32.EnumWindows(callback, 0):
         error = ctypes.get_last_error()
-        if error:
-            raise OSError(error, "EnumWindows failed")
-    return found, int(user32.GetForegroundWindow())
+        raise OSError(error, "EnumWindows failed")
+    foreground = user32.GetForegroundWindow()
+    return found, int(foreground or 0)
