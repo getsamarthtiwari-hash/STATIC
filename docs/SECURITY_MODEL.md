@@ -79,3 +79,7 @@ The original policy evaluator checks structured capability/resource requests and
 - File search is read-only and bounded, but not a hardened sandbox against every filesystem race or malicious local filesystem change.
 - Target-device microphone permissions, CUDA runtime compatibility, GPU performance, packaged startup, and Windows hardware validation still require testing on the actual laptop.
 - The Windows package workflow builds a portable executable and per-user installer, then smoke-tests install/uninstall on a GitHub-hosted Windows runner. Artifacts are unsigned. This CI check does not prove startup, audio, GPU, or UI behavior on the target laptop. Code signing, reproducible dependency locking, and update delivery remain release work.
+
+## Repository secret scanning
+
+The CI workflow includes a full-history Gitleaks scan. It checks the current working tree and commits reachable in the fetched repository history; it does not guarantee that every secret ever pushed to every deleted/unreachable ref has been found. A finding must be treated as exposed: revoke or rotate the credential with its provider, assess access logs, and follow GitHub's sensitive-data removal guidance if history rewriting is needed. Removing a value in a later commit does not make an earlier exposed credential safe. Do not paste discovered secret values into issues or chat.
