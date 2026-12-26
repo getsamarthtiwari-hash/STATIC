@@ -32,8 +32,9 @@ The CI security job installs the application and optional extras, upgrades the r
 - Windows CI imports the desktop launcher and microphone adapter.
 - The separate Windows packaging workflow builds the portable executable and per-user installer, then performs hosted-runner install, launch, upgrade, and uninstall checks while verifying user configuration is preserved. It generates SHA-256 checksums for the executable and installer.
 - Dependency audit checks known vulnerabilities in the resolved third-party dependency environment, with the explicitly documented temporary Pillow advisory exception.
+- Gitleaks scans checked-out files and the complete Git history on pushes and pull requests; the workflow fetches full history and pins the scanner action and scanner version.
 
-The initial runner-allocation failures were resolved after the repository became public. The updated Stage F commit has passing Linux, Windows, and dependency-audit jobs. The separate Windows package workflow is also run from the cumulative Stage F branch; it builds the executable and installer, tests installation, launch, upgrade, and uninstall, and publishes SHA-256 checksums as an Actions artifact. A failed lifecycle smoke test must be fixed and rerun before treating the package as release-ready.
+The initial runner-allocation failures were resolved after the repository became public. The final Stage F revision passed Linux, Windows, and dependency-audit jobs. The cumulative Windows package workflow built the executable and installer, passed hosted-runner install, launch, upgrade, and uninstall tests, and published SHA-256 checksums as an Actions artifact. A separate full-history Gitleaks job has now been added; its result must pass before the public-history security review is marked complete.
 
 ## Required target-device acceptance (not completed by CI)
 
