@@ -94,13 +94,22 @@ def test_task_history_is_bounded_and_can_be_cleared(tmp_path):
     store = SQLiteTaskStore(path, max_tasks=2)
     engine = TaskEngine([StubAgent()], max_tasks=2, store=store)
     first = engine.create(
-        TaskPlan(title="First", steps=[{"step_id": "a", "agent": "planning", "query": "First task"}])
+        TaskPlan(
+            title="First",
+            steps=[{"step_id": "a", "agent": "planning", "query": "First task"}],
+        )
     )
     second = engine.create(
-        TaskPlan(title="Second", steps=[{"step_id": "b", "agent": "planning", "query": "Second task"}])
+        TaskPlan(
+            title="Second",
+            steps=[{"step_id": "b", "agent": "planning", "query": "Second task"}],
+        )
     )
     third = engine.create(
-        TaskPlan(title="Third", steps=[{"step_id": "c", "agent": "planning", "query": "Third task"}])
+        TaskPlan(
+            title="Third",
+            steps=[{"step_id": "c", "agent": "planning", "query": "Third task"}],
+        )
     )
     restarted = TaskEngine([StubAgent()], max_tasks=2, store=SQLiteTaskStore(path, max_tasks=2))
     assert [task.task_id for task in restarted.list()] == [third.task_id, second.task_id]
