@@ -92,9 +92,7 @@ def extract_document(data: bytes, filename: str) -> ExtractedDocument:
         if page_count < 1:
             raise DocumentIntakeError("The PDF does not contain any pages.")
         if page_count > MAX_DOCUMENT_PAGES:
-            raise DocumentIntakeError(
-                f"PDFs are limited to {MAX_DOCUMENT_PAGES} pages."
-            )
+            raise DocumentIntakeError(f"PDFs are limited to {MAX_DOCUMENT_PAGES} pages.")
         page_text: list[str] = []
         character_count = 0
         for page_number, page in enumerate(reader.pages, start=1):
