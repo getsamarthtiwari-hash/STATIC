@@ -576,3 +576,70 @@ async def test_emergency_stop_cancels_in_flight_task_and_prevents_followup_steps
             await client.post("/v1/system/resume", json={"confirmed": True})
         if desktop_controller._stopped:
             desktop_controller.reset_stop()
+
+
+@pytest.mark.asyncio
+async def test_windows_intelligence_status_is_disabled_by_default(
+    client: httpx.AsyncClient,
+) -> None:
+    response = await client.get("/v1/windows/status")
+    assert response.status_code == 200
+    assert response.json()["enabled"] is False
+    assert response.json()["available"] is False
+    assert response.json()["automatic_monitoring"] is False
+    assert response.json()["persistence"] is False
+
+
+@pytest.mark.asyncio
+async def test_windows_inspection_requires_opt_in(client: httpx.AsyncClient) -> None:
+    response = await client.post("/v1/windows/inspect", json={})
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_windows_inspection_returns_user_requested_snapshot(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class StubWindowsIntelligence:
+        def status(self):
+            return {"enabled": True, "supported": True, "available": True}
+
+        def inspect(self):
+            return {
+                "active_window_title": "Editor",
+                "windows": [
+                    {"title": "Editor", "class_name": "EditorWindow", "is_foreground": True}
+                ],
+                "window_count": 1,
+                "truncated": False,
+                "read_only": True,
+                "persisted": False,
+                "automatic_monitoring": False,
+            }
+
+    monkeypatch.setattr("static_core.api.windows_intelligence", StubWindowsIntelligence())
+    status = await client.get("/v1/windows/status")
+    response = await client.post("/v1/windows/inspect", json={})
+    assert status.json()["available"] is True
+    assert response.status_code == 200
+    assert response.json()["active_window_title"] == "Editor"
+    assert response.json()["persisted"] is False
+
+
+@pytest.mark.asyncio
+async def test_windows_inspection_is_blocked_by_emergency_stop(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+
+    monkeypatch.setattr("static_core.api.windows_intelligence.enabled", True)
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    safety_controller.stop()
+    try:
+        response = await client.post("/v1/windows/inspect", json={})
+        assert response.status_code == 423
+    finally:
+        if safety_controller.stopped:
+            safety_controller.resume(confirmed=True)

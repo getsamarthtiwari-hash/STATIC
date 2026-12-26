@@ -13,7 +13,7 @@ A local-first, privacy-conscious JARVIS-style desktop AI assistant for Windows 1
 8. Security and integration — persistent emergency-stop latch, API safety middleware, privacy-minimizing activity log.
 
 ## Safety architecture
-The model is an untrusted proposer, not an authority. It cannot grant itself permissions or execute operating-system actions. The desktop controller accepts only fixed application IDs (Calculator, Notepad, Paint), requires a short-lived preview token and explicit confirmation, and never invokes a shell or caller-supplied command. Memory, web research, voice, and desktop integration are opt-in.
+The model is an untrusted proposer, not an authority. It cannot grant itself permissions or execute operating-system actions. The desktop controller accepts only fixed application IDs (Calculator, Notepad, Paint, File Explorer, Task Manager, Snipping Tool, and Control Panel), requires a short-lived preview token and explicit confirmation, and never invokes a shell or caller-supplied command. Memory, web research, voice, and desktop integration are opt-in.
 
 The assistant endpoint connects the chat coordinator to optional conversation persistence. Saving is off by default and requires the UI checkbox plus STATIC_MEMORY_ENABLED=true. The desktop includes a saved-conversation library and explicit user-selected memory export. The model cannot invoke research or desktop tools.
 
@@ -46,6 +46,8 @@ Hold **Hold to talk** to capture microphone audio. Releasing the button ends cap
 
 The voice row also offers **Speak replies automatically**, which is off by default, and a **Stop speech** control. Spoken replies use local synthesis and can be interrupted. Long replies are spoken in bounded chunks. Voice transcripts remain in the composer until you explicitly press **Send**. See [Phase 11.1](docs/PHASE_11_1.md) for details.
 
+To inspect visible desktop windows, enable `STATIC_WINDOWS_INTELLIGENCE_ENABLED=true`, then select **Inspect desktop** and confirm the privacy prompt. STATIC shows a one-time local snapshot of window titles and classes; it does not read window contents, monitor in the background, or save the snapshot. See [Stage C](docs/STAGE_C.md).
+
 OpenAPI docs: http://127.0.0.1:8765/docs
 
 Windows packaging: run the **Windows desktop package** GitHub Actions workflow manually or push a `v*` tag. It builds a portable STATIC.exe and a per-user Windows installer with Start Menu and optional desktop shortcuts. The installer is not code-signed; microphone, GPU, and device-specific validation still require the target laptop.
@@ -56,6 +58,7 @@ Windows packaging: run the **Windows desktop package** GitHub Actions workflow m
 - Voice: disabled until explicitly enabled; microphone capture requires the optional desktop extra and local recognizer model.
 - User data: stored under `%LOCALAPPDATA%\STATIC` on Windows by default; override paths only when needed.
 - Desktop actions: disabled.
+- Windows window inspection: disabled; one-time inspection requires explicit confirmation and is not persisted.
 - API host: loopback only.
 - Emergency stop: persisted locally until explicitly re-armed.
 

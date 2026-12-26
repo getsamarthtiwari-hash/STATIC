@@ -51,7 +51,15 @@ The original policy evaluator checks structured capability/resource requests and
 - Each launch requires a short-lived, single-use preview token and a visible confirmation in the UI.
 - Execution uses fixed executable names with shell=False; callers cannot provide arguments or arbitrary commands.
 - The model cannot create or consume preview tokens.
-- No general process launch, shell access, script execution, window scraping, or keystroke injection is provided.
+- No general process launch, shell access, script execution, background window monitoring, window-content scraping, or keystroke injection is provided.
+
+## Windows intelligence
+- Window inspection is disabled by default and requires STATIC_WINDOWS_INTELLIGENCE_ENABLED=true.
+- The user must explicitly select Inspect desktop and confirm before STATIC reads visible titled top-level windows.
+- The one-time snapshot is limited to 30 window titles and class names; it does not read window contents, controls, clipboard, hidden windows, or process command lines.
+- Window titles may contain sensitive information. Results are displayed locally, are not persisted, and are not sent to a model or external service.
+- Emergency Stop blocks inspection and closes any displayed snapshot.
+- The fixed application allowlist includes Calculator, Notepad, Paint, File Explorer, Task Manager, Snipping Tool, and Control Panel. Every launch remains preview-and-confirm, one-use, and shell-free.
 
 ## Emergency stop and audit
 - Emergency stop is persisted locally and remains active across restarts until the user explicitly confirms re-arming.

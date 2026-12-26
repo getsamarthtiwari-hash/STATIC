@@ -131,6 +131,8 @@ class StaticDesktopApp:
         self.memory_enabled = False
         self.research_enabled = False
         self.desktop_enabled = False
+        self.windows_inspection_available = False
+        self.windows_inspection_window: tk.Toplevel | None = None
         self.voice_input_available = False
         self.voice_output_available = False
         self.auto_speak_replies = tk.BooleanVar(value=False)
@@ -253,6 +255,13 @@ class StaticDesktopApp:
             toolbar, text="Preview launch", command=self.preview_desktop
         )
         self.launch_button.pack(side=tk.LEFT)
+        self.inspect_windows_button = ttk.Button(
+            toolbar,
+            text="Inspect desktop",
+            command=self.inspect_windows,
+            state=tk.DISABLED,
+        )
+        self.inspect_windows_button.pack(side=tk.LEFT, padx=(8, 0))
 
         conversation = ttk.Frame(shell)
         conversation.pack(fill=tk.BOTH, expand=True)
@@ -446,6 +455,7 @@ class StaticDesktopApp:
         self._background("safety", lambda: self.client.request("/v1/system/safety"))
         self._background("voice_status", lambda: self.client.request("/v1/voice/status"))
         self._background("desktop_status", lambda: self.client.request("/v1/desktop/status"))
+        self._background("windows_status", lambda: self.client.request("/v1/windows/status"))
 
     def _sync_controls(self) -> None:
         self.send_button.configure(
@@ -501,6 +511,15 @@ class StaticDesktopApp:
         self.launch_button.configure(
             state=tk.NORMAL if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
         )
+        inspect_button = getattr(self, "inspect_windows_button", None)
+        if inspect_button is not None:
+            inspect_button.configure(
+                state=(
+                    tk.NORMAL
+                    if self.windows_inspection_available and not self.safety_stopped
+                    else tk.DISABLED
+                )
+            )
         voice_output_state = tk.DISABLED
         if self.voice_output_available and not self.safety_stopped:
             voice_output_state = tk.NORMAL
@@ -544,6 +563,14 @@ class StaticDesktopApp:
             self._close_screenshot_preview()
             self._close_document_preview()
             self._close_task_window()
+            inspection_window = getattr(self, "windows_inspection_window", None)
+            if inspection_window is not None:
+                try:
+                    if inspection_window.winfo_exists():
+                        inspection_window.destroy()
+                except tk.TclError:
+                    pass
+                self.windows_inspection_window = None
             self.document_extract_pending = False
             self.attached_image_base64 = None
             self.attached_image_name = None
@@ -954,6 +981,81 @@ class StaticDesktopApp:
             self._background(
                 "model", lambda: self.client.request("/v1/models/select", {"name": name})
             )
+
+    def inspect_windows(self) -> None:
+        if self.safety_stopped or not self.windows_inspection_available:
+            return
+        approved = messagebox.askyesno(
+            "Inspect desktop",
+            "STATIC will read titles and window classes for visible desktop windows. "
+            "These may contain private information. The snapshot is one-time, local, "
+            "and will not be saved. Continue?",
+        )
+        if approved and not self.safety_stopped:
+            self.inspect_windows_button.configure(state=tk.DISABLED)
+            self._background(
+                "windows_inspection",
+                lambda: self.client.request("/v1/windows/inspect", {}, timeout=15),
+            )
+
+    def _show_windows_inspection(self, value: dict) -> None:
+        if self.safety_stopped:
+            return
+        if self.windows_inspection_window is not None:
+            try:
+                if self.windows_inspection_window.winfo_exists():
+                    self.windows_inspection_window.destroy()
+            except tk.TclError:
+                pass
+        window = tk.Toplevel(self.root)
+        self.windows_inspection_window = window
+        window.title("STATIC | Desktop inspection")
+        window.geometry("720x520")
+        window.configure(background="#0b1020")
+        frame = ttk.Frame(window, padding=14)
+        frame.pack(fill=tk.BOTH, expand=True)
+        active = value.get("active_window_title") or "Not identified"
+        ttk.Label(
+            frame,
+            text=f"Foreground window: {active}",
+            font=("Segoe UI", 11, "bold"),
+        ).pack(anchor=tk.W)
+        ttk.Label(
+            frame,
+            text=(
+                f"{value.get('window_count', 0)} visible titled windows • "
+                "one-time snapshot • not saved"
+            ),
+            style="Subtle.TLabel",
+        ).pack(anchor=tk.W, pady=(3, 8))
+        content = tk.Text(
+            frame,
+            wrap=tk.WORD,
+            background="#101a2c",
+            foreground="#dbe4f0",
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
+        )
+        content.pack(fill=tk.BOTH, expand=True)
+        for item in value.get("windows", []):
+            foreground = " [FOREGROUND]" if item.get("is_foreground") else ""
+            content.insert(
+                tk.END,
+                f"{item.get('title', '')}{foreground}\n"
+                f"  Window class: {item.get('class_name', '')}\n\n",
+            )
+        if value.get("truncated"):
+            content.insert(tk.END, "Additional windows were omitted from this preview.\n")
+        content.configure(state=tk.DISABLED)
+        ttk.Label(
+            frame,
+            text=value.get("note", "Window metadata is private and was not persisted."),
+            style="Subtle.TLabel",
+            wraplength=660,
+        ).pack(anchor=tk.W, pady=(8, 0))
+        ttk.Button(frame, text="Close", command=window.destroy).pack(anchor=tk.E, pady=(8, 0))
+        window.protocol("WM_DELETE_WINDOW", window.destroy)
 
     def preview_desktop(self) -> None:
         if self.safety_stopped:
@@ -1384,6 +1486,13 @@ class StaticDesktopApp:
         self._close_screenshot_preview()
         self._close_document_preview()
         self._close_task_window()
+        if self.windows_inspection_window is not None:
+            try:
+                if self.windows_inspection_window.winfo_exists():
+                    self.windows_inspection_window.destroy()
+            except tk.TclError:
+                pass
+            self.windows_inspection_window = None
         self._ptt_held = False
         if self._capture is not None:
             try:
@@ -1537,6 +1646,33 @@ class StaticDesktopApp:
                 if selected:
                     self.model_var.set(selected)
                 self._sync_controls()
+            elif kind == "windows_status":
+                self.windows_inspection_available = bool(value.get("available"))
+                if hasattr(self, "inspect_windows_button"):
+                    self.inspect_windows_button.configure(
+                        state=(
+                            tk.NORMAL
+                            if self.windows_inspection_available and not self.safety_stopped
+                            else tk.DISABLED
+                        )
+                    )
+            elif kind == "windows_inspection":
+                self.windows_inspection_available = True
+                self.inspect_windows_button.configure(
+                    state=tk.NORMAL if not self.safety_stopped else tk.DISABLED
+                )
+                self._show_windows_inspection(value)
+            elif kind == "windows_status_error":
+                self.windows_inspection_available = False
+                if hasattr(self, "inspect_windows_button"):
+                    self.inspect_windows_button.configure(state=tk.DISABLED)
+            elif kind == "windows_inspection_error":
+                self.inspect_windows_button.configure(
+                    state=tk.NORMAL
+                    if self.windows_inspection_available and not self.safety_stopped
+                    else tk.DISABLED
+                )
+                self._append("Desktop inspection", f"Could not inspect desktop: {value}")
             elif kind == "desktop_status":
                 apps = value.get("available_apps", [])
                 self.desktop_enabled = bool(value.get("enabled")) and bool(apps)

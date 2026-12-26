@@ -36,6 +36,10 @@ class DesktopController:
         "calculator": ("calc.exe", "Open Windows Calculator"),
         "notepad": ("notepad.exe", "Open Windows Notepad"),
         "paint": ("mspaint.exe", "Open Microsoft Paint"),
+        "file_explorer": ("explorer.exe", "Open Windows File Explorer"),
+        "task_manager": ("taskmgr.exe", "Open Windows Task Manager"),
+        "snipping_tool": ("SnippingTool.exe", "Open Windows Snipping Tool"),
+        "control_panel": ("control.exe", "Open Windows Control Panel"),
     }
 
     def __init__(self, *, enabled: bool = False, preview_ttl_seconds: int = 30) -> None:

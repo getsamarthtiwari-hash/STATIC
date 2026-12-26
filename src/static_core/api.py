@@ -63,8 +63,10 @@ from static_core.voice import (
     VoiceController,
     VoiceError,
 )
+from static_core.windows_intelligence import WindowsIntelligence, WindowsIntelligenceError
 
 settings = get_settings()
+windows_intelligence = WindowsIntelligence(enabled=settings.windows_intelligence_enabled)
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger("static")
 MAX_VISION_IMAGE_DIMENSION = 2048
@@ -226,6 +228,21 @@ async def status() -> dict[str, object]:
         "task_history_enabled": settings.task_history_enabled,
         "voice": voice_controller.status.model_dump(),
     }
+
+
+@app.get("/v1/windows/status")
+async def windows_intelligence_status() -> dict[str, object]:
+    return windows_intelligence.status()
+
+
+@app.post("/v1/windows/inspect")
+async def inspect_windows() -> dict[str, object]:
+    if safety_controller.stopped:
+        raise HTTPException(status_code=423, detail="Emergency stop is active.")
+    try:
+        return windows_intelligence.inspect()
+    except WindowsIntelligenceError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @app.get("/v1/provider/health")
@@ -620,6 +637,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
         path in {"/v1/chat", "/v1/vision/chat", "/v1/documents/extract"}
         or path == "/v1/assistant/respond"
         or path == "/v1/research"
+        or path == "/v1/windows/inspect"
         or (path.startswith("/v1/tasks") and request.method in {"POST", "PUT", "DELETE"})
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
         or path in {"/v1/desktop/preview", "/v1/desktop/execute", "/v1/images/normalize"}
