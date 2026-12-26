@@ -79,9 +79,10 @@ class Coordinator:
             budget = budget_messages(
                 messages,
                 context_window_tokens=profile.context_window_tokens,
+                system_overhead_tokens=1024 + 8192,
             )
         except (ContextBudgetError, ValueError) as exc:
-            raise ProviderError(f"The conversation cannot safely fit this model: {exc}") from exc
+            raise ProviderError(f"The conversation and image cannot safely fit this model: {exc}") from exc
 
         selected_messages = [messages[index] for index in budget.kept_message_indices]
         chat_with_image = getattr(self._provider, "chat_with_image", None)
