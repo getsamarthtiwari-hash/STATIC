@@ -142,7 +142,6 @@ class CodingProposalAgent:
         )
 
 
-
 class ResearchSynthesisAgent:
     """Synthesize completed specialist evidence with explicit source provenance."""
 
