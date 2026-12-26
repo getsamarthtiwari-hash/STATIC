@@ -211,9 +211,7 @@ class AgentManager:
                         query=request.query,
                         max_results=request.max_results,
                     )
-                    return await asyncio.wait_for(
-                        agent.run(agent_request), timeout=self._timeout
-                    )
+                    return await asyncio.wait_for(agent.run(agent_request), timeout=self._timeout)
                 except TimeoutError:
                     return AgentOutput(
                         agent=agent.name,
