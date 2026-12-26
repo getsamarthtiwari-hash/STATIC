@@ -1,5 +1,7 @@
 """Loopback-only API for local intelligence, opt-in memory, and policy evaluation."""
 
+import base64
+import binascii
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -15,6 +17,7 @@ from static_core.config import get_settings
 from static_core.coordinator import Coordinator
 from static_core.desktop_api import router as desktop_router
 from static_core.image_api import router as image_router
+from static_core.image_intake import MAX_IMAGE_BYTES, ImageIntakeError, normalize_image
 from static_core.memory import (
     ConversationSave,
     MemoryCreate,
@@ -71,6 +74,11 @@ class ChatInput(BaseModel):
             if previous.role == current.role:
                 raise ValueError("Conversation messages must alternate user and assistant roles.")
         return self
+
+
+
+class VisionChatInput(ChatInput):
+    image_base64: str = Field(min_length=4, max_length=((MAX_IMAGE_BYTES + 2) // 3) * 4 + 4)
 
 
 class AssistantRespondInput(ChatInput):
@@ -226,6 +234,44 @@ async def chat(payload: ChatInput) -> dict[str, str]:
         "model": result.model,
         "provider": result.provider,
         "context_budget": result.context_budget,
+    }
+
+
+
+@app.post("/v1/vision/chat")
+async def vision_chat(payload: VisionChatInput) -> dict[str, object]:
+    """Analyze one user-selected image using the currently selected local vision model."""
+    try:
+        raw = base64.b64decode(payload.image_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="The image payload is not valid base64.") from exc
+    if len(raw) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="The image exceeds the 10 MiB intake limit.")
+    try:
+        normalized = normalize_image(raw)
+    except ImageIntakeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        result = await coordinator.chat_with_image(payload.messages, normalized.data)
+    except ProviderError as exc:
+        logger.warning("Local vision request failed: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        logger.error("Vision coordinator is not configured: %s", exc)
+        raise HTTPException(status_code=503, detail="Local vision provider is not configured.") from exc
+    return {
+        "content": result.content,
+        "model": result.model,
+        "provider": result.provider,
+        "context_budget": result.context_budget,
+        "image": {
+            "media_type": normalized.media_type,
+            "width": normalized.width,
+            "height": normalized.height,
+            "metadata_stripped": True,
+            "persisted": False,
+            "external_transfer": False,
+        },
     }
 
 
@@ -408,7 +454,7 @@ app.include_router(system_router)
 async def safety_and_activity_middleware(request: Request, call_next):
     path = request.url.path
     protected = (
-        path == "/v1/chat"
+        path in {"/v1/chat", "/v1/vision/chat"}
         or path == "/v1/assistant/respond"
         or path == "/v1/research"
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
@@ -424,6 +470,8 @@ async def safety_and_activity_middleware(request: Request, call_next):
     if request.method in {"POST", "PUT", "DELETE"}:
         if path == "/v1/chat":
             event = "chat_request"
+        elif path == "/v1/vision/chat":
+            event = "vision_request"
         elif path == "/v1/assistant/respond":
             event = "assistant_request"
         elif path == "/v1/research":
