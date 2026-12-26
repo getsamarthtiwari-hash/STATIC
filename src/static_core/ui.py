@@ -755,9 +755,7 @@ class StaticDesktopApp:
         list_frame = ttk.Frame(window)
         list_frame.pack(fill=tk.BOTH, expand=True, padx=12, pady=4)
         self.window_listbox = tk.Listbox(list_frame, height=14, activestyle="dotbox")
-        scrollbar = ttk.Scrollbar(
-            list_frame, orient=tk.VERTICAL, command=self.window_listbox.yview
-        )
+        scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL, command=self.window_listbox.yview)
         self.window_listbox.configure(yscrollcommand=scrollbar.set)
         self.window_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
