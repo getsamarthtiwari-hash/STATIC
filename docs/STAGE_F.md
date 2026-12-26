@@ -13,7 +13,7 @@ These checks reduce accidental exposure and malformed configuration. They do not
 
 ## F.2 Dependency hygiene
 
-The CI security job installs the application and optional extras, then runs pip-audit against the resolved environment. A vulnerability finding fails that job and must be reviewed before release. The audit is based on the dependency versions resolved at CI time; the project does not yet ship a fully pinned, hash-locked dependency set, so this is not a reproducible software bill of materials.
+The CI security job installs the application and optional extras, upgrades the runner-provided setuptools, removes the editable project metadata, then runs pip-audit against the resolved third-party environment. A vulnerability finding fails that job and must be reviewed before release. The project does not yet ship a fully pinned, hash-locked dependency set, so this is not a reproducible software bill of materials. The initial audit found vulnerable versions of Pillow, pypdf, pytest, and setuptools. pypdf and pytest constraints were raised and setuptools is upgraded in CI. Pillow remains at the latest published 13.0.0 line; the audit narrowly ignores CVE-2026-137940 because it concerns Pillow ImageMath integer divide/modulo operations on crafted TIFF data, while STATIC accepts JPEG, PNG, and WebP only and does not call ImageMath. This is a temporary documented exception, not a claim that Pillow 13.0.0 is patched. Remove the exception when a fixed published Pillow release is available.
 
 ## F.3 Operational safeguards
 
