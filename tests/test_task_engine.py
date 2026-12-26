@@ -219,3 +219,25 @@ async def test_duplicate_concurrent_run_is_rejected():
         await engine.run(task.task_id)
     release.set()
     assert (await running).status is TaskStatus.COMPLETED
+
+
+@pytest.mark.asyncio
+async def test_cancelled_agent_exception_does_not_overwrite_task_cancellation():
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class FailingAfterCancelAgent(StubAgent):
+        async def run(self, request):
+            started.set()
+            await release.wait()
+            raise RuntimeError("private failure")
+
+    engine = TaskEngine([FailingAfterCancelAgent()])
+    task = engine.create(plan())
+    running = asyncio.create_task(engine.run(task.task_id))
+    await started.wait()
+    engine.cancel(task.task_id)
+    release.set()
+    result = await running
+    assert result.status is TaskStatus.CANCELLED
+    assert result.steps[0].status is StepStatus.CANCELLED
