@@ -42,7 +42,7 @@ jobs:
       - name: Install application and optional dependencies
         run: python -m pip install -e ".[dev,desktop,voice,build]" pip-audit
       - name: Audit resolved dependencies
-        run: pip-audit --strict
+        run: pip-audit --strict --skip-editable
 
   windows-smoke:
     runs-on: windows-latest
