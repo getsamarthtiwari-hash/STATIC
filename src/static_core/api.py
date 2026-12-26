@@ -51,6 +51,8 @@ from static_core.voice import (
 settings = get_settings()
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger("static")
+MAX_VISION_IMAGE_DIMENSION = 2048
+MAX_VISION_IMAGE_PIXELS = 4_000_000
 
 
 class PolicyEvaluationInput(BaseModel):
@@ -251,6 +253,15 @@ async def vision_chat(payload: VisionChatInput) -> dict[str, object]:
         normalized = normalize_image(raw)
     except ImageIntakeError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if (
+        normalized.width > MAX_VISION_IMAGE_DIMENSION
+        or normalized.height > MAX_VISION_IMAGE_DIMENSION
+        or normalized.width * normalized.height > MAX_VISION_IMAGE_PIXELS
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="For local vision, images must be at most 2048 pixels per side and 4 megapixels.",
+        )
     try:
         result = await coordinator.chat_with_image(payload.messages, normalized.data)
     except ProviderError as exc:
