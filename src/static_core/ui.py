@@ -1403,12 +1403,23 @@ class StaticDesktopApp:
             except queue.Empty:
                 break
             if kind == "status":
+                self.task_history_enabled = bool(value.get("task_history_enabled"))
+                task_label = getattr(self, "task_history_label", None)
+                if task_label is not None and task_label.winfo_exists():
+                    task_label.configure(
+                        text=(
+                            "Task history is stored locally and survives restarts."
+                            if self.task_history_enabled
+                            else "Task history is in memory only; enable STATIC_TASK_HISTORY_ENABLED to persist it."
+                        )
+                    )
                 if not self.safety_stopped:
                     self.status.set(
                         f"LOCAL API ONLINE  •  {value.get('model', 'model unknown')}  •  "
                         f"MEMORY {'ON' if value.get('memory_enabled') else 'OFF'}"
                     )
             elif kind == "status_error":
+                self.task_history_enabled = False
                 self.memory_enabled = False
                 self.research_enabled = False
                 self.desktop_enabled = False
@@ -1440,6 +1451,40 @@ class StaticDesktopApp:
                     for item in entries
                 ]
                 self._append("Activity", "\n".join(lines) or "No recent activity.")
+            elif kind == "task_plan":
+                if self.safety_stopped:
+                    continue
+                self.task_plan_payload = value.get("plan")
+                if self.task_plan_preview is not None:
+                    self.task_plan_preview.configure(state=tk.NORMAL)
+                    self.task_plan_preview.delete("1.0", tk.END)
+                    self.task_plan_preview.insert(
+                        "1.0", json.dumps(self.task_plan_payload, indent=2)
+                    )
+                    self.task_plan_preview.configure(state=tk.DISABLED)
+                if self.task_create_button is not None:
+                    self.task_create_button.configure(
+                        state=tk.NORMAL if self.task_plan_payload else tk.DISABLED
+                    )
+                self._append(
+                    "Tasks",
+                    "A plan preview is ready. Review the steps before creating the task.",
+                )
+            elif kind == "tasks":
+                self.task_records = value
+                self._render_task_records()
+            elif kind == "task_action":
+                if isinstance(value, dict) and "deleted" in value:
+                    self.task_records = []
+                    self._render_task_records()
+                    self._append("Tasks", f"Cleared {value.get('deleted', 0)} task record(s).")
+                else:
+                    self._append(
+                        "Tasks",
+                        f"Task update: {value.get('title', 'Task')} — "
+                        f"{value.get('status', 'updated')}.",
+                    )
+                    self.refresh_tasks()
             elif kind == "conversations":
                 self.saved_conversations = value
                 if (
@@ -1669,6 +1714,8 @@ class StaticDesktopApp:
                 self.voice_state.set("Voice unavailable")
                 self._sync_controls()
             elif kind.endswith("_error"):
+                if kind.startswith("task_"):
+                    self._append("Tasks", f"{kind}: {value}")
                 if kind == "speak_error":
                     self.speech_active = False
                     self._sync_controls()
