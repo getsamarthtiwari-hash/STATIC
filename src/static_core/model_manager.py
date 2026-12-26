@@ -47,10 +47,7 @@ class ModelManager:
     async def capability_profiles(self) -> list[ModelCapabilityProfile]:
         """Inspect all installed models after fetching the installed list only once."""
         installed = await self.list_models()
-        return [
-            await self._profile_for_installed(model.name)
-            for model in installed
-        ]
+        return [await self._profile_for_installed(model.name) for model in installed]
 
     async def _profile_for_installed(self, name: str) -> ModelCapabilityProfile:
         """Build a profile from provider metadata after the caller verified installation.
