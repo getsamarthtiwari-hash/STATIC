@@ -26,9 +26,7 @@ async def test_model_capabilities_endpoint_returns_advisory_profile(
         )
 
     monkeypatch.setattr(model_manager, "capability_profile", fake_profile)
-    response = await client.get(
-        "/v1/models/capabilities", params={"name": "vision-model"}
-    )
+    response = await client.get("/v1/models/capabilities", params={"name": "vision-model"})
 
     assert response.status_code == 200
     payload = response.json()
@@ -46,9 +44,7 @@ async def test_model_capabilities_endpoint_rejects_uninstalled_model(
         raise ValueError("That model is not installed.")
 
     monkeypatch.setattr(model_manager, "capability_profile", fake_profile)
-    response = await client.get(
-        "/v1/models/capabilities", params={"name": "missing-model"}
-    )
+    response = await client.get("/v1/models/capabilities", params={"name": "missing-model"})
 
     assert response.status_code == 422
 
@@ -63,8 +59,6 @@ async def test_model_capabilities_endpoint_reports_provider_unavailable(
         raise ProviderError("Provider unavailable.")
 
     monkeypatch.setattr(model_manager, "capability_profile", fake_profile)
-    response = await client.get(
-        "/v1/models/capabilities", params={"name": "model"}
-    )
+    response = await client.get("/v1/models/capabilities", params={"name": "model"})
 
     assert response.status_code == 503
