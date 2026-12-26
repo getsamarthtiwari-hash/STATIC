@@ -486,3 +486,34 @@ async def test_task_history_can_be_cleared_explicitly(
     assert cleared.json() == {"deleted": 1}
     missing = await client.get(f"/v1/tasks/{created.json()['task_id']}")
     assert missing.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_task_plan_endpoint_returns_preview_without_creating_or_running_task(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.task_engine import TaskPlan
+
+    async def fake_propose(goal, *, available_agents):
+        assert goal == "Plan a STATIC milestone"
+        assert "planning" in available_agents
+        return TaskPlan(
+            title="Preview only",
+            steps=[{"step_id": "plan", "agent": "planning", "query": "Outline the milestone"}],
+        )
+
+    monkeypatch.setattr("static_core.api.task_planner.propose", fake_propose)
+    response = await client.post(
+        "/v1/tasks/plan", json={"goal": "Plan a STATIC milestone"}
+    )
+    assert response.status_code == 200
+    assert response.json()["plan"]["title"] == "Preview only"
+    assert response.json()["execution_started"] is False
+    assert response.json()["persisted"] is False
+    assert await client.get("/v1/tasks").json() == []
+
+
+@pytest.mark.asyncio
+async def test_task_plan_endpoint_rejects_invalid_goal(client: httpx.AsyncClient) -> None:
+    response = await client.post("/v1/tasks/plan", json={"goal": "x"})
+    assert response.status_code == 422
