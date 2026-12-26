@@ -511,6 +511,15 @@ class StaticDesktopApp:
         self.launch_button.configure(
             state=tk.NORMAL if self.desktop_enabled and not self.safety_stopped else tk.DISABLED
         )
+        inspect_button = getattr(self, "inspect_windows_button", None)
+        if inspect_button is not None:
+            inspect_button.configure(
+                state=(
+                    tk.NORMAL
+                    if self.windows_inspection_available and not self.safety_stopped
+                    else tk.DISABLED
+                )
+            )
         voice_output_state = tk.DISABLED
         if self.voice_output_available and not self.safety_stopped:
             voice_output_state = tk.NORMAL
@@ -554,6 +563,13 @@ class StaticDesktopApp:
             self._close_screenshot_preview()
             self._close_document_preview()
             self._close_task_window()
+            if self.windows_inspection_window is not None:
+                try:
+                    if self.windows_inspection_window.winfo_exists():
+                        self.windows_inspection_window.destroy()
+                except tk.TclError:
+                    pass
+                self.windows_inspection_window = None
             self.document_extract_pending = False
             self.attached_image_base64 = None
             self.attached_image_name = None
