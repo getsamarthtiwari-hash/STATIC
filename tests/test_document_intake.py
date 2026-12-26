@@ -23,13 +23,8 @@ def _pdf_with_text(text: str) -> bytes:
         }
     )
     font_reference = writer._add_object(font)
-    resources = DictionaryObject(
-        {
-            NameObject("/Font"): DictionaryObject(
-                {NameObject("/F1"): font_reference}
-            )
-        }
-    )
+    font_resources = DictionaryObject({NameObject("/F1"): font_reference})
+    resources = DictionaryObject({NameObject("/Font"): font_resources})
     page[NameObject("/Resources")] = resources
     stream = DecodedStreamObject()
     escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
