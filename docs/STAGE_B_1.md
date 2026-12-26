@@ -6,7 +6,7 @@
 - The task engine delegates only to registered specialist agents. It has no shell, Python, arbitrary filesystem-write, desktop-control, or model-tool execution path.
 - Each completed step records its output and a checkpoint. Failed steps stop the plan; completed steps are not repeated when a paused task resumes.
 - A step marked `requires_approval` pauses before agent invocation. It resumes only after an explicit approval call.
-- Cancellation marks unstarted work skipped. Terminal tasks cannot be restarted or cancelled.
+- Cancellation marks unstarted work skipped and marks in-flight work cancelled; a late read-only agent result is discarded and cannot advance later steps. Concurrent duplicate runs are rejected. Terminal tasks cannot be restarted or cancelled.
 - Task history is held in a bounded in-memory ledger (default API instance lifetime); it is not durable across application restarts in this first increment.
 
 ## Trust and safety
