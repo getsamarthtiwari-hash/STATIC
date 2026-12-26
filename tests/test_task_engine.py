@@ -47,7 +47,12 @@ def test_plan_rejects_forward_dependencies_and_duplicate_ids():
         TaskPlan(
             title="Invalid",
             steps=[
-                {"step_id": "first", "agent": "web_research", "query": "valid query", "depends_on": ["later"]},
+                {
+                    "step_id": "first",
+                    "agent": "web_research",
+                    "query": "valid query",
+                    "depends_on": ["later"],
+                },
                 {"step_id": "later", "agent": "web_research", "query": "another query"},
             ],
         )
@@ -67,7 +72,10 @@ def test_plan_rejects_empty_or_oversized_plans():
     with pytest.raises(ValidationError):
         TaskPlan(
             title="Too many",
-            steps=[{"step_id": f"s{i}", "agent": "web_research", "query": "valid query"} for i in range(13)],
+            steps=[
+                {"step_id": f"s{i}", "agent": "web_research", "query": "valid query"}
+                for i in range(13)
+            ],
         )
 
 
@@ -75,7 +83,10 @@ def test_create_rejects_unregistered_agent():
     engine = TaskEngine([])
     with pytest.raises(TaskEngineError, match="Unregistered"):
         engine.create(
-            TaskPlan(title="Unknown", steps=[{"step_id": "x", "agent": "shell", "query": "run command"}])
+            TaskPlan(
+                title="Unknown",
+                steps=[{"step_id": "x", "agent": "shell", "query": "run command"}],
+            )
         )
 
 
