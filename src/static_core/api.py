@@ -220,7 +220,12 @@ async def chat(payload: ChatInput) -> dict[str, str]:
     except RuntimeError as exc:
         logger.error("Coordinator is not configured: %s", exc)
         raise HTTPException(status_code=503, detail="Model provider is not configured.") from exc
-    return {"content": result.content, "model": result.model, "provider": result.provider}
+    return {
+        "content": result.content,
+        "model": result.model,
+        "provider": result.provider,
+        "context_budget": result.context_budget,
+    }
 
 
 @app.post("/v1/assistant/respond")
