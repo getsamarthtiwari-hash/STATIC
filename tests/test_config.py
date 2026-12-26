@@ -24,6 +24,13 @@ def test_loopback_host_is_default() -> None:
     assert settings.host == "127.0.0.1"
     assert settings.task_history_enabled is False
 
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [("LOCALHOST", "localhost"), (" 127.0.0.1 ", "127.0.0.1"), ("::1", "::1")],
+)
+def test_loopback_host_is_normalized(host: str, expected: str) -> None:
+    assert Settings(host=host).host == expected
+
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.10", "example.com"])
 def test_non_loopback_host_is_rejected(host: str) -> None:
@@ -40,6 +47,7 @@ def test_non_loopback_host_is_rejected(host: str) -> None:
         "http://localhost:bad-port",
         "http://localhost:11434/?token=secret",
         "http://localhost:11434/#fragment",
+        "http://localhost:11434/path with spaces",
     ],
 )
 def test_non_local_or_credentialed_ollama_urls_are_rejected(url: str) -> None:
