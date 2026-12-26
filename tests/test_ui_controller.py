@@ -418,6 +418,8 @@ def test_escape_without_active_voice_is_safe_noop():
 
 def test_late_voice_session_start_is_stopped_after_user_cancels():
     app = make_app()
+    app.root = DummyWidget()
+    app.root.after = lambda *_args: None
     app.events.put(("voice_started", {"session_id": "late-session"}))
 
     StaticDesktopApp._drain_events(app)
