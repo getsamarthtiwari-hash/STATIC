@@ -701,6 +701,9 @@ class StaticDesktopApp:
         ttk.Button(controls, text="Run / resume", command=self.run_selected_task).pack(
             side=tk.LEFT, padx=(8, 0)
         )
+        ttk.Button(controls, text="Preview handoff", command=self.preview_selected_handoff).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
         ttk.Button(controls, text="Approve checkpoint", command=self.approve_selected_task).pack(
             side=tk.LEFT, padx=(8, 0)
         )
@@ -785,6 +788,42 @@ class StaticDesktopApp:
         self._background(
             "task_action",
             lambda: self.client.request(f"/v1/tasks/{task_id}/run", {}),
+        )
+
+    def preview_selected_handoff(self) -> None:
+        record = self._selected_task()
+        if self.safety_stopped or record is None:
+            return
+        dependent_steps = [
+            item["step"]["step_id"]
+            for item in record.get("steps", [])
+            if item.get("step", {}).get("depends_on")
+        ]
+        if not dependent_steps:
+            messagebox.showinfo(
+                "Context handoff",
+                "This task has no dependent steps that receive prior results.",
+            )
+            return
+        step_id = simpledialog.askstring(
+            "Preview context handoff",
+            "Enter a dependent step ID:\n" + ", ".join(dependent_steps),
+            parent=self.task_window,
+        )
+        if not step_id:
+            return
+        if step_id not in dependent_steps:
+            messagebox.showwarning(
+                "Unknown step",
+                "Choose one of the dependent step IDs shown in the task details.",
+            )
+            return
+        task_id = record["task_id"]
+        self._background(
+            "task_context_preview",
+            lambda: self.client.request(
+                f"/v1/tasks/{task_id}/steps/{step_id}/context"
+            ),
         )
 
     def approve_selected_task(self) -> None:
