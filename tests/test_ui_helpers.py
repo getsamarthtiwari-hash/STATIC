@@ -49,3 +49,44 @@ def test_static_client_surfaces_api_error_detail(monkeypatch):
     monkeypatch.setattr("static_core.ui.urlopen", fail_request)
     with pytest.raises(RuntimeError, match="Memory is disabled"):
         StaticClient().request("/v1/assistant/respond", {"messages": []})
+
+
+def test_regenerate_is_available_only_after_a_text_reply():
+    from static_core.ui import can_regenerate_reply
+
+    history = [
+        {"role": "user", "content": "Explain the local architecture."},
+        {"role": "assistant", "content": "It uses a local coordinator."},
+    ]
+    assert can_regenerate_reply(history)
+    assert not can_regenerate_reply(history, last_turn_had_image=True)
+    assert not can_regenerate_reply(history[:1])
+    assert not can_regenerate_reply([{"role": "assistant", "content": "An orphaned reply."}])
+    assert not can_regenerate_reply(
+        [
+            {"role": "user", "content": "Question"},
+            {"role": "user", "content": "Another question"},
+        ]
+    )
+
+
+def test_chat_export_is_portable_markdown_and_keeps_message_order():
+    from static_core.ui import format_chat_export
+
+    rendered = format_chat_export(
+        [
+            {"role": "user", "content": "What is STATIC?"},
+            {"role": "assistant", "content": "A local-first assistant."},
+        ]
+    )
+    assert rendered.startswith("# STATIC conversation")
+    assert rendered.index("## You") < rendered.index("## STATIC")
+    assert "What is STATIC?" in rendered
+    assert "A local-first assistant." in rendered
+    assert rendered.endswith("\n")
+
+
+def test_chat_export_handles_empty_history():
+    from static_core.ui import format_chat_export
+
+    assert format_chat_export([]) == "# STATIC conversation\n"

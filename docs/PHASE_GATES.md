@@ -34,3 +34,10 @@ A phase is accepted only when implementation, documentation, automated tests, an
 - The API remains loopback-only until authentication is designed and reviewed.
 - Conversation persistence requires explicit user opt-in on each assistant request.
 - Automated tests/CI run during development; target-machine validation is deferred until the eight phases are implemented.
+
+
+## Stage E — Premium desktop experience
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| E.1 | New chat, text reply regeneration, transcript export and keyboard shortcuts | Confirmation before clearing a non-empty transcript; no deletion of saved conversations; regenerate only text turns and preserve previous answer on failure; export only to a user-selected local path |

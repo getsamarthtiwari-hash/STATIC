@@ -67,3 +67,8 @@ Windows packaging: run the **Windows desktop package** GitHub Actions workflow m
 - Emergency stop: persisted locally until explicitly re-armed.
 
 See docs/DEVELOPMENT.md, docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md, docs/PHASE_GATES.md, docs/INTEGRATION.md, docs/PACKAGED_WINDOWS.md, and docs/PHASE_6.md through docs/PHASE_8.md.
+
+
+## Stage E — Premium desktop experience
+
+The desktop chat provides explicit **New chat**, **Regenerate reply**, and **Export chat** controls, with Ctrl+N, Ctrl+R, and Ctrl+E shortcuts. New chat confirms before clearing the visible transcript; saved conversations are not deleted. Regeneration is limited to text-only turns and preserves the previous answer if the retry fails. Export creates a user-selected local Markdown transcript. These controls do not change the existing explicit local-memory opt-in. See [Stage E](docs/STAGE_E.md).

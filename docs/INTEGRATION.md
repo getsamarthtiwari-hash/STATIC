@@ -23,3 +23,8 @@ The UI's cancel control suppresses stale output but does not terminate Ollama in
 - Task dependencies pass bounded completed outputs only to explicitly dependent steps.
 - The desktop task workspace can preview a handoff without running it.
 - Local research synthesis preserves source references and returns a proposal only; it does not execute actions.
+
+
+## Stage E — Premium desktop experience
+
+The desktop chat provides explicit **New chat**, **Regenerate reply**, and **Export chat** controls, with Ctrl+N, Ctrl+R, and Ctrl+E shortcuts. New chat confirms before clearing the visible transcript; saved conversations are not deleted. Regeneration is limited to text-only turns and preserves the previous answer if the retry fails. Export creates a user-selected local Markdown transcript. These controls do not change the existing explicit local-memory opt-in. See [Stage E](docs/STAGE_E.md).
