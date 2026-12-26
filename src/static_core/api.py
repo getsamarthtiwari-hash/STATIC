@@ -56,6 +56,14 @@ from static_core.voice import (
 settings = get_settings()
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger("static")
+PROTECTED_DESKTOP_PATHS = {
+    "/v1/desktop/preview",
+    "/v1/desktop/execute",
+    "/v1/desktop/windows",
+    "/v1/desktop/focus/preview",
+    "/v1/desktop/focus/execute",
+    "/v1/images/normalize",
+}
 MAX_VISION_IMAGE_DIMENSION = 2048
 MAX_VISION_IMAGE_PIXELS = 4_000_000
 
@@ -508,14 +516,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
         or path == "/v1/assistant/respond"
         or path == "/v1/research"
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
-        or path in {
-            "/v1/desktop/preview",
-            "/v1/desktop/execute",
-            "/v1/desktop/windows",
-            "/v1/desktop/focus/preview",
-            "/v1/desktop/focus/execute",
-            "/v1/images/normalize",
-        }
+        or path in PROTECTED_DESKTOP_PATHS
     )
     if protected and safety_controller.stopped:
         activity_log.record("protected_request", outcome="blocked")
