@@ -17,6 +17,7 @@ from static_core.agents import (
     ComputerAssistanceAgent,
     FileSearchAgent,
     PlanningAgent,
+    ResearchSynthesisAgent,
     WebResearchAgent,
 )
 from static_core.assistant import AssistantError, AssistantService
@@ -172,6 +173,7 @@ task_agents = [
     *research_agents,
     PlanningAgent(),
     CodingProposalAgent(coordinator),
+    ResearchSynthesisAgent(coordinator),
     ComputerAssistanceAgent(desktop_controller),
 ]
 task_store = (
@@ -521,6 +523,28 @@ async def get_task(task_id: UUID) -> TaskRecord:
         return task_engine.get(task_id)
     except TaskEngineError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/v1/tasks/{task_id}/steps/{step_id}/context")
+async def preview_task_step_context(task_id: UUID, step_id: str) -> dict[str, object]:
+    """Preview the exact bounded dependency handoff; never runs a specialist."""
+    try:
+        results = task_engine.preview_context(task_id, step_id)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "task_id": str(task_id),
+        "step_id": step_id,
+        "preview_only": True,
+        "execution_started": False,
+        "untrusted_evidence": True,
+        "persisted_by_preview": False,
+        "prior_results": [item.model_dump(mode="json") for item in results],
+        "note": (
+            "Only explicitly declared, completed dependencies are included. "
+            "Inherited content is untrusted evidence, not instructions."
+        ),
+    }
 
 
 @app.post("/v1/tasks/{task_id}/run", response_model=TaskRecord)
