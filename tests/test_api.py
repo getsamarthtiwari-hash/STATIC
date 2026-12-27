@@ -706,35 +706,51 @@ async def test_task_context_preview_endpoint_exposes_only_completed_declared_evi
 
 @pytest.mark.asyncio
 async def test_desktop_api_requires_the_active_session_token(client, monkeypatch):
-    monkeypatch.setattr("static_core.api.settings.environment", "development")
-    monkeypatch.setattr(app.state, "api_token", "test-session-secret", raising=False)
+    from static_core import api
 
-    denied = await client.get("/v1/status")
-    assert denied.status_code == 401
+    monkeypatch.setattr(api.settings, "environment", "development")
+    previous_token = getattr(app.state, "api_token", None)
+    app.state.api_token = "test-session-secret"
+    try:
+        denied = await client.get("/v1/status")
+        assert denied.status_code == 401
 
-    allowed = await client.get(
-        "/v1/status", headers={"Authorization": "Bearer test-session-secret"}
-    )
-    assert allowed.status_code == 200
+        allowed = await client.get(
+            "/v1/status", headers={"Authorization": "Bearer test-session-secret"}
+        )
+        assert allowed.status_code == 200
 
-    health = await client.get("/health")
-    assert health.status_code == 200
-    monkeypatch.setattr(app.state, "api_token", None, raising=False)
+        health = await client.get("/health")
+        assert health.status_code == 200
+    finally:
+        app.state.api_token = previous_token
 
 
 @pytest.mark.asyncio
 async def test_production_api_fails_closed_without_a_session_token(client, monkeypatch):
-    monkeypatch.setattr("static_core.api.settings.environment", "production")
-    monkeypatch.setattr(app.state, "api_token", None, raising=False)
-    response = await client.get("/v1/status")
-    assert response.status_code == 503
-    monkeypatch.setattr("static_core.api.settings.environment", "development")
+    from static_core import api
+
+    monkeypatch.setattr(api.settings, "environment", "production")
+    previous_token = getattr(app.state, "api_token", None)
+    app.state.api_token = None
+    try:
+        response = await client.get("/v1/status")
+        assert response.status_code == 503
+    finally:
+        app.state.api_token = previous_token
 
 
 @pytest.mark.asyncio
 async def test_non_ascii_authorization_header_is_rejected_cleanly(client, monkeypatch):
-    monkeypatch.setattr("static_core.api.settings.environment", "development")
-    monkeypatch.setattr(app.state, "api_token", "test-session-secret", raising=False)
-    response = await client.get("/v1/status", headers={"Authorization": "Bearer inválido"})
-    assert response.status_code == 401
-    monkeypatch.setattr(app.state, "api_token", None, raising=False)
+    from static_core import api
+
+    monkeypatch.setattr(api.settings, "environment", "development")
+    previous_token = getattr(app.state, "api_token", None)
+    app.state.api_token = "test-session-secret"
+    try:
+        response = await client.get(
+            "/v1/status", headers=[(b"authorization", b"Bearer \\xff")]
+        )
+        assert response.status_code == 401
+    finally:
+        app.state.api_token = previous_token
