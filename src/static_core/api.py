@@ -162,7 +162,8 @@ async def require_desktop_session_token(request: Request, call_next):
                 content={"detail": "The local API session has not been initialized."},
             )
         if expected and not hmac.compare_digest(
-            request.headers.get("authorization", ""), f"Bearer {expected}"
+            request.headers.get("authorization", "").encode("utf-8"),
+            f"Bearer {expected}".encode("utf-8"),
         ):
             return JSONResponse(
                 status_code=401,
