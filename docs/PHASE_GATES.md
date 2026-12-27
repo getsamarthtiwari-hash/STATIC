@@ -52,3 +52,16 @@ A phase is accepted only when implementation, documentation, automated tests, an
 | F.3 | Operational and release readiness | Document safe defaults, recovery boundaries, installer lifecycle, unsigned-artifact warning, and a target-device acceptance checklist; no unsupported production claims |
 
 Stage F engineering acceptance does not equal release approval. Before daily use, complete the target Windows checklist in [Stage F](STAGE_F.md). Network exposure, encrypted-at-rest storage, code signing, reproducible dependency locking, and automatic update delivery remain future work.
+
+
+## Stage G — Local API session hardening
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| G.1 | Per-launch desktop API session | Random in-memory bearer token; every `/v1/` route protected in desktop mode; production fails closed without token; tests prove unauthorized requests are rejected; no token persistence |
+
+## Stage H — Read-only system diagnostics
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| H.1 | Local resource telemetry | User-triggered CPU, memory, system-drive, optional NVIDIA GPU snapshot; fixed no-shell GPU query; bounded output; no identity/path disclosure; no model transfer or persistence; Linux and Windows tests |

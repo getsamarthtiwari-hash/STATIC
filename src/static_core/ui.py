@@ -421,6 +421,9 @@ class StaticDesktopApp:
         ttk.Button(footer, text="Activity", command=self.show_activity).pack(
             side=tk.LEFT, padx=(8, 0)
         )
+        ttk.Button(footer, text="System", command=self.show_system_metrics).pack(
+            side=tk.LEFT, padx=(8, 0)
+        )
         self.tasks_button = ttk.Button(footer, text="Tasks", command=self.open_tasks)
         self.tasks_button.pack(side=tk.LEFT, padx=(8, 0))
         self.history_button = ttk.Button(
@@ -1050,6 +1053,11 @@ class StaticDesktopApp:
                     self.client.request("/v1/memory/export"),
                 ),
             )
+
+    def show_system_metrics(self) -> None:
+        self._background(
+            "system_metrics", lambda: self.client.request("/v1/system/metrics", timeout=10)
+        )
 
     def show_activity(self) -> None:
         self._background("activity", lambda: self.client.request("/v1/system/activity"))
@@ -1751,6 +1759,39 @@ class StaticDesktopApp:
             elif kind == "resume":
                 self.emergency_pending = False
                 self._apply_safety_state(False)
+            elif kind == "system_metrics":
+                gib = 1024**3
+                cpu = value.get("cpu", {})
+                memory = value.get("memory", {})
+                disk = value.get("system_disk", {})
+                gpu = value.get("nvidia_gpu", {})
+                lines = [
+                    f"CPU  •  {cpu.get('usage_percent', '—')}%  •  "
+                    f"{cpu.get('logical_cores', '—')} logical cores",
+                    f"Memory  •  {memory.get('used_bytes', 0) / gib:.1f} / "
+                    f"{memory.get('total_bytes', 0) / gib:.1f} GiB  "
+                    f"({memory.get('usage_percent', '—')}%)",
+                    f"System disk  •  {disk.get('used_bytes', 0) / gib:.1f} / "
+                    f"{disk.get('total_bytes', 0) / gib:.1f} GiB  "
+                    f"({disk.get('usage_percent', '—')}%)",
+                ]
+                devices = gpu.get("devices", [])
+                if devices:
+                    for device in devices:
+                        lines.append(
+                            f"GPU  •  {device.get('name', 'NVIDIA GPU')}  •  "
+                            f"{device.get('utilization_percent', '—')}%  •  "
+                            f"{device.get('memory_used_mb', '—')} / "
+                            f"{device.get('memory_total_mb', '—')} MB"
+                        )
+                else:
+                    lines.append(f"GPU  •  {gpu.get('reason', 'NVIDIA telemetry unavailable')}")
+                lines.extend(
+                    ["", "Read-only snapshot. Values may vary and are not diagnostic proof."]
+                )
+                messagebox.showinfo(
+                    "STATIC | System diagnostics", "\n".join(lines), parent=self.root
+                )
             elif kind == "activity":
                 entries = value.get("entries", [])
                 lines = [

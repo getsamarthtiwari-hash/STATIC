@@ -1,4 +1,6 @@
-"""System safety and activity endpoints."""
+"""System safety, activity, and read-only diagnostics endpoints."""
+
+import asyncio
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -7,6 +9,7 @@ from static_core.audit import ActivityLog
 from static_core.config import get_settings
 from static_core.desktop_api import desktop_controller
 from static_core.safety import safety_controller
+from static_core.system_metrics import collect_system_metrics
 
 router = APIRouter(prefix="/v1/system", tags=["system"])
 settings = get_settings()
@@ -60,3 +63,9 @@ async def activity() -> dict[str, object]:
             except ValueError:
                 continue
     return {"entries": entries}
+
+
+@router.get("/metrics")
+async def system_metrics() -> dict[str, object]:
+    """Return bounded local resource telemetry without personal file or device identifiers."""
+    return await asyncio.to_thread(collect_system_metrics)
