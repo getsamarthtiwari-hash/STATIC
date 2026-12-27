@@ -729,3 +729,12 @@ async def test_production_api_fails_closed_without_a_session_token(client, monke
     response = await client.get("/v1/status")
     assert response.status_code == 503
     monkeypatch.setattr("static_core.api.settings.environment", "development")
+
+
+@pytest.mark.asyncio
+async def test_non_ascii_authorization_header_is_rejected_cleanly(client, monkeypatch):
+    monkeypatch.setattr("static_core.api.settings.environment", "development")
+    monkeypatch.setattr(app.state, "api_token", "test-session-secret", raising=False)
+    response = await client.get("/v1/status", headers={"Authorization": "Bearer inválido"})
+    assert response.status_code == 401
+    monkeypatch.setattr(app.state, "api_token", None, raising=False)
