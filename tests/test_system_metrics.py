@@ -60,8 +60,9 @@ def test_nvidia_gpu_metrics_parses_only_fixed_telemetry_fields(monkeypatch):
         }
     ]
     assert captured["command"][0].endswith("nvidia-smi.exe")
-    assert "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu" in (
-        captured["command"]
+    assert (
+        "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu"
+        in (captured["command"])
     )
     assert "shell" not in captured["kwargs"]
     assert captured["kwargs"]["timeout"] == 2
