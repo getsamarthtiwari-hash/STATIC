@@ -82,3 +82,8 @@ Stage F adds stricter local configuration validation, a dependency vulnerability
 ## Stage H — Read-only system diagnostics
 
 The desktop footer's **System** action shows a one-time local snapshot of CPU utilization, logical cores, memory use, system-drive use, and optional NVIDIA GPU utilization/memory. GPU telemetry uses a fixed `nvidia-smi` query when the utility is installed. Metrics are read-only, are not sent to the model, and are not persisted. GPU fields may be unavailable on systems without the NVIDIA utility. See [Stage H](docs/STAGE_H.md).
+
+
+## Master capability register
+
+The complete JARVIS target, current implementation evidence, deliberate safety boundaries, and remaining stages are tracked in [the master capability catalogue](docs/JARVIS_CAPABILITY_CATALOGUE.md). A capability is not considered complete merely because it appears in a plan or UI; it must be implemented, tested, and accepted on the target Windows device.
