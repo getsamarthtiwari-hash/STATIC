@@ -77,3 +77,8 @@ The desktop chat provides explicit **New chat**, **Regenerate reply**, and **Exp
 ## Stage F — Production readiness
 
 Stage F adds stricter local configuration validation, a dependency vulnerability audit in CI, and an explicit production acceptance checklist covering security, privacy, recovery, packaging, and target-device checks. It does not make the loopback API authenticated, encrypt SQLite, sign the installer, or claim hardware acceptance. See [Stage F](docs/STAGE_F.md).
+
+
+## Stage H — Read-only system diagnostics
+
+The desktop footer's **System** action shows a one-time local snapshot of CPU utilization, logical cores, memory use, system-drive use, and optional NVIDIA GPU utilization/memory. GPU telemetry uses a fixed `nvidia-smi` query when the utility is installed. Metrics are read-only, are not sent to the model, and are not persisted. GPU fields may be unavailable on systems without the NVIDIA utility. See [Stage H](docs/STAGE_H.md).
