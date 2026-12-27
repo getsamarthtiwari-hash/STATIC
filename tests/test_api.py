@@ -752,3 +752,37 @@ async def test_non_ascii_authorization_header_is_rejected_cleanly(client, monkey
         assert response.status_code == 401
     finally:
         app.state.api_token = previous_token
+
+
+@pytest.mark.asyncio
+async def test_system_metrics_endpoint_returns_bounded_local_telemetry(client, monkeypatch):
+    from static_core.system_metrics import collect_system_metrics
+
+    monkeypatch.setattr(
+        "static_core.system_api.collect_system_metrics",
+        lambda: {
+            "platform": "nt",
+            "cpu": {"logical_cores": 20, "usage_percent": 12.5},
+            "memory": {
+                "total_bytes": 32 * 1024**3,
+                "used_bytes": 16 * 1024**3,
+                "available_bytes": 16 * 1024**3,
+                "usage_percent": 50.0,
+            },
+            "system_disk": {
+                "total_bytes": 100 * 1024**3,
+                "used_bytes": 25 * 1024**3,
+                "free_bytes": 75 * 1024**3,
+                "usage_percent": 25.0,
+            },
+            "nvidia_gpu": {"available": False, "reason": "NVIDIA telemetry utility not found."},
+        },
+    )
+    response = await client.get("/v1/system/metrics")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["cpu"]["logical_cores"] == 20
+    assert payload["memory"]["usage_percent"] == 50.0
+    assert payload["nvidia_gpu"]["available"] is False
+    assert "hostname" not in payload
+    assert "username" not in payload
