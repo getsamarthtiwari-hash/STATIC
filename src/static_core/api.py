@@ -162,14 +162,16 @@ async def require_desktop_session_token(request: Request, call_next):
                 content={"detail": "The local API session has not been initialized."},
             )
         if expected and not hmac.compare_digest(
-            request.headers.get("authorization", "").encode("utf-8"),
-            f"Bearer {expected}".encode("utf-8"),
+            request.headers.get("authorization", "").encode(),
+            f"Bearer {expected}".encode(),
         ):
             return JSONResponse(
                 status_code=401,
                 content={"detail": "This STATIC desktop session is not authorized."},
             )
     return await call_next(request)
+
+
 provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
 app.state.model_manager = model_manager
