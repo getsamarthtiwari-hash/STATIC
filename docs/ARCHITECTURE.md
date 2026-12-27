@@ -1,7 +1,7 @@
 # Architecture
 
 ## Core and intelligence
-- FastAPI exposes a loopback-only API; the coordinator routes text to Ollama through a text-only provider protocol.
+- FastAPI exposes a loopback-only API. The desktop launcher creates a fresh in-memory bearer token per process; middleware requires it for every `/v1/` route, and the UI client attaches it. `/health` remains available for startup checks. API-only development mode remains unauthenticated and loopback-only.
 - Model manager selects only exact installed local models; STATIC adds its trusted system prompt.
 - Request understanding is heuristic and non-authoritative.
 - The assistant service provides one normalized response path from validated chat history through coordinator/model manager/provider.

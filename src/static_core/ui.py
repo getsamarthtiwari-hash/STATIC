@@ -61,9 +61,18 @@ def format_chat_export(history: list[dict[str, str]]) -> str:
 
 
 class StaticClient:
-    def __init__(self, base_url: str = "http://127.0.0.1:8765") -> None:
+    def __init__(
+        self, base_url: str = "http://127.0.0.1:8765", *, api_token: str | None = None
+    ) -> None:
         self.base_url = base_url.rstrip("/")
+        self.api_token = api_token
         self._speech_stop_event = threading.Event()
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_token:
+            headers["Authorization"] = f"Bearer {self.api_token}"
+        return headers
 
     def request(
         self,
@@ -77,7 +86,7 @@ class StaticClient:
         request = Request(
             self.base_url + path,
             data=data,
-            headers={"Content-Type": "application/json"},
+            headers=self._headers(),
             method=method or ("GET" if payload is None else "POST"),
         )
         try:
@@ -103,7 +112,7 @@ class StaticClient:
             request = Request(
                 self.base_url + "/v1/voice/speak",
                 data=json.dumps({"text": chunk}).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                headers=self._headers(),
                 method="POST",
             )
             with urlopen(request, timeout=30) as response:

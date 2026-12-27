@@ -62,3 +62,28 @@ def test_launcher_disables_uvicorn_console_logging_for_windowed_build(monkeypatc
     assert isinstance(server, FakeServer)
     assert captured["log_config"] is None
     assert captured["access_log"] is False
+
+
+def test_static_client_attaches_ephemeral_bearer_token(monkeypatch):
+    from static_core.ui import StaticClient
+
+    captured = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return b'{"status":"ok"}'
+
+    def fake_urlopen(request, timeout):
+        captured["authorization"] = request.get_header("Authorization")
+        return Response()
+
+    monkeypatch.setattr("static_core.ui.urlopen", fake_urlopen)
+    client = StaticClient(api_token="ephemeral-test-token")
+    assert client.request("/v1/status") == {"status": "ok"}
+    assert captured["authorization"] == "Bearer ephemeral-test-token"

@@ -9,7 +9,7 @@
 - Do not expose the local API to a LAN or public network.
 
 ## API and trust boundaries
-The API binds to a loopback address only. It has no authentication or multi-user isolation; loopback is not a safe deployment boundary for a shared machine or network service. Keep it on the local device. A future network deployment would require authentication, origin/CSRF controls, rate limits, and a deployment threat model.
+The API binds to a loopback address only. The desktop launcher creates a fresh 256-bit-class URL-safe bearer secret in memory for each process and passes it only to the in-process desktop client. All `/v1/` routes require that token when the desktop launcher is active; `/health` is the sole unauthenticated startup probe. Tokens are not written to disk or activity logs. Production mode fails closed if no token is initialized. API-only development mode remains unauthenticated for developer tooling and must stay loopback-only. This reduces accidental access by unrelated local clients but does not isolate against malware running as the same Windows user, protect against process memory inspection, or make the service suitable for LAN/public exposure. A network deployment still requires a reviewed authentication model, origin/CSRF controls, rate limits, and a deployment threat model.
 
 The coordinator sends user/assistant conversation messages to the configured local Ollama provider. Provider output is plain text. Model output cannot invoke research agents, grant permissions, launch applications, or execute commands.
 

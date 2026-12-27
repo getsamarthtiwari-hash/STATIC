@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 import tkinter as tk
@@ -52,6 +53,9 @@ def _create_server() -> uvicorn.Server:
 
 def main() -> None:
     """Start the loopback API, wait for readiness, then open the desktop UI."""
+    # The UI and API share a per-process secret; no reusable token is written to disk.
+    api_token = secrets.token_urlsafe(32)
+    app.state.api_token = api_token
     server = _create_server()
     api_thread = threading.Thread(target=server.run, name="static-api", daemon=True)
     api_thread.start()
@@ -69,7 +73,7 @@ def main() -> None:
             root.destroy()
             return
         root = tk.Tk()
-        desktop = StaticDesktopApp(root, client=StaticClient(base_url))
+        desktop = StaticDesktopApp(root, client=StaticClient(base_url, api_token=api_token))
         root.protocol("WM_DELETE_WINDOW", desktop.close)
         root.mainloop()
     finally:

@@ -21,7 +21,7 @@ The model is an untrusted proposer, not an authority. It cannot grant itself per
 
 The assistant endpoint connects the chat coordinator to optional conversation persistence. Saving is off by default and requires the UI checkbox plus STATIC_MEMORY_ENABLED=true. The desktop includes a saved-conversation library and explicit user-selected memory export. The model cannot invoke research or desktop tools.
 
-The API binds to loopback by default. Do not expose it to a network until authentication and a deployment threat model are implemented.
+The desktop launcher binds the API to loopback and creates a fresh in-memory bearer token for each process; the UI receives that token directly and it is never written to disk. `/health` remains available for startup checks. API-only development mode is intentionally unauthenticated and must remain loopback-only; production mode fails closed if the desktop session token is missing. This is local-session hardening, not a substitute for a reviewed multi-user/network deployment.
 
 ## Run (PowerShell)
 Requires Python 3.11+. Install Ollama locally for model-backed chat, then pull the configured default model with `ollama pull llama3.2`.
