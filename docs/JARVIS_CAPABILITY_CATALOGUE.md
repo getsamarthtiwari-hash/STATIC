@@ -40,7 +40,9 @@ A feature is not complete because a button, endpoint, agent name, or roadmap ent
 
 **Current:** Optional local SQLite notes; explicit conversation-save control; searchable notes; conversation list/load/delete; user-triggered export; separate task history setting.
 
-**Still required:** encrypted-at-rest memory and task history; stronger Windows account key protection; project-specific memory organisation; cross-session retrieval quality; related-information linking; retention controls and verified deletion across databases, exports and backups. SQLite files are currently not encrypted at rest.
+**In progress — Stage I design only:** encrypted-at-rest memory and task history with Windows DPAPI-protected key management, crash-safe legacy migration, and explicit plaintext-export boundaries. No encrypted storage implementation is claimed yet.
+
+**Still required after Stage I:** project-specific memory organisation; cross-session retrieval quality; related-information linking; retention controls and verified deletion across databases, exports and backups. Existing SQLite files remain plaintext until Stage I implementation and migration are completed.
 
 ## 6. Research and knowledge
 
@@ -102,7 +104,7 @@ Agent names alone do not count as implementation. Each role needs a real interfa
 
 **Current:** Local-first defaults; loopback binding; per-launch in-memory bearer token for desktop-launched API routes; explicit opt-in memory; fixed app allowlist; preview/confirmation; persistent Emergency Stop; metadata-only activity log; bounded request validation; dependency audit and secret scanning in CI.
 
-**Still required:** encrypted-at-rest memory/task storage with protected key management; complete permission UI and per-tool grants; richer audit/recovery; robust sandboxing for coding and scripts; stronger prompt-injection resistance; backup/restore and deletion verification; network controls; legitimate code signing; reproducible dependency locking; secure update delivery; independent security review.
+**Still required:** complete permission UI and per-tool grants; richer audit/recovery; robust sandboxing for coding and scripts; stronger prompt-injection resistance; backup/restore and deletion verification; network controls; legitimate code signing; reproducible dependency locking; secure update delivery; independent security review.
 
 The session token does not defend against malware running as the same Windows user or process-memory inspection. API-only development mode remains unauthenticated and loopback-only. STATIC is not approved for LAN/public exposure.
 
@@ -119,7 +121,7 @@ These are not enabled by desktop software alone:
 
 | Stage | Main objective | Completion evidence |
 |---|---|---|
-| I | Encrypted local data and protected key management | Existing-memory migration, encrypted DB/task data, recovery/deletion tests, Windows DPAPI validation |
+| I | Encrypted local data and protected key management — design documented; implementation pending | Existing-memory migration, encrypted DB/task data, recovery/deletion tests, Windows DPAPI validation |
 | J | Safe Windows file and app workflows | User-selected roots, preview/approval, allowlists, rollback/verification tests |
 | K | Full research and document knowledge | Page/PDF extraction, source verification, injection-resistant retrieval tests |
 | L | Sandboxed coding agent | Workspace boundary, test runner, Git review flow, no unrestricted host execution |
