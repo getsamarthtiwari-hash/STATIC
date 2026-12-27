@@ -1785,9 +1785,7 @@ class StaticDesktopApp:
                             f"{device.get('memory_total_mb', '—')} MB"
                         )
                 else:
-                    lines.append(
-                        f"GPU  •  {gpu.get('reason', 'NVIDIA telemetry unavailable')}"
-                    )
+                    lines.append(f"GPU  •  {gpu.get('reason', 'NVIDIA telemetry unavailable')}")
                 lines.extend(
                     ["", "Read-only snapshot. Values may vary and are not diagnostic proof."]
                 )
