@@ -130,8 +130,8 @@ class StaticDesktopApp:
     def __init__(self, root: tk.Tk, client: StaticClient | None = None) -> None:
         self.root = root
         self.root.title("STATIC | Private Intelligence")
-        self.root.geometry("1120x780")
-        self.root.minsize(860, 620)
+        self.root.geometry("1440x900")
+        self.root.minsize(1024, 720)
         self.root.configure(background="#0b1020")
         self.client = client or StaticClient()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
@@ -255,35 +255,38 @@ class StaticDesktopApp:
 
         toolbar = ttk.Frame(shell)
         toolbar.pack(fill=tk.X, pady=(20, 12))
-        ttk.Label(toolbar, text="MODEL", style="Subtle.TLabel").pack(side=tk.LEFT)
+        ttk.Label(toolbar, text="LOCAL MODEL", style="Subtle.TLabel").pack(side=tk.LEFT)
         self.model_box = ttk.Combobox(
-            toolbar, textvariable=self.model_var, state="readonly", width=25
+            toolbar, textvariable=self.model_var, state="readonly", width=34
         )
-        self.model_box.pack(side=tk.LEFT, padx=(8, 6))
-        self.model_button = ttk.Button(toolbar, text="Use model", command=self.select_model)
+        self.model_box.pack(side=tk.LEFT, padx=(10, 8))
+        self.model_button = ttk.Button(toolbar, text="Select model", command=self.select_model)
         self.model_button.pack(side=tk.LEFT)
         self.recommend_button = ttk.Button(
-            toolbar, text="Recommend for task", command=self.recommend_model
+            toolbar, text="Recommend model", command=self.recommend_model
         )
         self.recommend_button.pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Label(toolbar, text="WINDOWS APP", style="Subtle.TLabel").pack(
-            side=tk.LEFT, padx=(22, 8)
+
+        desktop_toolbar = ttk.Frame(shell)
+        desktop_toolbar.pack(fill=tk.X, pady=(0, 14))
+        ttk.Label(desktop_toolbar, text="DESKTOP TOOLS", style="Subtle.TLabel").pack(
+            side=tk.LEFT
         )
         self.desktop_app_box = ttk.Combobox(
-            toolbar,
+            desktop_toolbar,
             textvariable=self.desktop_app_var,
             state="readonly",
             values=("calculator", "notepad", "paint"),
-            width=13,
+            width=18,
         )
-        self.desktop_app_box.pack(side=tk.LEFT, padx=(0, 6))
+        self.desktop_app_box.pack(side=tk.LEFT, padx=(10, 8))
         self.launch_button = ttk.Button(
-            toolbar, text="Preview launch", command=self.preview_desktop
+            desktop_toolbar, text="Preview app launch", command=self.preview_desktop
         )
         self.launch_button.pack(side=tk.LEFT)
         self.inspect_windows_button = ttk.Button(
-            toolbar,
-            text="Inspect desktop",
+            desktop_toolbar,
+            text="Inspect windows",
             command=self.inspect_windows,
             state=tk.DISABLED,
         )
@@ -318,29 +321,36 @@ class StaticDesktopApp:
         self.chat.tag_configure("speaker_info", foreground="#34d399", font=("Segoe UI", 9, "bold"))
         self.chat.tag_configure("body", foreground="#dbe4f0")
 
-        composer = ttk.Frame(shell)
-        composer.pack(fill=tk.X, pady=(14, 0))
-        self.entry = ttk.Entry(composer, font=("Segoe UI", 11))
-        self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=5)
-        self.entry.bind("<Return>", lambda _event: self.send())
-        self.attach_button = ttk.Button(composer, text="Attach image", command=self.attach_image)
-        self.attach_button.pack(side=tk.LEFT, padx=(8, 0))
+        attachment_bar = ttk.Frame(shell)
+        attachment_bar.pack(fill=tk.X, pady=(14, 6))
+        self.attach_button = ttk.Button(
+            attachment_bar, text="＋  Image", command=self.attach_image
+        )
+        self.attach_button.pack(side=tk.LEFT)
         self.capture_button = ttk.Button(
-            composer, text="Capture screen", command=self.capture_screenshot
+            attachment_bar, text="Capture screen", command=self.capture_screenshot
         )
         self.capture_button.pack(side=tk.LEFT, padx=(8, 0))
         self.document_button = ttk.Button(
-            composer, text="Attach document", command=self.attach_document
+            attachment_bar, text="＋  Document", command=self.attach_document
         )
         self.document_button.pack(side=tk.LEFT, padx=(8, 0))
-        self.image_label = ttk.Label(composer, text="No attachment", style="Subtle.TLabel")
-        self.image_label.pack(side=tk.LEFT, padx=(8, 0))
+        self.image_label = ttk.Label(
+            attachment_bar, text="No attachment selected", style="Subtle.TLabel"
+        )
+        self.image_label.pack(side=tk.LEFT, padx=(14, 0))
         self.clear_attachment_button = ttk.Button(
-            composer, text="Clear attachment", command=self.clear_attachment, state=tk.DISABLED
+            attachment_bar, text="Remove", command=self.clear_attachment, state=tk.DISABLED
         )
         self.clear_attachment_button.pack(side=tk.LEFT, padx=(8, 0))
+
+        composer = ttk.Frame(shell)
+        composer.pack(fill=tk.X, pady=(0, 0))
+        self.entry = ttk.Entry(composer, font=("Segoe UI", 12))
+        self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=10)
+        self.entry.bind("<Return>", lambda _event: self.send())
         self.send_button = ttk.Button(
-            composer, text="Send message", style="Accent.TButton", command=self.send
+            composer, text="Send  ➤", style="Accent.TButton", command=self.send
         )
         self.send_button.pack(side=tk.LEFT, padx=(10, 0))
         self.research_button = ttk.Button(composer, text="Research", command=self.research)
@@ -2040,7 +2050,14 @@ class StaticDesktopApp:
             elif kind == "models_error":
                 self.models_available = False
                 self._sync_controls()
-                self._append("STATIC", f"Models unavailable: {value}")
+                self.status.set("LOCAL MODEL OFFLINE  •  Check Ollama")
+                self._append(
+                    "STATIC",
+                    "I can reach the STATIC desktop service, but I cannot reach the local "
+                    "Ollama model service. Start Ollama on this PC, wait for it to finish "
+                    "loading, then select Refresh. If Ollama is already open, check that "
+                    "its local service is running. Details: " + str(value),
+                )
             elif kind == "desktop_status_error":
                 self.desktop_enabled = False
                 self._sync_controls()
