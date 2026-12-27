@@ -16,7 +16,7 @@ Conversation persistence is strictly explicit: the request must set persist=true
 - Audit: mutation middleware records metadata-only event categories and outcomes.
 
 ## Operational notes
-The UI's cancel control suppresses stale output but does not terminate Ollama inference. Emergency stop blocks new protected requests but does not terminate already-running inference or close applications already launched. The API remains loopback-only and unauthenticated, so it must not be exposed to a LAN or public network. SQLite is not encrypted at rest. Target Windows microphone permission behavior, GPU performance, packaged executable startup, and hardware-specific validation remain pending.
+The UI's cancel control suppresses stale output but does not terminate Ollama inference. Emergency stop blocks new protected requests but does not terminate already-running inference or close applications already launched. The desktop launcher binds the API to loopback and requires a fresh in-memory bearer token for all `/v1/` routes. API-only development mode remains unauthenticated and loopback-only. Neither mode is approved for LAN or public exposure. SQLite is not encrypted at rest. Target Windows microphone permission behavior, GPU performance, packaged executable startup, and hardware-specific validation remain pending.
 
 
 ## Stage D — Advanced intelligence
@@ -28,3 +28,12 @@ The UI's cancel control suppresses stale output but does not terminate Ollama in
 ## Stage E — Premium desktop experience
 
 The desktop chat provides explicit **New chat**, **Regenerate reply**, and **Export chat** controls, with Ctrl+N, Ctrl+R, and Ctrl+E shortcuts. New chat confirms before clearing the visible transcript; saved conversations are not deleted. Regeneration is limited to text-only turns and preserves the previous answer if the retry fails. Export creates a user-selected local Markdown transcript. These controls do not change the existing explicit local-memory opt-in. See [Stage E](docs/STAGE_E.md).
+
+
+## Stage G — Local API session
+
+The desktop launcher generates a fresh in-memory bearer token for each process. The UI client sends it on every versioned API request. The token is not written to disk. This is defense-in-depth for the single-user desktop process, not protection against malware running as the same Windows user or process-memory inspection. See [Stage G](STAGE_G.md).
+
+## Stage H — Read-only system diagnostics
+
+The user-triggered System view reads CPU, memory, system-drive, and optional NVIDIA telemetry locally. The query is fixed, bounded, read-only, and never sent to the model or persisted. NVIDIA data is optional and depends on the installed driver utility.
