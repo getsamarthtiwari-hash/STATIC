@@ -269,9 +269,7 @@ class StaticDesktopApp:
 
         desktop_toolbar = ttk.Frame(shell)
         desktop_toolbar.pack(fill=tk.X, pady=(0, 14))
-        ttk.Label(desktop_toolbar, text="DESKTOP TOOLS", style="Subtle.TLabel").pack(
-            side=tk.LEFT
-        )
+        ttk.Label(desktop_toolbar, text="DESKTOP TOOLS", style="Subtle.TLabel").pack(side=tk.LEFT)
         self.desktop_app_box = ttk.Combobox(
             desktop_toolbar,
             textvariable=self.desktop_app_var,
@@ -323,9 +321,7 @@ class StaticDesktopApp:
 
         attachment_bar = ttk.Frame(shell)
         attachment_bar.pack(fill=tk.X, pady=(14, 6))
-        self.attach_button = ttk.Button(
-            attachment_bar, text="＋  Image", command=self.attach_image
-        )
+        self.attach_button = ttk.Button(attachment_bar, text="＋  Image", command=self.attach_image)
         self.attach_button.pack(side=tk.LEFT)
         self.capture_button = ttk.Button(
             attachment_bar, text="Capture screen", command=self.capture_screenshot
