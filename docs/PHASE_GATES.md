@@ -65,3 +65,15 @@ Stage F engineering acceptance does not equal release approval. Before daily use
 | Increment | Scope | Acceptance gate |
 |---|---|---|
 | H.1 | Local resource telemetry | User-triggered CPU, memory, system-drive, optional NVIDIA GPU snapshot; fixed no-shell GPU query; bounded output; no identity/path disclosure; no model transfer or persistence; Linux and Windows tests |
+
+
+## Stage I — encrypted local data and protected key management
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| I.1 | Protected data-encryption key | Random per-install key protected with Windows DPAPI; no hard-coded or identity-derived keys; fail closed on key errors |
+| I.2 | Authenticated encrypted memory and task payloads | AEAD encryption, unique nonces, record-bound associated data, tamper detection, no plaintext payload leakage to DB/WAL/logs |
+| I.3 | Safe legacy migration and recovery | Explicit user consent, crash-safe migration, verified encrypted replacement, original plaintext retained until verification, documented recovery limits |
+| I.4 | Export and deletion boundaries | Explicit plaintext export warning, encrypted backup policy, accurate SQLite/SSD deletion limitations |
+
+See [Stage I](STAGE_I.md). Stage I remains in progress until code, Linux/Windows CI, security tests, and target Windows 11 DPAPI/migration acceptance pass.
