@@ -1788,7 +1788,9 @@ class StaticDesktopApp:
                     lines.append(
                         f"GPU  •  {gpu.get('reason', 'NVIDIA telemetry unavailable')}"
                     )
-                lines.extend(["", "Read-only snapshot. Values may vary and are not diagnostic proof."])
+                lines.extend(
+                    ["", "Read-only snapshot. Values may vary and are not diagnostic proof."]
+                )
                 messagebox.showinfo(
                     "STATIC | System diagnostics", "\n".join(lines), parent=self.root
                 )
