@@ -15,7 +15,11 @@ def _nvidia_gpu_metrics() -> dict[str, object]:
     """Read a small, fixed set of NVIDIA telemetry fields without a shell."""
     executable = shutil.which("nvidia-smi")
     if not executable:
-        return {\n            "available": False,\n            "devices": [],\n            "reason": "NVIDIA telemetry utility not found.",\n        }
+        return {
+            "available": False,
+            "devices": [],
+            "reason": "NVIDIA telemetry utility not found.",
+        }
 
     try:
         result = subprocess.run(
@@ -31,7 +35,11 @@ def _nvidia_gpu_metrics() -> dict[str, object]:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except (OSError, subprocess.TimeoutExpired):
-        return {\n            "available": False,\n            "devices": [],\n            "reason": "NVIDIA telemetry query failed or timed out.",\n        }
+        return {
+            "available": False,
+            "devices": [],
+            "reason": "NVIDIA telemetry query failed or timed out.",
+        }
 
     if result.returncode != 0:
         return {"available": False, "devices": [], "reason": "NVIDIA telemetry is unavailable."}
@@ -54,7 +62,11 @@ def _nvidia_gpu_metrics() -> dict[str, object]:
                 }
             )
     except (csv.Error, ValueError):
-        return {\n            "available": False,\n            "devices": [],\n            "reason": "NVIDIA telemetry response was invalid.",\n        }
+        return {
+            "available": False,
+            "devices": [],
+            "reason": "NVIDIA telemetry response was invalid.",
+        }
 
     return {"available": bool(devices), "devices": devices}
 
