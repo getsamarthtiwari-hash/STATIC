@@ -756,8 +756,6 @@ async def test_non_ascii_authorization_header_is_rejected_cleanly(client, monkey
 
 @pytest.mark.asyncio
 async def test_system_metrics_endpoint_returns_bounded_local_telemetry(client, monkeypatch):
-    from static_core.system_metrics import collect_system_metrics
-
     monkeypatch.setattr(
         "static_core.system_api.collect_system_metrics",
         lambda: {
