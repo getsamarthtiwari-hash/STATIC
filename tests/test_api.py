@@ -748,9 +748,7 @@ async def test_non_ascii_authorization_header_is_rejected_cleanly(client, monkey
     previous_token = getattr(app.state, "api_token", None)
     app.state.api_token = "test-session-secret"
     try:
-        response = await client.get(
-            "/v1/status", headers=[(b"authorization", b"Bearer \xff")]
-        )
+        response = await client.get("/v1/status", headers=[(b"authorization", b"Bearer \xff")])
         assert response.status_code == 401
     finally:
         app.state.api_token = previous_token
