@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import hmac
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -147,6 +148,27 @@ app = FastAPI(
     description="Local-first assistant with opt-in, preview-gated desktop capabilities.",
     lifespan=lifespan,
 )
+app.state.api_token = None
+
+
+@app.middleware("http")
+async def require_desktop_session_token(request: Request, call_next):
+    """Protect desktop API routes with the per-launch bearer token."""
+    if request.url.path.startswith("/v1/"):
+        expected = getattr(request.app.state, "api_token", None)
+        if settings.environment == "production" and not expected:
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "The local API session has not been initialized."},
+            )
+        if expected and not hmac.compare_digest(
+            request.headers.get("authorization", ""), f"Bearer {expected}"
+        ):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "This STATIC desktop session is not authorized."},
+            )
+    return await call_next(request)
 provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
 app.state.model_manager = model_manager
