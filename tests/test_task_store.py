@@ -151,9 +151,7 @@ def test_encrypted_task_history_hides_payload_and_survives_restart(tmp_path):
 
     reopened = TaskEngine(
         [StubAgent()],
-        store=SQLiteTaskStore(
-            str(path), codec=EncryptedPayloadCodec(FixedKeyProvider(b"a" * 32))
-        ),
+        store=SQLiteTaskStore(str(path), codec=EncryptedPayloadCodec(FixedKeyProvider(b"a" * 32))),
     )
     assert reopened.get(record.task_id).title == "Secret task title"
     assert reopened.get(record.task_id).steps[0].step.query == "Private task query"
