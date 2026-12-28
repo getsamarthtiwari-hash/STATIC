@@ -78,9 +78,7 @@ class ConversationSave(BaseModel):
 class SQLiteMemoryStore:
     """Small synchronous store; callers must explicitly enable it."""
 
-    def __init__(
-        self, database_path: str, *, codec: EncryptedPayloadCodec | None = None
-    ) -> None:
+    def __init__(self, database_path: str, *, codec: EncryptedPayloadCodec | None = None) -> None:
         self.path = Path(database_path).expanduser()
         self.codec = codec
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -136,8 +134,7 @@ class SQLiteMemoryStore:
         if self.codec is None:
             return value
         return self.codec.encrypt(
-            value.encode("utf-8"), store=store, schema_version=1,
-            record_id=f"{record_id}:{field}"
+            value.encode("utf-8"), store=store, schema_version=1, record_id=f"{record_id}:{field}"
         )
 
     def _open(self, value: str, store: str, record_id: str, field: str) -> str:
@@ -168,7 +165,8 @@ class SQLiteMemoryStore:
                     self._seal(payload.title, "memories", memory_id, "title"),
                     self._seal(payload.content, "memories", memory_id, "content"),
                     self._seal(json.dumps(payload.tags), "memories", memory_id, "tags"),
-                    now, now,
+                    now,
+                    now,
                 ),
             )
             row = db.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
@@ -184,7 +182,8 @@ class SQLiteMemoryStore:
         if query:
             needle = query.strip().casefold()
             records = [
-                item for item in records
+                item
+                for item in records
                 if needle in item.title.casefold()
                 or needle in item.content.casefold()
                 or any(needle in tag.casefold() for tag in item.tags)
@@ -201,7 +200,8 @@ class SQLiteMemoryStore:
                     self._seal(payload.title, "memories", str(memory_id), "title"),
                     self._seal(payload.content, "memories", str(memory_id), "content"),
                     self._seal(json.dumps(payload.tags), "memories", str(memory_id), "tags"),
-                    now, str(memory_id),
+                    now,
+                    str(memory_id),
                 ),
             )
             if cursor.rowcount == 0:
@@ -223,7 +223,9 @@ class SQLiteMemoryStore:
         now = self._now()
         encoded = self._seal(
             json.dumps(payload.messages, ensure_ascii=False),
-            "conversations", payload.session_id, "messages"
+            "conversations",
+            payload.session_id,
+            "messages",
         )
         title = self._seal(payload.title, "conversations", payload.session_id, "title")
         with self._connect() as db:
@@ -265,9 +267,7 @@ class SQLiteMemoryStore:
         return [
             {
                 "session_id": row["session_id"],
-                "title": self._open(
-                    row["title"], "conversations", row["session_id"], "title"
-                ),
+                "title": self._open(row["title"], "conversations", row["session_id"], "title"),
                 "updated_at": row["updated_at"],
             }
             for row in rows
@@ -294,9 +294,7 @@ class SQLiteMemoryStore:
             "conversations": [
                 {
                     "session_id": row["session_id"],
-                    "title": self._open(
-                        row["title"], "conversations", row["session_id"], "title"
-                    ),
+                    "title": self._open(row["title"], "conversations", row["session_id"], "title"),
                     "messages": self._conversation(row)["messages"],
                     "updated_at": row["updated_at"],
                 }
