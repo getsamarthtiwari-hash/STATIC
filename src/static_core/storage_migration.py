@@ -89,7 +89,8 @@ def migrate_sqlite_store(
     except StorageMigrationError:
         raise
     except (OSError, sqlite3.Error, StorageCryptoError, ValueError, TypeError) as exc:
-        raise StorageMigrationError("Encrypted migration failed; the source was preserved.") from exc
+        message = "Encrypted migration failed; the source was preserved."
+        raise StorageMigrationError(message) from exc
     finally:
         try:
             temporary.unlink(missing_ok=True)
