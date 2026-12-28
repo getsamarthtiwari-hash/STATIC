@@ -18,7 +18,9 @@ from static_core.agents import (
     ComputerAssistanceAgent,
     FileSearchAgent,
     PlanningAgent,
+    QualityReviewAgent,
     ResearchSynthesisAgent,
+    SecurityReviewAgent,
     WebResearchAgent,
 )
 from static_core.assistant import AssistantError, AssistantService
@@ -199,6 +201,8 @@ task_agents = [
     PlanningAgent(),
     CodingProposalAgent(coordinator),
     ResearchSynthesisAgent(coordinator),
+    SecurityReviewAgent(coordinator),
+    QualityReviewAgent(coordinator),
     ComputerAssistanceAgent(desktop_controller),
 ]
 task_store = (

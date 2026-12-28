@@ -36,11 +36,13 @@ A phase is accepted only when implementation, documentation, automated tests, an
 - Automated tests/CI run during development; target-machine validation is deferred until the eight phases are implemented.
 
 
-## Stage E — Premium desktop experience
+## Stage E — Specialist agents and multi-agent intelligence
 
 | Increment | Scope | Acceptance gate |
 |---|---|---|
-| E.1 | New chat, text reply regeneration, transcript export and keyboard shortcuts | Confirmation before clearing a non-empty transcript; no deletion of saved conversations; regenerate only text turns and preserve previous answer on failure; export only to a user-selected local path |
+| E.1 | Advisory security-review specialist | Requires explicit completed dependency context; local-model review only; cannot grant permissions, approve actions, or override the policy engine; bounded inputs and outputs; failure and no-context tests |
+| E.2 | Evidence-aware quality-review specialist | Requires explicit completed dependency context; distinguishes observations from assumptions; identifies verification gaps; cannot certify task success; bounded inputs and outputs; failure and no-context tests |
+| E.3 | Coordinator registration and orchestration | Both specialists appear in the registered task-agent directory, can be invoked only through validated task plans, and preserve dependency provenance; Linux/Windows CI passes |
 
 
 ## Stage F — Production readiness
@@ -77,3 +79,8 @@ Stage F engineering acceptance does not equal release approval. Before daily use
 | I.4 | Export and deletion boundaries | Explicit plaintext export warning, encrypted backup policy, accurate SQLite/SSD deletion limitations |
 
 See [Stage I](STAGE_I.md). Stage I remains in progress until code, Linux/Windows CI, security tests, and target Windows 11 DPAPI/migration acceptance pass.
+
+
+## Future interface milestone
+
+The earlier premium desktop experience scope (new chat, regeneration, transcript export, and keyboard shortcuts) remains planned and is not part of Stage E. It will be tracked with the later interface redesign milestone in the master capability catalogue.
