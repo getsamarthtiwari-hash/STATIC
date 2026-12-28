@@ -818,9 +818,7 @@ async def test_windows_desktop_preview_and_execution_are_confirmation_gated(
         assert executed.json() == {"launched": "calculator"}
         launch.assert_called_once_with(["calc.exe"], shell=False, close_fds=True)
 
-        replay = await client.post(
-            "/v1/desktop/execute", json={"token": preview_payload["token"]}
-        )
+        replay = await client.post("/v1/desktop/execute", json={"token": preview_payload["token"]})
         assert replay.status_code == 403
 
 
