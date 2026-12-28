@@ -55,7 +55,6 @@ def migrate_sqlite_store(
     )
     os.close(descriptor)
     temporary = Path(temporary_name)
-    temporary.unlink()
     count = 0
     try:
         with sqlite3.connect(source) as source_db:
