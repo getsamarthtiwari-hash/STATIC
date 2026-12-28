@@ -36,7 +36,7 @@ The key envelope is tied to the Windows user profile. Losing the profile/key env
 
 ## Validation still required
 
-- CI must run against the latest PR head; no workflow run is currently visible for the newest commits.
+- GitHub Actions passed on the exact implementation head `0f30fb6028a2b8444bae762c8838633e78590507` (push run `52340031178` and pull-request run `52340034363`): Linux tests, Windows smoke/tests, dependency audit, and secret scan all completed successfully. This validates the CI environment, not target-device acceptance.
 - Real DPAPI integration test and app startup/stop checks on the target Windows MSI device.
 - Migration, encrypted backup/export, restore, deletion semantics, and key rotation.
 - Review of SQLite WAL/SHM lifecycle and Windows file ACLs.
