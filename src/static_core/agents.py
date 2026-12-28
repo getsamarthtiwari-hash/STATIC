@@ -415,8 +415,11 @@ class QualityReviewAgent:
                 "summary": item.summary[:1000],
                 "proposal": item.proposal[:1000] if item.proposal else None,
                 "sources": [
-                    {"title": source.title[:200], "uri": source.uri[:1000],
-                     "snippet": source.snippet[:500]}
+                    {
+                        "title": source.title[:200],
+                        "uri": source.uri[:1000],
+                        "snippet": source.snippet[:500],
+                    }
                     for source in item.sources[:2]
                 ],
             }
