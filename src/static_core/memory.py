@@ -110,6 +110,18 @@ class SQLiteMemoryStore:
                 session_id TEXT PRIMARY KEY, title TEXT NOT NULL, messages TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )""")
+        if self.codec is not None:
+            try:
+                with self._connect() as db:
+                    for row in db.execute("SELECT * FROM memories").fetchall():
+                        self._memory(row)
+                    for row in db.execute("SELECT * FROM conversations").fetchall():
+                        self._conversation(row)
+            except Exception as exc:
+                raise ValueError(
+                    "Existing memory data is not encrypted with the configured key; "
+                    "explicit migration is required."
+                ) from exc
         try:
             os.chmod(self.path, 0o600)
         except OSError:
