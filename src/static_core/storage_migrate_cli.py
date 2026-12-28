@@ -7,7 +7,11 @@ import sys
 from pathlib import Path
 
 from static_core.config import get_settings
-from static_core.storage_crypto import EncryptedPayloadCodec, WindowsDpapiKeyProvider
+from static_core.storage_crypto import (
+    EncryptedPayloadCodec,
+    StorageCryptoError,
+    WindowsDpapiKeyProvider,
+)
 from static_core.storage_migration import StorageMigrationError, migrate_sqlite_store
 
 
@@ -49,11 +53,15 @@ def main() -> int:
             codec=codec,
             confirmed=True,
         )
-    except (OSError, ValueError, StorageMigrationError) as exc:
+    except (OSError, ValueError, StorageCryptoError, StorageMigrationError) as exc:
         print(f"Migration failed safely: {exc}", file=sys.stderr)
         return 1
 
-    setting_name = "STATIC_MEMORY_DB_PATH" if args.store == "memory" else "STATIC_TASK_HISTORY_DB_PATH"
+    setting_name = (
+        "STATIC_MEMORY_DB_PATH"
+        if args.store == "memory"
+        else "STATIC_TASK_HISTORY_DB_PATH"
+    )
     print(f"Verified encrypted copy created: {args.destination.resolve()}")
     print(f"Logical records migrated: {count}")
     print("Original database was preserved.")
