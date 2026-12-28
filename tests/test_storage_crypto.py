@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -79,3 +80,16 @@ def test_corrupt_dpapi_envelope_fails_closed(tmp_path):
     provider.path.write_text("not-json", encoding="utf-8")
     with pytest.raises(StorageCryptoError):
         provider.load_or_create()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows DPAPI integration test")
+def test_windows_dpapi_protects_and_reopens_real_key(tmp_path):
+    from static_core.storage_crypto import WindowsDpapiKeyProvider
+
+    envelope_path = tmp_path / "static-key.json"
+    first = WindowsDpapiKeyProvider(envelope_path).load_or_create()
+    second = WindowsDpapiKeyProvider(envelope_path).load_or_create()
+
+    assert len(first) == 32
+    assert second == first
+    assert first.hex() not in envelope_path.read_text(encoding="utf-8")
