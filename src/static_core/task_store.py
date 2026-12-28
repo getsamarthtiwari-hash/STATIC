@@ -8,9 +8,9 @@ from contextlib import closing
 from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from static_core.storage_crypto import EncryptedPayloadCodec, StorageCryptoError
-from uuid import UUID
 
 if TYPE_CHECKING:
     from static_core.task_engine import TaskRecord
@@ -112,7 +112,9 @@ class SQLiteTaskStore:
                     (limit,),
                 ).fetchall()
             return [
-                TaskRecord.model_validate(json.loads(self._decode_payload(row["payload"], row["task_id"])))
+                TaskRecord.model_validate(
+                    json.loads(self._decode_payload(row["payload"], row["task_id"]))
+                )
                 for row in rows
             ]
         except (OSError, sqlite3.Error, TypeError, ValueError, StorageCryptoError) as exc:
