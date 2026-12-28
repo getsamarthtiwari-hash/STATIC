@@ -15,7 +15,7 @@ def test_medium_risk_always_requires_confirmation_even_if_grant_opts_out() -> No
         requires_confirmation=False,
     )
     action = ActionRequest(
-        capability="app.open",
+        capability="desktop.launch",
         operation="launch",
         resource="calculator",
         risk=RiskLevel.MEDIUM,
