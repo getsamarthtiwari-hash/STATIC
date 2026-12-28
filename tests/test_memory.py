@@ -104,7 +104,8 @@ def test_encrypted_memory_and_conversations_hide_plaintext_and_reopen(tmp_path):
         str(path), codec=EncryptedPayloadCodec(MemoryKeyProvider(b"m" * 32))
     )
     assert reopened.list(query="Confidential")[0].id == record.id
-    assert reopened.get_conversation("private-chat")["messages"][0]["content"] == "Secret message body"
+    conversation = reopened.get_conversation("private-chat")
+    assert conversation["messages"][0]["content"] == "Secret message body"
     assert reopened.export()["conversations"][0]["title"] == "Confidential conversation"
 
 
