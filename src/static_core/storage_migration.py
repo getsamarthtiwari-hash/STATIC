@@ -148,7 +148,7 @@ def _migrate_memory(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> int
             "UPDATE memories SET title = ?, content = ?, tags = ? WHERE id = ?",
             (encrypted["title"], encrypted["content"], encrypted["tags"], memory_id),
         )
-        count_holder[0] += 1
+        count += 1
 
     for session_id, title, messages in db.execute(
         "SELECT session_id, title, messages FROM conversations"
