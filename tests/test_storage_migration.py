@@ -33,17 +33,19 @@ def test_task_migration_creates_verified_encrypted_copy_and_preserves_source(tmp
             ("abc", "2026-01-01", "2026-01-01", payload),
         )
 
-    assert migrate_sqlite_store(
-        source, destination, store="tasks", codec=_codec(), confirmed=True
-    ) == 1
+    assert (
+        migrate_sqlite_store(source, destination, store="tasks", codec=_codec(), confirmed=True)
+        == 1
+    )
     with sqlite3.connect(source) as db:
         assert db.execute("SELECT payload FROM tasks").fetchone()[0] == payload
     with sqlite3.connect(destination) as db:
         encrypted = db.execute("SELECT payload FROM tasks").fetchone()[0]
     assert "private task" not in encrypted
-    assert _codec().decrypt(
-        encrypted, store="tasks", schema_version=1, record_id="abc"
-    ).decode() == payload
+    assert (
+        _codec().decrypt(encrypted, store="tasks", schema_version=1, record_id="abc").decode()
+        == payload
+    )
 
 
 def test_memory_migration_encrypts_memory_and_conversation_fields(tmp_path):
@@ -69,19 +71,20 @@ def test_memory_migration_encrypts_memory_and_conversation_fields(tmp_path):
         )
 
     codec = _codec()
-    assert migrate_sqlite_store(
-        source, destination, store="memory", codec=codec, confirmed=True
-    ) == 2
+    assert (
+        migrate_sqlite_store(source, destination, store="memory", codec=codec, confirmed=True) == 2
+    )
     with sqlite3.connect(destination) as db:
         memory = db.execute("SELECT title, content, tags FROM memories").fetchone()
-        conversation = db.execute(
-            "SELECT title, messages FROM conversations"
-        ).fetchone()
+        conversation = db.execute("SELECT title, messages FROM conversations").fetchone()
     assert all("private" not in value and "secret" not in value for value in memory)
     assert all("private" not in value and "secret" not in value for value in conversation)
-    assert codec.decrypt(
-        memory[1], store="memories", schema_version=1, record_id="mem-1:content"
-    ).decode() == "private content"
+    assert (
+        codec.decrypt(
+            memory[1], store="memories", schema_version=1, record_id="mem-1:content"
+        ).decode()
+        == "private content"
+    )
     assert json.loads(
         codec.decrypt(
             conversation[1],
@@ -104,9 +107,7 @@ def test_migration_requires_confirmation_and_never_overwrites_destination(tmp_pa
         migrate_sqlite_store(source, destination, store="tasks", codec=_codec())
     destination.write_bytes(b"preserve me")
     with pytest.raises(StorageMigrationError, match="already exists"):
-        migrate_sqlite_store(
-            source, destination, store="tasks", codec=_codec(), confirmed=True
-        )
+        migrate_sqlite_store(source, destination, store="tasks", codec=_codec(), confirmed=True)
     assert destination.read_bytes() == b"preserve me"
 
 
@@ -118,15 +119,11 @@ def test_migration_rejects_wrong_key_and_keeps_source(tmp_path):
             "CREATE TABLE tasks (task_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, "
             "updated_at TEXT NOT NULL, payload TEXT NOT NULL)"
         )
-        db.execute(
-            "INSERT INTO tasks VALUES (?, ?, ?, ?)", ("x", "now", "now", '{"safe":true}')
-        )
+        db.execute("INSERT INTO tasks VALUES (?, ?, ?, ?)", ("x", "now", "now", '{"safe":true}'))
     migrate_sqlite_store(source, destination, store="tasks", codec=_codec(), confirmed=True)
     with sqlite3.connect(destination) as db:
         encrypted = db.execute("SELECT payload FROM tasks").fetchone()[0]
     with pytest.raises(StorageCryptoError):
-        _codec(b"w" * 32).decrypt(
-            encrypted, store="tasks", schema_version=1, record_id="x"
-        )
+        _codec(b"w" * 32).decrypt(encrypted, store="tasks", schema_version=1, record_id="x")
     with sqlite3.connect(source) as db:
         assert db.execute("SELECT payload FROM tasks").fetchone()[0] == '{"safe":true}'
