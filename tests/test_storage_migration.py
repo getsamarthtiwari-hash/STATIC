@@ -1,10 +1,12 @@
 import json
 import sqlite3
+import sys
 
 import pytest
 
 from static_core.storage_crypto import EncryptedPayloadCodec, StorageCryptoError
 from static_core.storage_migration import StorageMigrationError, migrate_sqlite_store
+from static_core.storage_migrate_cli import main as migration_cli_main
 
 
 class TestKeyProvider:
@@ -127,3 +129,20 @@ def test_migration_rejects_wrong_key_and_keeps_source(tmp_path):
         _codec(b"w" * 32).decrypt(encrypted, store="tasks", schema_version=1, record_id="x")
     with sqlite3.connect(source) as db:
         assert db.execute("SELECT payload FROM tasks").fetchone()[0] == '{"safe":true}'
+
+def test_migration_cli_requires_explicit_confirmation(monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "static-storage-migrate",
+            "--store",
+            "tasks",
+            "--source",
+            "source.db",
+            "--destination",
+            "destination.db",
+        ],
+    )
+    assert migration_cli_main() == 2
+    assert "--confirm-migration" in capsys.readouterr().err
