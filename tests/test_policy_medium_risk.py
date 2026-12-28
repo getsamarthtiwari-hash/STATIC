@@ -7,8 +7,8 @@ from static_core.policy import PolicyEngine
 def test_medium_risk_always_requires_confirmation_even_if_grant_opts_out() -> None:
     now = datetime.now(UTC)
     grant = PermissionGrant(
-        capability="app.open",
-        operations=frozenset({"open"}),
+        capability="desktop.launch",
+        operations=frozenset({"launch"}),
         resource_scope=frozenset({"calculator"}),
         granted_at=now - timedelta(seconds=1),
         expires_at=now + timedelta(minutes=2),
@@ -16,7 +16,7 @@ def test_medium_risk_always_requires_confirmation_even_if_grant_opts_out() -> No
     )
     action = ActionRequest(
         capability="app.open",
-        operation="open",
+        operation="launch",
         resource="calculator",
         risk=RiskLevel.MEDIUM,
     )
