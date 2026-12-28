@@ -84,3 +84,12 @@ See [Stage I](STAGE_I.md). Stage I remains in progress until code, Linux/Windows
 ## Future interface milestone
 
 The earlier premium desktop experience scope (new chat, regeneration, transcript export, and keyboard shortcuts) remains planned and is not part of Stage E. It will be tracked with the later interface redesign milestone in the master capability catalogue.
+
+
+### Stage F — Windows integration acceptance extension
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| F.4 | End-to-end allowlisted desktop workflows | API preview does not launch; one-use token launches only a fixed executable with shell disabled; replay and unknown apps rejected; Emergency Stop invalidates pending previews and explicit re-arm does not revive them; Windows/Linux CI passes |
+
+See [Stage F Windows integration](STAGE_F_WINDOWS_INTEGRATION.md). The original [Stage F production-readiness record](STAGE_F.md) remains intact.
