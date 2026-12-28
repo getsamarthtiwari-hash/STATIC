@@ -64,7 +64,7 @@ A feature is not complete because a button, endpoint, agent name, or roadmap ent
 
 ## 9. Multi-agent intelligence
 
-**Current:** Coordinator plus bounded planning, coding-proposal, computer-assistance, research-synthesis, web-research and local-file-search specialists. Agents are registered and orchestrated through a bounded task engine.
+**Current:** Coordinator plus bounded planning, coding-proposal, computer-assistance, research-synthesis, web-research, local-file-search, advisory security-review, and evidence-aware quality-review specialists. Agents are registered and orchestrated through a bounded task engine. The Stage E security and quality roles are local-model advisory reviewers, not policy authorities or independent proof systems.
 
 **Still required:** the complete 12-specialist system as distinct working roles:
 1. Coordinator — understands the request and orchestrates.
