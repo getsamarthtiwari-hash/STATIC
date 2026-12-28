@@ -244,9 +244,7 @@ async def test_security_review_requires_explicit_completed_context():
         async def chat(self, messages):
             raise AssertionError("No model call is allowed without review evidence.")
 
-    output = await SecurityReviewAgent(FakeCoordinator()).run(
-        AgentRequest(query="Review this")
-    )
+    output = await SecurityReviewAgent(FakeCoordinator()).run(AgentRequest(query="Review this"))
     assert output.status == "unavailable"
 
 
@@ -295,7 +293,5 @@ async def test_quality_review_requires_evidence():
         async def chat(self, messages):
             raise AssertionError("No model call is allowed without evidence.")
 
-    output = await QualityReviewAgent(FakeCoordinator()).run(
-        AgentRequest(query="Check quality")
-    )
+    output = await QualityReviewAgent(FakeCoordinator()).run(AgentRequest(query="Check quality"))
     assert output.status == "unavailable"
