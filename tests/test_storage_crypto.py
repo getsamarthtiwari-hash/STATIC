@@ -62,3 +62,26 @@ def test_tampering_is_rejected():
 def test_invalid_key_length_fails_closed():
     with pytest.raises(StorageCryptoError):
         EncryptedPayloadCodec(TestKeyProvider(b"short"))
+
+
+def test_dpapi_key_envelope_is_created_once_and_reopened_with_provider(tmp_path):
+    from static_core.storage_crypto import WindowsDpapiKeyProvider
+
+    provider = object.__new__(WindowsDpapiKeyProvider)
+    provider.path = tmp_path / "key-envelope.json"
+    provider._protect = lambda key: b"wrapped:" + key
+    provider._unprotect = lambda value: value.removeprefix(b"wrapped:")
+    first_key = provider.load_or_create()
+    assert len(first_key) == 32
+    assert provider.load_or_create() == first_key
+    assert provider.path.exists()
+
+
+def test_corrupt_dpapi_envelope_fails_closed(tmp_path):
+    from static_core.storage_crypto import WindowsDpapiKeyProvider
+
+    provider = object.__new__(WindowsDpapiKeyProvider)
+    provider.path = tmp_path / "key-envelope.json"
+    provider.path.write_text("not-json", encoding="utf-8")
+    with pytest.raises(StorageCryptoError):
+        provider.load_or_create()
