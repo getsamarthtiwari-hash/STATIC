@@ -67,13 +67,14 @@ def migrate_sqlite_store(
                 target_db.execute("PRAGMA journal_mode=DELETE")
                 target_db.execute("BEGIN IMMEDIATE")
                 if store == "tasks":
-                    _migrate_tasks(target_db, codec)
+                    count = _migrate_tasks(target_db, codec)
                 else:
-                    _migrate_memory(target_db, codec)
+                    count = _migrate_memory(target_db, codec)
                 target_db.commit()
                 _verify_encrypted_copy(target_db, store, codec)
-                target_db.execute("PRAGMA integrity_check")
-                target_db.commit()
+                target_integrity = target_db.execute("PRAGMA integrity_check").fetchone()
+                if target_integrity is None or target_integrity[0] != "ok":
+                    raise StorageMigrationError("The encrypted copy failed its integrity check.")
 
         with temporary.open("rb") as stream:
             os.fsync(stream.fileno())
@@ -84,7 +85,7 @@ def migrate_sqlite_store(
                 "The destination appeared during migration; no existing file was replaced."
             ) from exc
         temporary.unlink()
-        return count_holder[0]
+        return count
     except StorageMigrationError:
         raise
     except (OSError, sqlite3.Error, StorageCryptoError, ValueError, TypeError) as exc:
@@ -96,9 +97,8 @@ def migrate_sqlite_store(
             pass
 
 
-def _migrate_tasks(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> None:
-    global count_holder
-    count_holder[0] = 0
+def _migrate_tasks(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> int:
+    count = 0
     rows = db.execute("SELECT task_id, payload FROM tasks").fetchall()
     for task_id, payload in rows:
         encrypted = codec.encrypt(
@@ -112,12 +112,12 @@ def _migrate_tasks(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> None
         ).decode("utf-8") != payload:
             raise StorageMigrationError("Task payload verification failed.")
         db.execute("UPDATE tasks SET payload = ? WHERE task_id = ?", (encrypted, task_id))
-        count_holder[0] += 1
+        count += 1
+    return count
 
 
-def _migrate_memory(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> None:
-    global count_holder
-    count_holder[0] = 0
+def _migrate_memory(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> int:
+    count = 0
     for memory_id, title, content, tags in db.execute(
         "SELECT id, title, content, tags FROM memories"
     ).fetchall():
@@ -183,7 +183,8 @@ def _migrate_memory(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> Non
             "UPDATE conversations SET title = ?, messages = ? WHERE session_id = ?",
             (encrypted_title, encrypted_messages, session_id),
         )
-        count_holder[0] += 1
+        count += 1
+    return count
 
 
 def _verify_encrypted_copy(
@@ -214,6 +215,3 @@ def _verify_encrypted_copy(
                 schema_version=1,
                 record_id=f"{session_id}:{field}",
             )
-
-
-count_holder = [0]
