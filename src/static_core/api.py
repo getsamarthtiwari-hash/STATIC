@@ -18,9 +18,9 @@ from static_core.agents import (
     ComputerAssistanceAgent,
     FileSearchAgent,
     PlanningAgent,
+    QualityReviewAgent,
     ResearchSynthesisAgent,
     SecurityReviewAgent,
-    QualityReviewAgent,
     WebResearchAgent,
 )
 from static_core.assistant import AssistantError, AssistantService
