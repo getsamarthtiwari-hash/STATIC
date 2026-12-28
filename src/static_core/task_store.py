@@ -108,7 +108,8 @@ class SQLiteTaskStore:
         try:
             with self._lock, closing(self._connect()) as connection, connection:
                 rows = connection.execute(
-                    "SELECT task_id, payload FROM tasks ORDER BY created_at ASC, task_id ASC LIMIT ?",
+                    "SELECT task_id, payload FROM tasks "
+                    "ORDER BY created_at ASC, task_id ASC LIMIT ?",
                     (limit,),
                 ).fetchall()
             return [
