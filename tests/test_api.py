@@ -784,3 +784,78 @@ async def test_system_metrics_endpoint_returns_bounded_local_telemetry(client, m
     assert payload["nvidia_gpu"]["available"] is False
     assert "hostname" not in payload
     assert "username" not in payload
+
+
+@pytest.mark.asyncio
+async def test_windows_desktop_preview_and_execution_are_confirmation_gated(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import patch
+
+    from static_core.desktop_api import desktop_controller
+
+    monkeypatch.setattr(desktop_controller, "enabled", True)
+    with (
+        patch("static_core.desktop.sys.platform", "win32"),
+        patch("static_core.desktop.subprocess.Popen") as launch,
+    ):
+        status = await client.get("/v1/desktop/status")
+        assert status.status_code == 200
+        assert status.json()["confirmation_required"] is True
+        assert "calculator" in status.json()["available_apps"]
+
+        preview = await client.post("/v1/desktop/preview", json={"app_id": "calculator"})
+        assert preview.status_code == 200
+        preview_payload = preview.json()
+        assert preview_payload["app_id"] == "calculator"
+        assert preview_payload["token"]
+        launch.assert_not_called()
+
+        executed = await client.post(
+            "/v1/desktop/execute", json={"token": preview_payload["token"]}
+        )
+        assert executed.status_code == 200
+        assert executed.json() == {"launched": "calculator"}
+        launch.assert_called_once_with(["calc.exe"], shell=False, close_fds=True)
+
+        replay = await client.post("/v1/desktop/execute", json={"token": preview_payload["token"]})
+        assert replay.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_emergency_stop_invalidates_pending_desktop_preview(
+    client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    from unittest.mock import patch
+
+    from static_core.desktop_api import desktop_controller
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+
+    monkeypatch.setattr(desktop_controller, "enabled", True)
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    with patch("static_core.desktop.sys.platform", "win32"):
+        try:
+            preview = await client.post("/v1/desktop/preview", json={"app_id": "notepad"})
+            assert preview.status_code == 200
+            token = preview.json()["token"]
+
+            stopped = await client.post("/v1/system/emergency-stop", json={})
+            assert stopped.status_code == 200
+
+            execute = await client.post("/v1/desktop/execute", json={"token": token})
+            assert execute.status_code == 423
+
+            # Re-arming is an explicit, separate action and cannot revive the old token.
+            resumed = await client.post("/v1/system/resume", json={"confirmed": True})
+            assert resumed.status_code == 200
+            replay = await client.post("/v1/desktop/execute", json={"token": token})
+            assert replay.status_code == 403
+        finally:
+            if safety_controller.stopped:
+                safety_controller.resume(confirmed=True)
+            desktop_controller.reset_stop()
+            desktop_controller._pending.clear()
