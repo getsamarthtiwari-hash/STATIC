@@ -295,7 +295,7 @@ async def test_quality_review_requires_evidence():
         async def chat(self, messages):
             raise AssertionError("No model call is allowed without evidence.")
 
-    output = await QualityReviewAgent(QualityReviewAgent(FakeCoordinator())._coordinator).run(
+    output = await QualityReviewAgent(FakeCoordinator()).run(
         AgentRequest(query="Check quality")
     )
     assert output.status == "unavailable"
