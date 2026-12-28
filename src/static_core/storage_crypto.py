@@ -46,7 +46,10 @@ class WindowsDpapiKeyProvider:
         key = secrets.token_bytes(_KEY_BYTES)
         protected = self._protect(key)
         envelope = json.dumps(
-            {"version": _FORMAT_VERSION, "protected_key": base64.b64encode(protected).decode("ascii")},
+            {
+                "version": _FORMAT_VERSION,
+                "protected_key": base64.b64encode(protected).decode("ascii"),
+            },
             separators=(",", ":"),
         ).encode("utf-8")
         try:
@@ -70,7 +73,9 @@ class WindowsDpapiKeyProvider:
         except StorageCryptoError:
             raise
         except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-            raise StorageCryptoError("The protected storage key is unavailable or invalid.") from exc
+            raise StorageCryptoError(
+                "The protected storage key is unavailable or invalid."
+            ) from exc
         if len(key) != _KEY_BYTES:
             raise StorageCryptoError("The protected storage key has an invalid length.")
         return key
@@ -85,7 +90,8 @@ class WindowsDpapiKeyProvider:
 
         def blob(value: bytes) -> tuple[DATA_BLOB, ctypes.Array]:
             buffer = ctypes.create_string_buffer(value, len(value))
-            return DATA_BLOB(len(value), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_ubyte))), buffer
+            pointer = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_ubyte))
+            return DATA_BLOB(len(value), pointer), buffer
 
         source, source_buffer = blob(data)
         entropy, entropy_buffer = blob(_ENTROPY)
@@ -143,7 +149,7 @@ class EncryptedPayloadCodec:
     def _aad(store: str, schema_version: int, record_id: str) -> bytes:
         if not store or not record_id or schema_version < 1:
             raise ValueError("Store, schema version, and record identity are required.")
-        return f"STATIC|{store}|{schema_version}|{record_id}".encode("utf-8")
+        return f"STATIC|{store}|{schema_version}|{record_id}".encode()
 
     def encrypt(self, plaintext: bytes, *, store: str, schema_version: int, record_id: str) -> str:
         nonce = secrets.token_bytes(_NONCE_BYTES)
