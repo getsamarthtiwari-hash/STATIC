@@ -30,7 +30,7 @@ Encryption is currently opt-in to avoid silently changing existing user database
 
 ## Migration and recovery boundary
 
-There is intentionally no automatic conversion of legacy plaintext databases. If encryption is enabled against a database containing legacy plaintext rows, startup fails closed and preserves the original database. Do not delete the database or key envelope to work around this. A consent-driven, verified, atomic migration and encrypted backup/recovery workflow are still required before enabling encryption for an existing installation.
+There is no automatic conversion of legacy plaintext databases. If encryption is enabled against a database containing legacy plaintext rows, startup fails closed and preserves the original database. A separate draft follow-up, PR #42, adds a non-destructive migration primitive that requires explicit confirmation, copies rather than modifies the source, verifies encrypted records, and refuses to overwrite an existing destination. It is not yet wired into a user-facing workflow or validated by CI on its latest commit. Do not use it for an existing installation until those checks pass. Encrypted backup/restore and key rotation are still required before enabling encryption for an existing installation.
 
 The key envelope is tied to the Windows user profile. Losing the profile/key envelope can make encrypted records unrecoverable. Back up only through a future encrypted backup workflow; copying the database without its protected key is not a recovery plan.
 
