@@ -150,7 +150,10 @@ def test_encrypted_task_history_hides_payload_and_survives_restart(tmp_path):
     assert b"Private task query" not in raw
 
     reopened = TaskEngine(
-        [StubAgent()], store=SQLiteTaskStore(str(path), codec=EncryptedPayloadCodec(FixedKeyProvider(b"a" * 32)))
+        [StubAgent()],
+        store=SQLiteTaskStore(
+            str(path), codec=EncryptedPayloadCodec(FixedKeyProvider(b"a" * 32))
+        ),
     )
     assert reopened.get(record.task_id).title == "Secret task title"
     assert reopened.get(record.task_id).steps[0].step.query == "Private task query"
@@ -159,7 +162,7 @@ def test_encrypted_task_history_hides_payload_and_survives_restart(tmp_path):
 def test_encrypted_task_history_rejects_wrong_key_and_legacy_plaintext(tmp_path):
     import pytest
 
-    from static_core.storage_crypto import EncryptedPayloadCodec, StorageCryptoError
+    from static_core.storage_crypto import EncryptedPayloadCodec
     from static_core.task_store import TaskStoreError
 
     path = tmp_path / "tasks.db"
