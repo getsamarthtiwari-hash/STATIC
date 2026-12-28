@@ -17,6 +17,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from static_core.storage_crypto import EncryptedPayloadCodec
+
 
 class MemoryCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -76,8 +78,9 @@ class ConversationSave(BaseModel):
 class SQLiteMemoryStore:
     """Small synchronous store; callers must explicitly enable it."""
 
-    def __init__(self, database_path: str) -> None:
+    def __init__(self, database_path: str, *, codec: EncryptedPayloadCodec | None = None) -> None:
         self.path = Path(database_path).expanduser()
+        self.codec = codec
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
@@ -105,6 +108,18 @@ class SQLiteMemoryStore:
                 session_id TEXT PRIMARY KEY, title TEXT NOT NULL, messages TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )""")
+        if self.codec is not None:
+            try:
+                with self._connect() as db:
+                    for row in db.execute("SELECT * FROM memories").fetchall():
+                        self._memory(row)
+                    for row in db.execute("SELECT * FROM conversations").fetchall():
+                        self._conversation(row)
+            except Exception as exc:
+                raise ValueError(
+                    "Existing memory data is not encrypted with the configured key; "
+                    "explicit migration is required."
+                ) from exc
         try:
             os.chmod(self.path, 0o600)
         except OSError:
@@ -115,13 +130,27 @@ class SQLiteMemoryStore:
     def _now() -> str:
         return datetime.now(UTC).isoformat()
 
-    @staticmethod
-    def _memory(row: sqlite3.Row) -> MemoryRecord:
+    def _seal(self, value: str, store: str, record_id: str, field: str) -> str:
+        if self.codec is None:
+            return value
+        return self.codec.encrypt(
+            value.encode("utf-8"), store=store, schema_version=1, record_id=f"{record_id}:{field}"
+        )
+
+    def _open(self, value: str, store: str, record_id: str, field: str) -> str:
+        if self.codec is None:
+            return value
+        return self.codec.decrypt(
+            value, store=store, schema_version=1, record_id=f"{record_id}:{field}"
+        ).decode("utf-8")
+
+    def _memory(self, row: sqlite3.Row) -> MemoryRecord:
+        memory_id = row["id"]
         return MemoryRecord(
-            id=UUID(row["id"]),
-            title=row["title"],
-            content=row["content"],
-            tags=json.loads(row["tags"]),
+            id=UUID(memory_id),
+            title=self._open(row["title"], "memories", memory_id, "title"),
+            content=self._open(row["content"], "memories", memory_id, "content"),
+            tags=json.loads(self._open(row["tags"], "memories", memory_id, "tags")),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
@@ -131,25 +160,35 @@ class SQLiteMemoryStore:
         with self._connect() as db:
             db.execute(
                 "INSERT INTO memories VALUES (?, ?, ?, ?, ?, ?)",
-                (memory_id, payload.title, payload.content, json.dumps(payload.tags), now, now),
+                (
+                    memory_id,
+                    self._seal(payload.title, "memories", memory_id, "title"),
+                    self._seal(payload.content, "memories", memory_id, "content"),
+                    self._seal(json.dumps(payload.tags), "memories", memory_id, "tags"),
+                    now,
+                    now,
+                ),
             )
             row = db.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
         return self._memory(row)
 
     def list(self, query: str | None = None, limit: int = 50) -> list[MemoryRecord]:
         with self._connect() as db:
-            if query:
-                needle = f"%{query.strip()}%"
-                rows = db.execute(
-                    """SELECT * FROM memories WHERE title LIKE ? OR content LIKE ? OR tags LIKE ?
-                    ORDER BY updated_at DESC LIMIT ?""",
-                    (needle, needle, needle, limit),
-                ).fetchall()
-            else:
-                rows = db.execute(
-                    "SELECT * FROM memories ORDER BY updated_at DESC LIMIT ?", (limit,)
-                ).fetchall()
-        return [self._memory(row) for row in rows]
+            rows = db.execute(
+                "SELECT * FROM memories ORDER BY updated_at DESC LIMIT ?",
+                (10000 if query and self.codec is not None else limit,),
+            ).fetchall()
+        records = [self._memory(row) for row in rows]
+        if query:
+            needle = query.strip().casefold()
+            records = [
+                item
+                for item in records
+                if needle in item.title.casefold()
+                or needle in item.content.casefold()
+                or any(needle in tag.casefold() for tag in item.tags)
+            ]
+        return records[:limit]
 
     def update(self, memory_id: UUID, payload: MemoryCreate) -> MemoryRecord | None:
         now = self._now()
@@ -157,7 +196,13 @@ class SQLiteMemoryStore:
             cursor = db.execute(
                 """UPDATE memories SET title = ?, content = ?, tags = ?, updated_at = ?
                 WHERE id = ?""",
-                (payload.title, payload.content, json.dumps(payload.tags), now, str(memory_id)),
+                (
+                    self._seal(payload.title, "memories", str(memory_id), "title"),
+                    self._seal(payload.content, "memories", str(memory_id), "content"),
+                    self._seal(json.dumps(payload.tags), "memories", str(memory_id), "tags"),
+                    now,
+                    str(memory_id),
+                ),
             )
             if cursor.rowcount == 0:
                 return None
@@ -176,15 +221,32 @@ class SQLiteMemoryStore:
 
     def save_conversation(self, payload: ConversationSave) -> dict[str, object]:
         now = self._now()
-        encoded = json.dumps(payload.messages, ensure_ascii=False)
+        encoded = self._seal(
+            json.dumps(payload.messages, ensure_ascii=False),
+            "conversations",
+            payload.session_id,
+            "messages",
+        )
+        title = self._seal(payload.title, "conversations", payload.session_id, "title")
         with self._connect() as db:
             db.execute(
                 """INSERT INTO conversations VALUES (?, ?, ?, ?)
                 ON CONFLICT(session_id) DO UPDATE SET title=excluded.title,
                 messages=excluded.messages, updated_at=excluded.updated_at""",
-                (payload.session_id, payload.title, encoded, now),
+                (payload.session_id, title, encoded, now),
             )
         return {"session_id": payload.session_id, "title": payload.title, "updated_at": now}
+
+    def _conversation(self, row: sqlite3.Row) -> dict[str, object]:
+        session_id = row["session_id"]
+        return {
+            "session_id": session_id,
+            "title": self._open(row["title"], "conversations", session_id, "title"),
+            "messages": json.loads(
+                self._open(row["messages"], "conversations", session_id, "messages")
+            ),
+            "updated_at": row["updated_at"],
+        }
 
     def get_conversation(self, session_id: str) -> dict[str, object] | None:
         with self._connect() as db:
@@ -193,12 +255,7 @@ class SQLiteMemoryStore:
             ).fetchone()
         if row is None:
             return None
-        return {
-            "session_id": row["session_id"],
-            "title": row["title"],
-            "messages": json.loads(row["messages"]),
-            "updated_at": row["updated_at"],
-        }
+        return self._conversation(row)
 
     def list_conversations(self, limit: int = 50) -> list[dict[str, str]]:
         with self._connect() as db:
@@ -207,7 +264,14 @@ class SQLiteMemoryStore:
                 "ORDER BY updated_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-        return [dict(row) for row in rows]
+        return [
+            {
+                "session_id": row["session_id"],
+                "title": self._open(row["title"], "conversations", row["session_id"], "title"),
+                "updated_at": row["updated_at"],
+            }
+            for row in rows
+        ]
 
     def delete_conversation(self, session_id: str) -> bool:
         with self._connect() as db:
@@ -230,8 +294,8 @@ class SQLiteMemoryStore:
             "conversations": [
                 {
                     "session_id": row["session_id"],
-                    "title": row["title"],
-                    "messages": json.loads(row["messages"]),
+                    "title": self._open(row["title"], "conversations", row["session_id"], "title"),
+                    "messages": self._conversation(row)["messages"],
                     "updated_at": row["updated_at"],
                 }
                 for row in conversations

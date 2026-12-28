@@ -54,6 +54,7 @@ from static_core.research import (
     WebHunter,
 )
 from static_core.safety import safety_controller
+from static_core.storage_crypto import EncryptedPayloadCodec, WindowsDpapiKeyProvider
 from static_core.system_api import activity_log
 from static_core.system_api import router as system_router
 from static_core.task_engine import TaskEngine, TaskEngineError, TaskPlan, TaskRecord
@@ -178,7 +179,16 @@ provider = OllamaProvider(settings)
 model_manager = ModelManager(provider, settings.ollama_model)
 app.state.model_manager = model_manager
 coordinator = Coordinator(provider=provider, model_manager=model_manager)
-memory_store = SQLiteMemoryStore(settings.memory_db_path) if settings.memory_enabled else None
+storage_codec = (
+    EncryptedPayloadCodec(WindowsDpapiKeyProvider(settings.storage_key_path))
+    if settings.storage_encryption_enabled
+    else None
+)
+memory_store = (
+    SQLiteMemoryStore(settings.memory_db_path, codec=storage_codec)
+    if settings.memory_enabled
+    else None
+)
 assistant_service = AssistantService(coordinator, memory_store)
 research_agents = []
 if settings.research_web_enabled:
@@ -206,7 +216,9 @@ task_agents = [
     ComputerAssistanceAgent(desktop_controller),
 ]
 task_store = (
-    SQLiteTaskStore(settings.task_history_db_path) if settings.task_history_enabled else None
+    SQLiteTaskStore(settings.task_history_db_path, codec=storage_codec)
+    if settings.task_history_enabled
+    else None
 )
 task_engine = TaskEngine(task_agents, store=task_store)
 task_planner = TaskPlanner(coordinator)
@@ -252,6 +264,7 @@ async def status() -> dict[str, object]:
         "provider": "ollama",
         "model": model_manager.selected_model,
         "memory_enabled": memory_store is not None,
+        "storage_encryption_enabled": settings.storage_encryption_enabled,
         "research_web_enabled": settings.research_web_enabled,
         "file_search_enabled": file_hunter is not None and file_hunter.enabled,
         "available_agents": agent_manager.available_agents,
