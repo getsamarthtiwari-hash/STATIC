@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     memory_enabled: bool = False
     memory_db_path: str = Field(default_factory=lambda: str(_user_data_dir() / "static_memory.db"))
+    storage_encryption_enabled: bool = False
+    storage_key_path: str = Field(
+        default_factory=lambda: str(_user_data_dir() / "storage-key.json")
+    )
     task_history_enabled: bool = False
     task_history_db_path: str = Field(
         default_factory=lambda: str(_user_data_dir() / "static_tasks.db")
