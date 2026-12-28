@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision, RiskLevel
+
 # Risk is assigned by trusted application policy, never by model output or a caller.
 # Only operations that have a defined risk class are eligible for a grant check.
 _OPERATION_RISKS: dict[tuple[str, str], RiskLevel] = {
