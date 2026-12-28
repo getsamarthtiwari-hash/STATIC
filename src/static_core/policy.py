@@ -1,6 +1,6 @@
 """Fail-closed policy evaluation. This module never performs an action."""
 
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision, RiskLevel
 
