@@ -3,6 +3,7 @@
 This module is deliberately a storage primitive, not a migration mechanism.
 Stores must opt into it explicitly and must fail closed when key access fails.
 """
+
 from __future__ import annotations
 
 import base64
