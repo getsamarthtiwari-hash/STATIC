@@ -108,9 +108,12 @@ def _migrate_tasks(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> int:
             schema_version=1,
             record_id=task_id,
         )
-        if codec.decrypt(
-            encrypted, store="tasks", schema_version=1, record_id=task_id
-        ).decode("utf-8") != payload:
+        if (
+            codec.decrypt(encrypted, store="tasks", schema_version=1, record_id=task_id).decode(
+                "utf-8"
+            )
+            != payload
+        ):
             raise StorageMigrationError("Task payload verification failed.")
         db.execute("UPDATE tasks SET payload = ? WHERE task_id = ?", (encrypted, task_id))
         count += 1
@@ -166,19 +169,25 @@ def _migrate_memory(db: sqlite3.Connection, codec: EncryptedPayloadCodec) -> int
             schema_version=1,
             record_id=f"{session_id}:messages",
         )
-        if codec.decrypt(
-            encrypted_title,
-            store="conversations",
-            schema_version=1,
-            record_id=f"{session_id}:title",
-        ).decode("utf-8") != title:
+        if (
+            codec.decrypt(
+                encrypted_title,
+                store="conversations",
+                schema_version=1,
+                record_id=f"{session_id}:title",
+            ).decode("utf-8")
+            != title
+        ):
             raise StorageMigrationError("Conversation title verification failed.")
-        if codec.decrypt(
-            encrypted_messages,
-            store="conversations",
-            schema_version=1,
-            record_id=f"{session_id}:messages",
-        ).decode("utf-8") != messages:
+        if (
+            codec.decrypt(
+                encrypted_messages,
+                store="conversations",
+                schema_version=1,
+                record_id=f"{session_id}:messages",
+            ).decode("utf-8")
+            != messages
+        ):
             raise StorageMigrationError("Conversation messages verification failed.")
         db.execute(
             "UPDATE conversations SET title = ?, messages = ? WHERE session_id = ?",
