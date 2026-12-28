@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
 from typing import Literal
 
@@ -57,11 +58,11 @@ def migrate_sqlite_store(
     temporary = Path(temporary_name)
     count = 0
     try:
-        with sqlite3.connect(source) as source_db:
+        with closing(sqlite3.connect(source)) as source_db:
             integrity = source_db.execute("PRAGMA integrity_check").fetchone()
             if integrity is None or integrity[0] != "ok":
                 raise StorageMigrationError("The source database failed its integrity check.")
-            with sqlite3.connect(temporary) as target_db:
+            with closing(sqlite3.connect(temporary)) as target_db:
                 source_db.backup(target_db)
                 target_db.execute("PRAGMA journal_mode=DELETE")
                 target_db.execute("BEGIN IMMEDIATE")
