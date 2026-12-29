@@ -9,7 +9,7 @@ from static_core.storage_migrate_cli import main as migration_cli_main
 from static_core.storage_migration import StorageMigrationError, migrate_sqlite_store
 
 
-class TestKeyProvider:
+class _TestKeyProvider:
     def __init__(self, key: bytes):
         self.key = key
 
@@ -18,7 +18,7 @@ class TestKeyProvider:
 
 
 def _codec(key: bytes = b"m" * 32) -> EncryptedPayloadCodec:
-    return EncryptedPayloadCodec(TestKeyProvider(key))
+    return EncryptedPayloadCodec(_TestKeyProvider(key))
 
 
 def test_task_migration_creates_verified_encrypted_copy_and_preserves_source(tmp_path):
