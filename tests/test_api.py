@@ -859,3 +859,56 @@ async def test_emergency_stop_invalidates_pending_desktop_preview(
                 safety_controller.resume(confirmed=True)
             desktop_controller.reset_stop()
             desktop_controller._pending.clear()
+
+@pytest.mark.asyncio
+async def test_assistant_plan_is_natural_language_preview_only(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.task_engine import TaskPlan
+
+    class StubPlanner:
+        async def propose(self, goal: str, *, available_agents: list[str]):
+            assert goal == "Organize my project research"
+            assert "planning" in available_agents
+            return TaskPlan(
+                title="Organize project research",
+                steps=[
+                    {
+                        "step_id": "outline",
+                        "agent": "planning",
+                        "query": "Outline the research workflow",
+                    }
+                ],
+            )
+
+    monkeypatch.setattr("static_core.api.task_planner", StubPlanner())
+    response = await client.post(
+        "/v1/assistant/plan", json={"goal": "Organize my project research"}
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["understanding"]["intent"] == "planning"
+    assert payload["plan"]["title"] == "Organize project research"
+    assert payload["preview_only"] is True
+    assert payload["task_created"] is False
+    assert payload["execution_started"] is False
+    assert payload["persisted"] is False
+    assert payload["permission_granted"] is False
+
+
+@pytest.mark.asyncio
+async def test_assistant_plan_fails_closed_when_no_specialist_is_available(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.task_planner import TaskPlannerError
+
+    class StubPlanner:
+        async def propose(self, goal: str, *, available_agents: list[str]):
+            raise TaskPlannerError("No specialist agents are currently available.")
+
+    monkeypatch.setattr("static_core.api.task_planner", StubPlanner())
+    response = await client.post(
+        "/v1/assistant/plan", json={"goal": "Organize my project research"}
+    )
+    assert response.status_code == 422
+    assert "No specialist agents" in response.json()["detail"]
