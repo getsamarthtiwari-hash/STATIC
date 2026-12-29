@@ -8,7 +8,10 @@ from static_core.workspace import WorkspaceController, WorkspaceError
 
 router = APIRouter(prefix="/v1/workspace", tags=["workspace"])
 settings = get_settings()
-workspace_controller = WorkspaceController(settings.workspace_root, enabled=settings.workspace_enabled)
+workspace_controller = WorkspaceController(
+    settings.workspace_root,
+    enabled=settings.workspace_enabled,
+)
 
 
 class ReadInput(BaseModel):
