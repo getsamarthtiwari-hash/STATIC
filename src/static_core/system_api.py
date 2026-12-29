@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from static_core.audit import ActivityLog
 from static_core.config import get_settings
 from static_core.desktop_api import desktop_controller
+from static_core.workspace_api import workspace_controller
 from static_core.safety import safety_controller
 from static_core.system_metrics import collect_system_metrics
 
@@ -17,6 +18,7 @@ activity_log = ActivityLog(settings.activity_log_path)
 
 if safety_controller.stopped:
     desktop_controller.emergency_stop()
+    workspace_controller.emergency_stop()
 
 
 class ResumeInput(BaseModel):
@@ -33,6 +35,7 @@ async def safety_status() -> dict[str, bool]:
 async def emergency_stop() -> dict[str, bool]:
     safety_controller.stop()
     desktop_controller.emergency_stop()
+    workspace_controller.emergency_stop()
     activity_log.record("emergency_stop", outcome="blocked")
     return {"emergency_stop": True}
 
@@ -44,6 +47,7 @@ async def resume(payload: ResumeInput) -> dict[str, bool]:
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     desktop_controller.reset_stop()
+    workspace_controller.reset_stop()
     activity_log.record("safety_resume")
     return {"emergency_stop": False}
 
