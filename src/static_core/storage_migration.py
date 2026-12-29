@@ -76,10 +76,18 @@ def migrate_sqlite_store(
                 if target_integrity is None or target_integrity[0] != "ok":
                     raise StorageMigrationError("The encrypted copy failed its integrity check.")
 
-        with temporary.open("rb") as stream:
+        with temporary.open("r+b") as stream:
+            stream.flush()
             os.fsync(stream.fileno())
         try:
-            os.link(temporary, destination)
+            if os.name == "nt":
+                # Windows rename is atomic on the same volume and refuses an
+                # existing destination instead of replacing it.
+                os.rename(temporary, destination)
+            else:
+                # POSIX rename may replace an existing file; hard-link creation
+                # is atomic and fails if the destination already exists.
+                os.link(temporary, destination)
         except FileExistsError as exc:
             raise StorageMigrationError(
                 "The destination appeared during migration; no existing file was replaced."
