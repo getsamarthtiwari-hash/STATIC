@@ -36,7 +36,9 @@ def test_workspace_never_overwrites_existing_files(tmp_path):
     assert target.read_text(encoding="utf-8") == "original"
 
 
-@pytest.mark.parametrize("path", ["../outside.txt", "/outside.txt", "C:/outside.txt", ".", "a/../../b"])
+@pytest.mark.parametrize(
+    "path", ["../outside.txt", "/outside.txt", "C:/outside.txt", ".", "a/../../b"]
+)
 def test_workspace_rejects_paths_outside_root(tmp_path, path):
     workspace = WorkspaceController(tmp_path / "workspace", enabled=True)
     with pytest.raises(WorkspaceError):
