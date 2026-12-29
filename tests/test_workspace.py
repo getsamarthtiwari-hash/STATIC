@@ -121,8 +121,6 @@ async def test_workspace_api_preview_execute_and_emergency_stop(
 
         resumed = await client.post("/v1/system/resume", json={"confirmed": True})
         assert resumed.status_code == 200
-        replay = await client.post(
-            "/v1/workspace/execute-create", json={"token": token}
-        )
+        replay = await client.post("/v1/workspace/execute-create", json={"token": token})
         assert replay.status_code == 409
         assert not (tmp_path / "workspace" / "draft.txt").exists()
