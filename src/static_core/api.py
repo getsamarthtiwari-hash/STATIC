@@ -69,6 +69,7 @@ from static_core.voice import (
     VoiceError,
 )
 from static_core.windows_intelligence import WindowsIntelligence, WindowsIntelligenceError
+from static_core.workspace_api import router as workspace_router
 
 settings = get_settings()
 windows_intelligence = WindowsIntelligence(enabled=settings.windows_intelligence_enabled)
@@ -728,6 +729,7 @@ app.include_router(model_capability_router)
 app.include_router(image_router)
 app.include_router(desktop_router)
 app.include_router(system_router)
+app.include_router(workspace_router)
 
 
 @app.middleware("http")
@@ -736,6 +738,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
     protected = (
         path in {"/v1/chat", "/v1/vision/chat", "/v1/documents/extract"}
         or path in {"/v1/assistant/respond", "/v1/assistant/plan"}
+        or path.startswith("/v1/workspace/")
         or path == "/v1/research"
         or path == "/v1/windows/inspect"
         or (path.startswith("/v1/tasks") and request.method in {"POST", "PUT", "DELETE"})
@@ -768,6 +771,8 @@ async def safety_and_activity_middleware(request: Request, call_next):
             event = "voice_request"
         elif path.startswith("/v1/desktop/"):
             event = "desktop_request"
+        elif path.startswith("/v1/workspace/"):
+            event = "workspace_request"
         elif path.startswith("/v1/images/"):
             event = "image_intake"
         else:
