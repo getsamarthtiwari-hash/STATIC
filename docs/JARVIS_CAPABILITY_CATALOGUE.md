@@ -40,9 +40,9 @@ A feature is not complete because a button, endpoint, agent name, or roadmap ent
 
 **Current:** Optional local SQLite notes; explicit conversation-save control; searchable notes; conversation list/load/delete; user-triggered export; separate task history setting.
 
-**In progress — Stage I design only:** encrypted-at-rest memory and task history with Windows DPAPI-protected key management, crash-safe legacy migration, and explicit plaintext-export boundaries. No encrypted storage implementation is claimed yet.
+**Implemented — partial, Stage I feature branches:** AES-256-GCM payload encryption with Windows DPAPI-protected key material is integrated into optional memory and task stores. A separate explicitly confirmed migration utility creates and verifies encrypted copies while preserving source databases and refusing to overwrite an existing destination. CI has passed on the latest migration branch. Encryption remains opt-in; the migration utility and DPAPI flow have not yet passed acceptance on the target MSI laptop.
 
-**Still required after Stage I:** project-specific memory organisation; cross-session retrieval quality; related-information linking; retention controls and verified deletion across databases, exports and backups. Existing SQLite files remain plaintext until Stage I implementation and migration are completed.
+**Still required:** safe migration/recovery acceptance on Windows; encrypted backup/restore; key rotation and recovery; SQLite WAL/SHM and Windows ACL review; project-specific memory organisation; cross-session retrieval quality; related-information linking; retention controls and verified deletion across databases, exports and backups. Existing databases remain plaintext until the user deliberately migrates to a new encrypted copy and configures STATIC to use it.
 
 ## 6. Research and knowledge
 
