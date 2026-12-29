@@ -5,7 +5,7 @@
 The optional local workspace exposes bounded list/read operations and a preview/confirm path for creating new UTF-8 text files.
 
 - Workspace access is disabled by default. Enable it explicitly with `STATIC_WORKSPACE_ENABLED=true`.
-- The default workspace root is the per-user STATIC data directory's `workspace` subdirectory; `STATIC_WORKSPACE_ROOT` can select another dedicated directory.
+- The default workspace root is the per-user STATIC data directory's `workspace` subdirectory; set `STATIC_WORKSPACE_ROOT` only when selecting another dedicated directory. Leave it unset to keep the safe default.
 - File creation is limited to 256 KiB of UTF-8 text per file.
 - A preview returns a cryptographically random, short-lived, one-use confirmation token.
 - No file is created during preview. Execution consumes the token and refuses an existing destination.
