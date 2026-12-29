@@ -862,6 +862,26 @@ async def test_emergency_stop_invalidates_pending_desktop_preview(
 
 
 @pytest.mark.asyncio
+async def test_assistant_plan_is_blocked_by_emergency_stop(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from static_core.safety import safety_controller
+    from static_core.system_api import activity_log
+
+    monkeypatch.setattr(safety_controller, "flag_path", tmp_path / "emergency.flag")
+    monkeypatch.setattr(activity_log, "path", tmp_path / "activity.jsonl")
+    safety_controller.stop()
+    try:
+        response = await client.post(
+            "/v1/assistant/plan", json={"goal": "Organize my project research"}
+        )
+        assert response.status_code == 423
+    finally:
+        if safety_controller.stopped:
+            safety_controller.resume(confirmed=True)
+
+
+@pytest.mark.asyncio
 async def test_assistant_plan_is_natural_language_preview_only(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
