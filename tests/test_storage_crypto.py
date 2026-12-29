@@ -6,7 +6,7 @@ import pytest
 from static_core.storage_crypto import EncryptedPayloadCodec, StorageCryptoError
 
 
-class TestKeyProvider:
+class _TestKeyProvider:
     def __init__(self, key: bytes):
         self.key = key
 
@@ -15,7 +15,7 @@ class TestKeyProvider:
 
 
 def test_encrypted_payload_round_trip_and_no_plaintext_leak():
-    codec = EncryptedPayloadCodec(TestKeyProvider(b"k" * 32))
+    codec = EncryptedPayloadCodec(_TestKeyProvider(b"k" * 32))
     secret = b"private STATIC conversation text"
     envelope = codec.encrypt(secret, store="memory", schema_version=1, record_id="record-1")
     assert secret.decode() not in envelope
@@ -23,7 +23,7 @@ def test_encrypted_payload_round_trip_and_no_plaintext_leak():
 
 
 def test_nonce_is_fresh_for_each_encryption():
-    codec = EncryptedPayloadCodec(TestKeyProvider(b"k" * 32))
+    codec = EncryptedPayloadCodec(_TestKeyProvider(b"k" * 32))
     first = json.loads(codec.encrypt(b"same", store="tasks", schema_version=1, record_id="a"))
     second = json.loads(codec.encrypt(b"same", store="tasks", schema_version=1, record_id="a"))
     assert first["nonce"] != second["nonce"]
@@ -38,14 +38,14 @@ def test_nonce_is_fresh_for_each_encryption():
     ],
 )
 def test_ciphertext_is_bound_to_store_schema_and_record(kwargs):
-    codec = EncryptedPayloadCodec(TestKeyProvider(b"k" * 32))
+    codec = EncryptedPayloadCodec(_TestKeyProvider(b"k" * 32))
     envelope = codec.encrypt(b"secret", store="memory", schema_version=1, record_id="record-1")
     with pytest.raises(StorageCryptoError):
         codec.decrypt(envelope, **kwargs)
 
 
 def test_tampering_is_rejected():
-    codec = EncryptedPayloadCodec(TestKeyProvider(b"k" * 32))
+    codec = EncryptedPayloadCodec(_TestKeyProvider(b"k" * 32))
     value = json.loads(
         codec.encrypt(b"secret", store="memory", schema_version=1, record_id="record-1")
     )
@@ -56,7 +56,7 @@ def test_tampering_is_rejected():
 
 def test_invalid_key_length_fails_closed():
     with pytest.raises(StorageCryptoError):
-        EncryptedPayloadCodec(TestKeyProvider(b"short"))
+        EncryptedPayloadCodec(_TestKeyProvider(b"short"))
 
 
 def test_dpapi_key_envelope_is_created_once_and_reopened_with_provider(tmp_path):
