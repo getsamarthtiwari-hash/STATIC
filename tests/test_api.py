@@ -860,6 +860,7 @@ async def test_emergency_stop_invalidates_pending_desktop_preview(
             desktop_controller.reset_stop()
             desktop_controller._pending.clear()
 
+
 @pytest.mark.asyncio
 async def test_assistant_plan_is_natural_language_preview_only(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
