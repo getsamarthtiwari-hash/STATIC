@@ -93,3 +93,12 @@ The earlier premium desktop experience scope (new chat, regeneration, transcript
 | F.4 | End-to-end allowlisted desktop workflows | API preview does not launch; one-use token launches only a fixed executable with shell disabled; replay and unknown apps rejected; Emergency Stop invalidates pending previews and explicit re-arm does not revive them; Windows/Linux CI passes |
 
 See [Stage F Windows integration](STAGE_F_WINDOWS_INTEGRATION.md). The original [Stage F production-readiness record](STAGE_F.md) remains intact.
+
+
+## Stage J — Natural-language task planning
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| J.1 | Unified natural-language planning preview | A user goal is classified and converted by the local planner into a strictly validated plan using registered specialists only; response is explicitly preview-only and creates no task, grants no permission, persists no content, and executes nothing; Emergency Stop blocks the route; malformed plans and unavailable specialists fail closed; Linux and Windows CI pass |
+
+The `/v1/assistant/plan` endpoint is a planning interface, not general-purpose execution. The user must inspect the proposal and separately create and start a task. Arbitrary shell, generated code execution, unrestricted file mutation, and unbounded desktop control remain out of scope.
