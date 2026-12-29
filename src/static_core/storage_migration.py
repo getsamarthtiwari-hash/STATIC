@@ -92,7 +92,9 @@ def migrate_sqlite_store(
             raise StorageMigrationError(
                 "The destination appeared during migration; no existing file was replaced."
             ) from exc
-        temporary.unlink()
+        # On Windows os.rename moves the temporary path; on POSIX the hard link
+        # leaves it in place. Cleanup is therefore intentionally idempotent.
+        temporary.unlink(missing_ok=True)
         return count
     except StorageMigrationError:
         raise
