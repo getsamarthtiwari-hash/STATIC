@@ -159,7 +159,9 @@ class WorkspaceController:
                 os.link(temporary, target)
             temporary.unlink(missing_ok=True)
         except FileExistsError as exc:
-            raise WorkspaceError("The destination already exists; no file was overwritten.") from exc
+            raise WorkspaceError(
+                "The destination already exists; no file was overwritten."
+            ) from exc
         except OSError as exc:
             raise WorkspaceError("STATIC could not safely create the workspace file.") from exc
         finally:
