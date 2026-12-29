@@ -8,9 +8,9 @@ from pydantic import BaseModel, ConfigDict
 from static_core.audit import ActivityLog
 from static_core.config import get_settings
 from static_core.desktop_api import desktop_controller
-from static_core.workspace_api import workspace_controller
 from static_core.safety import safety_controller
 from static_core.system_metrics import collect_system_metrics
+from static_core.workspace_api import workspace_controller
 
 router = APIRouter(prefix="/v1/system", tags=["system"])
 settings = get_settings()
