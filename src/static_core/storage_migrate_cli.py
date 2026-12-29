@@ -58,9 +58,7 @@ def main() -> int:
         return 1
 
     setting_name = (
-        "STATIC_MEMORY_DB_PATH"
-        if args.store == "memory"
-        else "STATIC_TASK_HISTORY_DB_PATH"
+        "STATIC_MEMORY_DB_PATH" if args.store == "memory" else "STATIC_TASK_HISTORY_DB_PATH"
     )
     print(f"Verified encrypted copy created: {args.destination.resolve()}")
     print(f"Logical records migrated: {count}")
