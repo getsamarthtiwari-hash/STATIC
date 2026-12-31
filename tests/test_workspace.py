@@ -114,9 +114,7 @@ async def test_workspace_api_preview_execute_and_emergency_stop(
 
         stopped = await client.post("/v1/system/emergency-stop", json={})
         assert stopped.status_code == 200
-        blocked = await client.post(
-            "/v1/workspace/execute-create", json={"token": token}
-        )
+        blocked = await client.post("/v1/workspace/execute-create", json={"token": token})
         assert blocked.status_code == 423
 
         resumed = await client.post("/v1/system/resume", json={"confirmed": True})
