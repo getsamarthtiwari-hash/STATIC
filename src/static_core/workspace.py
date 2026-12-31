@@ -99,7 +99,9 @@ class WorkspaceController:
                             # A file may disappear or change while being listed.
                             continue
             except OSError as exc:
-                raise WorkspaceError("STATIC could not safely list the workspace directory.") from exc
+                raise WorkspaceError(
+                    "STATIC could not safely list the workspace directory."
+                ) from exc
         return results
 
     def read_text(self, relative_path: str) -> dict[str, object]:
