@@ -102,3 +102,12 @@ See [Stage F Windows integration](STAGE_F_WINDOWS_INTEGRATION.md). The original 
 | J.1 | Unified natural-language planning preview | A user goal is classified and converted by the local planner into a strictly validated plan using registered specialists only; response is explicitly preview-only and creates no task, grants no permission, persists no content, and executes nothing; Emergency Stop blocks the route; malformed plans and unavailable specialists fail closed; Linux and Windows CI pass |
 
 The `/v1/assistant/plan` endpoint is a planning interface, not general-purpose execution. The user must inspect the proposal and separately create and start a task. Arbitrary shell, generated code execution, unrestricted file mutation, and unbounded desktop control remain out of scope.
+
+
+### Stage J.2 — bounded workspace file creation
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| J.2 | Opt-in workspace listing/reading and preview-confirm creation of new UTF-8 text files | Configured workspace root only; 256 KiB file bound; relative paths; traversal and symlinks rejected; no overwrite/delete/move/rename; one-use expiring confirmation token; Emergency Stop invalidates pending tokens and blocks all workspace routes; Linux and Windows CI pass |
+
+See [Stage J.2 workspace implementation](STAGE_J2_WORKSPACE.md). This workspace API is not yet connected to natural-language planning or the desktop UI.

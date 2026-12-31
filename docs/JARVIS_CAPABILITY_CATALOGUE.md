@@ -121,8 +121,8 @@ These are not enabled by desktop software alone:
 
 | Stage | Main objective | Completion evidence |
 |---|---|---|
-| I | Encrypted local data and protected key management — design documented; implementation pending | Existing-memory migration, encrypted DB/task data, recovery/deletion tests, Windows DPAPI validation |
-| J | Safe Windows file and app workflows | User-selected roots, preview/approval, allowlists, rollback/verification tests |
+| I | Encrypted local data and protected key management — AES-GCM/DPAPI storage and consent-driven migration implemented on feature branches; hardware acceptance pending | MSI DPAPI/migration validation, encrypted backup/restore, key rotation/recovery, WAL/SHM and ACL review, deletion verification |
+| J | Natural-language planning plus bounded workspace and Windows app workflows — planning preview and opt-in create-only workspace API implemented on feature branches | Connect planner to safe action adapters and desktop UI; add narrowly scoped read/write operations with preview/approval, audit, recovery and verification tests |
 | K | Full research and document knowledge | Page/PDF extraction, source verification, injection-resistant retrieval tests |
 | L | Sandboxed coding agent | Workspace boundary, test runner, Git review flow, no unrestricted host execution |
 | M | Productivity integrations | Connected calendar/email/docs, permission scopes, send/change confirmation |
