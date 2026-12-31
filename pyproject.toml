@@ -24,6 +24,7 @@ dependencies = [
 [project.scripts]
 static = "static_core.launcher:main"
 static-api = "static_core.__main__:main"
+static-storage-migrate = "static_core.storage_migrate_cli:main"
 
 [project.optional-dependencies]
 dev = [

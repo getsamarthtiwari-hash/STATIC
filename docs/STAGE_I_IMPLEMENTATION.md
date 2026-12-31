@@ -30,7 +30,7 @@ Encryption is currently opt-in to avoid silently changing existing user database
 
 ## Migration and recovery boundary
 
-There is no automatic conversion of legacy plaintext databases. If encryption is enabled against a database containing legacy plaintext rows, startup fails closed and preserves the original database. A separate draft follow-up, PR #42, adds a non-destructive migration primitive that requires explicit confirmation, copies rather than modifies the source, verifies encrypted records, and refuses to overwrite an existing destination. It is not yet wired into a user-facing workflow or validated by CI on its latest commit. Do not use it for an existing installation until those checks pass. Encrypted backup/restore and key rotation are still required before enabling encryption for an existing installation.
+There is no automatic conversion of legacy plaintext databases. If encryption is enabled against a database containing legacy plaintext rows, startup fails closed and preserves the original database. The separate draft follow-up, PR #42, adds a non-destructive migration utility that requires explicit confirmation, copies rather than modifies the source, verifies encrypted records, refuses to overwrite an existing destination, and prints the matching database-path setting to update. Its implementation head passed the recorded Linux tests, Windows tests/smoke, dependency audit, and secret scan; a new CI run is required after this branch-history reconciliation. The utility is not wired into a user-facing workflow and has not been tested on the target MSI device. Do not use it for an existing installation until the refreshed CI checks and target-device testing pass. Keep the original database as a protected backup until the migrated store has been verified. Encrypted backup/restore and key rotation remain outstanding.
 
 The key envelope is tied to the Windows user profile. Losing the profile/key envelope can make encrypted records unrecoverable. Back up only through a future encrypted backup workflow; copying the database without its protected key is not a recovery plan.
 
@@ -43,3 +43,13 @@ The key envelope is tied to the Windows user profile. Losing the profile/key env
 - Installer lifecycle acceptance and a full security review.
 
 This is meaningful encrypted-storage integration, but Stage I is not complete or release-ready until these gates pass.
+
+## Explicit migration command (draft)
+
+After installing the updated package on Windows, the migration utility can create a new encrypted copy. First stop STATIC so the database is not being changed while migrating. Example for saved memory:
+
+```powershell
+static-storage-migrate --store memory --source "$env:LOCALAPPDATA\\STATIC\\static_memory.db" --destination "$env:LOCALAPPDATA\\STATIC\\static_memory.encrypted.db" --confirm-migration
+```
+
+For task history, use `--store tasks` and the task database paths. The command does not change `.env`, does not remove the source, and does not overwrite a destination. After a successful copy, update the corresponding `STATIC_MEMORY_DB_PATH` or `STATIC_TASK_HISTORY_DB_PATH` setting to the destination, then enable encryption. Do not delete the source until the encrypted store is confirmed to open and its records have been checked. The command currently depends on the Windows user's DPAPI key and is not a backup/restore or key-rotation feature.
