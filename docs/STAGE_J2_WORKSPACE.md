@@ -29,6 +29,6 @@ The application API's per-launch session authentication still applies to these r
 
 ## Validation and remaining acceptance
 
-Automated tests cover opt-in, preview-before-write, one-use tokens, overwrite refusal, traversal rejection, destination races, expiry, bounded read/list, and Emergency Stop invalidation. Linux and Windows CI must pass for this branch. The target MSI still needs workspace path/configuration, permissions, restart, and Emergency Stop acceptance.
+Automated tests cover opt-in, preview-before-write, one-use tokens, overwrite refusal, traversal rejection, destination races, expiry, bounded read/list, and Emergency Stop invalidation. GitHub Actions passed on commit `3f573fc2128f92b89b11fd169763271a7d549507`: Linux tests (327 passed, 1 skipped), Windows automated tests and desktop import smoke check, dependency audit, and secret scan. The target MSI still needs workspace path/configuration, permissions, restart, and Emergency Stop acceptance.
 
 A working workspace API is a bounded capability increment, not general natural-language execution or full Windows automation.
