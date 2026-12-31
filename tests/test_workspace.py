@@ -122,3 +122,30 @@ async def test_workspace_api_preview_execute_and_emergency_stop(
         replay = await client.post("/v1/workspace/execute-create", json={"token": token})
         assert replay.status_code == 409
         assert not (tmp_path / "workspace" / "draft.txt").exists()
+
+
+def test_workspace_list_is_incremental_and_does_not_follow_symlinks(tmp_path, monkeypatch):
+    workspace_root = tmp_path / "workspace"
+    workspace_root.mkdir()
+    for index in range(50):
+        (workspace_root / f"note-{index:02}.txt").write_text("x", encoding="utf-8")
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("not in workspace", encoding="utf-8")
+    try:
+        (workspace_root / "linked-directory").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pass
+
+    workspace = WorkspaceController(workspace_root, enabled=True)
+
+    def fail_rglob(*args, **kwargs):
+        raise AssertionError("list_files must not materialize the full tree with rglob")
+
+    monkeypatch.setattr(type(workspace_root), "rglob", fail_rglob)
+    listed = workspace.list_files(limit=3)
+
+    assert len(listed) == 3
+    assert all(item["path"].startswith("note-") for item in listed)
+    assert all("secret" not in item["path"] for item in listed)
