@@ -10,6 +10,7 @@ The optional local workspace exposes bounded list/read operations and a preview/
 - A preview returns a cryptographically random, short-lived, one-use confirmation token.
 - No file is created during preview. Execution consumes the token and refuses an existing destination.
 - Paths must be relative and remain under the configured root. Traversal, drive-qualified paths and symbolic links are rejected.
+- Workspace listing walks incrementally and stops when its requested result limit is reached; it does not sort or materialize the entire tree first. Listing order is filesystem-dependent.
 - Writes use a temporary file and exclusive publication; existing files are never overwritten.
 - Emergency Stop clears pending workspace tokens and blocks workspace routes until explicit resume.
 
@@ -29,6 +30,6 @@ The application API's per-launch session authentication still applies to these r
 
 ## Validation and remaining acceptance
 
-Automated tests cover opt-in, preview-before-write, one-use tokens, overwrite refusal, traversal rejection, destination races, expiry, bounded read/list, and Emergency Stop invalidation. GitHub Actions passed on commit `3f573fc2128f92b89b11fd169763271a7d549507`: Linux tests (327 passed, 1 skipped), Windows automated tests and desktop import smoke check, dependency audit, and secret scan. The target MSI still needs workspace path/configuration, permissions, restart, and Emergency Stop acceptance.
+Automated tests cover opt-in, preview-before-write, one-use tokens, overwrite refusal, traversal rejection, destination races, expiry, bounded read/list, incremental listing without full-tree materialization, and Emergency Stop invalidation. GitHub Actions passed on commit `3f573fc2128f92b89b11fd169763271a7d549507`: Linux tests (327 passed, 1 skipped), Windows automated tests and desktop import smoke check, dependency audit, and secret scan. The target MSI still needs workspace path/configuration, permissions, restart, and Emergency Stop acceptance.
 
 A working workspace API is a bounded capability increment, not general natural-language execution or full Windows automation.
