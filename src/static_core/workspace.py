@@ -70,19 +70,36 @@ class WorkspaceController:
             raise WorkspaceError("Workspace listing limit must be between 1 and 200.")
         root = self._root()
         results: list[dict[str, object]] = []
-        for candidate in sorted(root.rglob("*")):
-            if candidate.is_symlink() or not candidate.is_file():
-                continue
-            if not candidate.resolve().is_relative_to(root):
-                continue
-            results.append(
-                {
-                    "path": candidate.relative_to(root).as_posix(),
-                    "byte_count": candidate.stat().st_size,
-                }
-            )
-            if len(results) >= limit:
-                break
+        # Walk incrementally and stop as soon as the response is full. Avoid
+        # rglob()+sorted(), which materializes the entire tree before limiting.
+        pending_dirs = [root]
+        while pending_dirs and len(results) < limit:
+            directory = pending_dirs.pop()
+            try:
+                with os.scandir(directory) as entries:
+                    for entry in entries:
+                        if entry.is_symlink():
+                            continue
+                        try:
+                            if entry.is_dir(follow_symlinks=False):
+                                pending_dirs.append(Path(entry.path))
+                                continue
+                            if not entry.is_file(follow_symlinks=False):
+                                continue
+                            candidate = Path(entry.path)
+                            results.append(
+                                {
+                                    "path": candidate.relative_to(root).as_posix(),
+                                    "byte_count": entry.stat(follow_symlinks=False).st_size,
+                                }
+                            )
+                            if len(results) >= limit:
+                                break
+                        except OSError:
+                            # A file may disappear or change while being listed.
+                            continue
+            except OSError as exc:
+                raise WorkspaceError("STATIC could not safely list the workspace directory.") from exc
         return results
 
     def read_text(self, relative_path: str) -> dict[str, object]:
