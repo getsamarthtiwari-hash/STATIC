@@ -52,20 +52,14 @@ async def test_action_api_requires_confirmation_and_rejects_replay(client, monke
     assert preview.json()["execution_started"] is False
     assert desktop.executed == []
 
-    denied = await client.post(
-        "/v1/actions/execute", json={"token": token, "confirmed": False}
-    )
+    denied = await client.post("/v1/actions/execute", json={"token": token, "confirmed": False})
     assert denied.status_code == 403
     assert desktop.executed == []
 
-    accepted = await client.post(
-        "/v1/actions/execute", json={"token": token, "confirmed": True}
-    )
+    accepted = await client.post("/v1/actions/execute", json={"token": token, "confirmed": True})
     assert accepted.status_code == 200
     assert accepted.json() == {"launched": "calculator"}
-    replay = await client.post(
-        "/v1/actions/execute", json={"token": token, "confirmed": True}
-    )
+    replay = await client.post("/v1/actions/execute", json={"token": token, "confirmed": True})
     assert replay.status_code == 403
     assert desktop.executed == ["inner-preview-token-which-is-long-enough"]
 
