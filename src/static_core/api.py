@@ -53,8 +53,8 @@ from static_core.research import (
     ResearchQuery,
     WebHunter,
 )
-from static_core.safety import safety_controller
 from static_core.safe_actions import SafeActionError, SafeActionExecutor
+from static_core.safety import safety_controller
 from static_core.storage_crypto import EncryptedPayloadCodec, WindowsDpapiKeyProvider
 from static_core.system_api import activity_log
 from static_core.system_api import router as system_router
@@ -780,7 +780,13 @@ async def safety_and_activity_middleware(request: Request, call_next):
         or path == "/v1/windows/inspect"
         or (path.startswith("/v1/tasks") and request.method in {"POST", "PUT", "DELETE"})
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
-        or path in {"/v1/desktop/preview", "/v1/desktop/execute", "/v1/actions/preview", "/v1/actions/execute", "/v1/images/normalize"}
+        or path in {
+            "/v1/desktop/preview",
+            "/v1/desktop/execute",
+            "/v1/actions/preview",
+            "/v1/actions/execute",
+            "/v1/images/normalize",
+        }
     )
     if protected and safety_controller.stopped:
         activity_log.record("protected_request", outcome="blocked")
