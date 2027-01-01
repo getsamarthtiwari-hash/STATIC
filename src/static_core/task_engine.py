@@ -324,6 +324,42 @@ class TaskEngine:
         self._persist(record)
         return record.model_copy(deep=True)
 
+    def retry_failed(
+        self, task_id: UUID, step_id: str, *, confirmed: bool
+    ) -> TaskRecord:
+        """Reset one failed non-executing specialist step; never starts it."""
+        if not confirmed:
+            raise TaskEngineError("Explicit confirmation is required to retry a failed step.")
+        record = self._require(task_id)
+        if record.status is not TaskStatus.FAILED:
+            raise TaskEngineError("Only a failed task can be prepared for retry.")
+        step_record = self._step(record, step_id)
+        if step_record.status is not StepStatus.FAILED:
+            raise TaskEngineError("The selected step is not failed.")
+        index = next(
+            position for position, item in enumerate(record.steps) if item is step_record
+        )
+        if any(item.status is not StepStatus.COMPLETED for item in record.steps[:index]):
+            raise TaskEngineError("Earlier steps must remain completed before retry.")
+        if any(item.status is not StepStatus.PENDING for item in record.steps[index + 1 :]):
+            raise TaskEngineError("Later steps must remain pending before retry.")
+        try:
+            self._dependency_context(record, step_record.step)
+        except TaskEngineError as exc:
+            raise TaskEngineError(
+                "The failed step's dependencies are no longer ready; create a new task."
+            ) from exc
+        step_record.status = StepStatus.PENDING
+        step_record.output = None
+        step_record.error = None
+        step_record.started_at = None
+        step_record.completed_at = None
+        record.status = TaskStatus.PLANNED
+        record.checkpoint = index
+        self._touch(record)
+        self._persist(record)
+        return record.model_copy(deep=True)
+
     def cancel(self, task_id: UUID) -> TaskRecord:
         record = self._require(task_id)
         if record.status in {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
