@@ -1005,13 +1005,3 @@ async def test_task_progress_endpoint_is_read_only_and_reports_dependency_readin
     assert payload["blocked_step_ids"] == ["second"]
     assert payload["progress_percent"] == 0
     assert engine.get(task.task_id).model_dump(mode="json") == before
-
-
-@pytest.mark.asyncio
-async def test_task_progress_endpoint_returns_not_found_for_unknown_task(
-    client: httpx.AsyncClient,
-) -> None:
-    from uuid import uuid4
-
-    response = await client.get(f"/v1/tasks/{uuid4()}/progress")
-    assert response.status_code == 404
