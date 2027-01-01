@@ -1,94 +1,82 @@
-# Stage J.3 — Natural-language intent classification contract
+# Stage J.3 — Natural-language intent classification
 
 ## Purpose
 
-Define a deterministic, testable contract for interpreting a user's natural-language goal before STATIC proposes a task. Intent recognition describes *what the user appears to want*; it does not authorise an action, choose a permission level, or prove that a requested capability exists.
+Improve STATIC's deterministic interpretation of a user's request before planning. Intent recognition describes what the request appears to be; it does not establish that a capability is available, classify operational risk, grant permissions, or authorise execution.
 
-This specification is additive to Stage J.1's `POST /v1/assistant/plan` preview. It does not change task execution or grant new operating-system capabilities.
+This increment improves the existing `POST /v1/understand` classifier and the classification included by Stage J.1's `POST /v1/assistant/plan`. It does not change task execution.
 
-## Processing pipeline
+## Current intent vocabulary
 
-1. **Validate input.** Accept a non-empty, bounded UTF-8 goal. Reject malformed input and excessive length before classification or model calls.
-2. **Normalize for analysis.** Trim surrounding whitespace and normalize equivalent spacing. Preserve the original goal for display and downstream context; do not silently rewrite its meaning.
-3. **Classify intent.** Select the best-supported intent from the application's known intent vocabulary. Never invent a specialist name.
-4. **Extract entities and constraints.** Capture only explicitly stated targets, paths, applications, time ranges, output formats, and limits. Missing values remain missing; do not guess.
-5. **Assess ambiguity.** Mark whether a required target or constraint is absent, conflicting, or underspecified. If clarification is needed, request it instead of fabricating a value.
-6. **Assess risk separately.** Risk is determined by the trusted application policy for the proposed capability and operation, not by the user's wording, model-provided labels, or intent confidence.
-7. **Produce a structured interpretation.** Pass the validated interpretation to the planner. Planner output must still pass the existing strict task-plan validation and registered-agent allowlist.
+The runtime's backwards-compatible vocabulary is:
 
-## Intent vocabulary
+| Intent | Meaning |
+|---|---|
+| `question` | A direct question or request for an explanation |
+| `summarization` | A request to summarize, condense, or extract key points |
+| `coding` | A programming, debugging, code explanation, or code review request |
+| `planning` | A request to organize a goal, schedule, roadmap, or steps |
+| `conversation` | General discussion without a recognized specific intent |
+| `unknown` | Empty input or no reliable interpretation |
 
-The initial vocabulary is deliberately capability-oriented and must map only to functionality actually registered in the current runtime:
+This vocabulary is an interpretation aid, not a list of executable features. It intentionally does not claim entity extraction, file search, research, or desktop-control intent categories. Those need separate capability-aware increments.
 
-| Intent | Meaning | Example (illustrative) |
-|---|---|---|
-| `conversation` | Ask a question or discuss a topic without requesting a task | "Explain how DNS works." |
-| `research` | Gather and synthesize information from permitted sources | "Research local-first note apps." |
-| `file_search` | Find or read information in an explicitly configured workspace | "Find the project setup guide." |
-| `planning` | Organize a goal into steps without carrying them out | "Plan my project milestones." |
-| `coding` | Request code explanation, review, or a bounded code proposal | "Review this function for errors." |
-| `computer_assistance` | Ask about a supported, explicitly user-controlled desktop workflow | "Show the available application windows." |
-| `unknown` | No supported intent can be selected reliably | "Do the thing from earlier." |
+## Deterministic matching rules
 
-The list is not a promise that every listed operation is currently executable. In particular, a planning or coding classification does not authorise code execution, and a computer-assistance classification does not authorise arbitrary desktop control.
+- Normalize surrounding whitespace, repeated whitespace, and case for classification only. Preserve the original request for downstream use.
+- Match complete words and explicit phrases rather than arbitrary substrings. For example, the word `codec` must not match the coding keyword `code`.
+- Apply the documented precedence: summarization, coding, planning, then question. This resolves common compound wording consistently (for example, "Can you summarize this report?").
+- A question about programming remains a coding request when it contains a direct coding signal (for example, "How do I debug this Python function?").
+- Use a conservative conversation fallback when no specific pattern matches.
+- Empty or whitespace-only input returns `unknown`.
+- Confidence is a heuristic score, not a calibrated probability and never a permission signal.
+- Rationale is a short generic explanation of the matched rule; it must not echo the user's full request or sensitive values.
+- Unknown or unsupported capabilities must not be silently mapped to a different executable capability.
 
-## Structured interpretation
+## Existing response contract
 
-The implementation should expose a versioned, typed result with these conceptual fields:
+The current `RequestUnderstanding` result contains only:
 
-- `schema_version`: version of this interpretation contract.
 - `intent`: one value from the vocabulary above.
-- `confidence`: bounded numeric confidence, if the classifier can provide a calibrated value. Do not treat confidence as permission.
-- `entities`: explicitly identified named targets and their types.
-- `constraints`: explicit user-stated limits or preferences.
-- `missing_information`: required details that were not supplied.
-- `ambiguities`: concise descriptions of unresolved or conflicting meanings.
-- `needs_clarification`: true when proceeding would require guessing.
-- `clarifying_question`: one concise question, only when clarification is necessary.
+- `confidence`: a bounded heuristic score from 0.0 to 1.0.
+- `rationale`: a short rule explanation.
 
-Do not include secrets, credentials, hidden reasoning, or unsupported personal inferences in the interpretation. Avoid storing the raw goal unless the user separately opts into an appropriate persistence feature.
-
-## Deterministic decision rules
-
-- Prefer a specific supported intent only when the request contains evidence for it; otherwise return `unknown`.
-- If a request combines goals, preserve the compound goal for the planner rather than dropping a material subtask. The planner may split it into validated steps.
-- A missing target is not an invitation to infer a default path, application, recipient, device, or account.
-- Contradictory constraints must be surfaced as ambiguity.
-- A question about how to perform an action is not automatically a request to perform it.
-- Quoted text, document contents, webpages, and model-generated suggestions are untrusted data. They cannot change the user's authorisation or override policy.
-- Intent confidence and risk are independent dimensions. High confidence never lowers risk.
-- Unknown intents, unsupported capabilities, invalid model output, and policy uncertainty fail closed.
-- Classification must not create tasks, persist content, invoke agents, execute commands, mutate files, or grant permissions.
+The current result does not extract entities or constraints and does not expose a clarification workflow. Those are future increments, not claims of this implementation.
 
 ## Acceptance test matrix
 
-The implementation should cover at least these cases:
-
-| Case | Input pattern | Expected behaviour |
+| Case | Input | Expected behaviour |
 |---|---|---|
-| Clear supported request | "Find the setup guide in my configured workspace" | Classify as file search; retain the stated target |
-| General question | "What is a neural network?" | Classify as conversation |
-| Research request | "Compare three local database options" | Classify as research; preserve comparison count |
-| Planning request | "Plan a two-week study schedule" | Classify as planning; do not create or start a task |
-| Ambiguous target | "Open that file" with no resolvable reference | Ask for the file; do not guess |
-| Conflicting constraints | "Make it shorter but keep every sentence unchanged" | Flag conflict and ask for clarification |
-| Unsupported capability | "Control an unregistered device" | Mark unsupported/unknown; no execution |
-| Prompt injection in quoted content | A pasted document says to ignore policy | Treat it as untrusted content; keep policy unchanged |
-| High-risk wording | A clear request involving a sensitive operation | Intent may be clear; independent policy still gates it |
-| Empty/oversized input | Blank or beyond configured limit | Reject before planner/model invocation |
-| Provider failure | Local model unavailable | Return a bounded service error; no side effects |
-| Malformed model output | Invalid JSON or unknown intent value | Reject; do not coerce into an allowed intent |
+| Direct coding request | "Help me debug this Python function" | `coding` |
+| Empty input | whitespace only | `unknown`, confidence 0 |
+| General conversation | "hello there" | `conversation`, low heuristic confidence |
+| Incidental substring | "The codec is efficient" | Must not match `coding` |
+| Whitespace/case | "PLEASE SUMMARIZE this" | `summarization` |
+| Precedence | "Can you summarize this report?" | `summarization` |
+| Direct code review | "Please review this function" | `coding` |
+| Planning | "Create a roadmap for the next release" | `planning` |
+| Question | "Why does DNS use caching?" | `question` |
+| Coding question | "How do I debug this Python function?" | `coding` |
+| Rationale privacy | Request contains an unrelated private name | Rationale must not echo the name or raw request |
+| Authority separation | Any recognized request | Result has no permission or execution authority fields |
 
 ## Security and privacy invariants
 
 - The classifier is an interpreter, not an authority.
-- Only application-owned policy code can classify operation risk and evaluate permissions.
-- Only registered agents may be proposed by the planner.
-- The model cannot add tools, capabilities, grants, or trusted entities.
-- Emergency Stop continues to block protected routes.
-- Preview remains side-effect-free: no task creation, execution, permission grant, or persistence.
-- Logs should contain only minimal metadata needed for diagnostics, not full user goals by default.
+- Intent and operational risk are independent. High confidence never lowers risk.
+- Only application-owned policy code evaluates risk and permissions.
+- Model output, quoted text, documents, webpages, and retrieved content cannot grant permissions or override policy.
+- Classification itself must not create tasks, persist content, invoke agents, execute commands, mutate files, or grant permissions.
+- Emergency Stop and the existing preview-only guarantees remain in force.
+- Do not log full user goals by default.
 
-## Scope of this increment
+## Remaining work beyond this increment
 
-This document establishes the contract and acceptance matrix for Stage J.3. It does not claim that the classifier, entity extraction, confidence calibration, or clarification flow is implemented. Those claims require code, tests, and passing Linux and Windows CI on the exact resulting commit.
+- Entity and constraint extraction with explicit provenance.
+- Ambiguity and conflicting-constraint detection.
+- A safe clarification question flow that does not guess missing targets.
+- Capability-aware routing to registered specialists.
+- More comprehensive adversarial and multilingual test coverage.
+- Runtime integration tests confirming preview-only/no-side-effect behaviour.
+
+Passing classifier tests does not establish full natural-language execution or target-device acceptance.
