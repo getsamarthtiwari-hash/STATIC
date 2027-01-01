@@ -30,10 +30,20 @@ def test_progress_marks_dependency_ready_and_blocked_without_mutating_record():
 
 
 def test_progress_reports_approval_checkpoint_and_completed_steps():
-    record = make_record(TaskPlan(title="Approval checkpoint", steps=[
-        {"step_id": "first", "agent": "planning", "query": "First step"},
-        {"step_id": "second", "agent": "planning", "query": "Second step", "requires_approval": True},
-    ]))
+    record = make_record(
+        TaskPlan(
+            title="Approval checkpoint",
+            steps=[
+                {"step_id": "first", "agent": "planning", "query": "First step"},
+                {
+                    "step_id": "second",
+                    "agent": "planning",
+                    "query": "Second step",
+                    "requires_approval": True,
+                },
+            ],
+        )
+    )
     record.steps[0].status = StepStatus.COMPLETED
     record.steps[1].status = StepStatus.AWAITING_APPROVAL
     record.status = TaskStatus.AWAITING_APPROVAL
