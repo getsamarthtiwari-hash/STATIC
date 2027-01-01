@@ -614,6 +614,7 @@ async def get_task(task_id: UUID) -> TaskRecord:
     except TaskEngineError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+
 @app.get("/v1/tasks/{task_id}/progress")
 async def get_task_progress(task_id: UUID) -> dict[str, object]:
     """Return a read-only projection of task and dependency state."""
@@ -622,7 +623,6 @@ async def get_task_progress(task_id: UUID) -> dict[str, object]:
         return build_task_progress(record).model_dump(mode="json")
     except TaskEngineError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-
 
 
 @app.get("/v1/tasks/{task_id}/steps/{step_id}/context")
@@ -780,13 +780,8 @@ async def safety_and_activity_middleware(request: Request, call_next):
         or path == "/v1/windows/inspect"
         or (path.startswith("/v1/tasks") and request.method in {"POST", "PUT", "DELETE"})
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
-        or path in {
-            "/v1/desktop/preview",
-            "/v1/desktop/execute",
-            "/v1/actions/preview",
-            "/v1/actions/execute",
-            "/v1/images/normalize",
-        }
+        or path in {"/v1/desktop/preview", "/v1/desktop/execute", "/v1/images/normalize"}
+        or path.startswith("/v1/actions/")
     )
     if protected and safety_controller.stopped:
         activity_log.record("protected_request", outcome="blocked")
