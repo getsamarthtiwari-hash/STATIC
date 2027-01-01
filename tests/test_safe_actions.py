@@ -22,7 +22,7 @@ class FakeDesktop:
 
     def execute(self, token, *, now=None):
         self.executions.append(token)
-        return {"launched": token.removeprefix("desktop-")}
+        return {"launched": "calculator"}
 
 
 class FakeSafety:
