@@ -242,10 +242,20 @@ class WorkspaceController:
         )
 
     def execute_create(self, token: str, *, now: datetime | None = None) -> dict[str, object]:
-        return self._execute_write(token, now=now)
+        result = self._execute_write(token, now=now)
+        return {
+            "created": True,
+            "path": result["path"],
+            "byte_count": result["byte_count"],
+        }
 
     def execute_edit(self, token: str, *, now: datetime | None = None) -> dict[str, object]:
-        return self._execute_write(token, now=now)
+        result = self._execute_write(token, now=now)
+        return {
+            "edited": True,
+            "path": result["path"],
+            "byte_count": result["byte_count"],
+        }
 
     def _execute_write(self, token: str, *, now: datetime | None) -> dict[str, object]:
         self._require_enabled()
