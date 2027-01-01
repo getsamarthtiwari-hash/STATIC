@@ -53,6 +53,7 @@ from static_core.research import (
     ResearchQuery,
     WebHunter,
 )
+from static_core.safe_actions import SafeActionError, SafeActionExecutor
 from static_core.safety import safety_controller
 from static_core.storage_crypto import EncryptedPayloadCodec, WindowsDpapiKeyProvider
 from static_core.system_api import activity_log
@@ -77,6 +78,7 @@ logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger("static")
 MAX_VISION_IMAGE_DIMENSION = 2048
 MAX_VISION_IMAGE_PIXELS = 4_000_000
+safe_action_executor = SafeActionExecutor(desktop_controller, safety_controller)
 
 
 class PolicyEvaluationInput(BaseModel):
@@ -137,6 +139,17 @@ class TaskApprovalInput(BaseModel):
 class TaskGoalInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     goal: str = Field(min_length=3, max_length=2000)
+
+
+class ActionPreviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: ActionRequest
+
+
+class ActionExecuteInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=20, max_length=128)
+    confirmed: bool = False
 
 
 @asynccontextmanager
@@ -734,6 +747,22 @@ async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
     return coordinator.evaluate(payload.action, payload.grant, confirmed=payload.confirmed)
 
 
+@app.post("/v1/actions/preview")
+async def preview_safe_action(payload: ActionPreviewInput) -> dict[str, object]:
+    try:
+        return safe_action_executor.preview(payload.action).model_dump(mode="json")
+    except SafeActionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@app.post("/v1/actions/execute")
+async def execute_safe_action(payload: ActionExecuteInput) -> dict[str, str]:
+    try:
+        return safe_action_executor.execute(payload.token, confirmed=payload.confirmed)
+    except SafeActionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
 # Desktop routes remain isolated from model/provider tool interfaces.
 app.include_router(model_capability_router)
 app.include_router(image_router)
@@ -752,6 +781,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
         or (path.startswith("/v1/tasks") and request.method in {"POST", "PUT", "DELETE"})
         or (path.startswith("/v1/voice/") and not path.endswith("/stop"))
         or path in {"/v1/desktop/preview", "/v1/desktop/execute", "/v1/images/normalize"}
+        or path.startswith("/v1/actions/")
     )
     if protected and safety_controller.stopped:
         activity_log.record("protected_request", outcome="blocked")
@@ -762,6 +792,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
     response = await call_next(request)
     if path == "/v1/system/emergency-stop" and response.status_code < 400:
         task_engine.cancel_active()
+        safe_action_executor.invalidate_pending()
     if request.method in {"POST", "PUT", "DELETE"}:
         if path == "/v1/chat":
             event = "chat_request"
@@ -777,7 +808,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
             event = "task_request"
         elif path.startswith("/v1/voice/"):
             event = "voice_request"
-        elif path.startswith("/v1/desktop/"):
+        elif path.startswith("/v1/desktop/") or path.startswith("/v1/actions/"):
             event = "desktop_request"
         elif path.startswith("/v1/images/"):
             event = "image_intake"
