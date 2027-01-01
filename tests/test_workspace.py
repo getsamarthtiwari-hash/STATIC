@@ -234,3 +234,44 @@ def test_workspace_emergency_stop_invalidates_edit_preview(tmp_path):
     with pytest.raises(WorkspaceError, match="invalid, expired, or already used"):
         workspace.execute_edit(preview.token)
     assert target.read_text(encoding="utf-8") == "before"
+
+
+@pytest.mark.asyncio
+async def test_workspace_api_search_and_confirmed_edit(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    import hashlib
+
+    from static_core import workspace_api
+    from static_core.api import app
+
+    root = tmp_path / "workspace"
+    root.mkdir()
+    target = root / "notes.txt"
+    target.write_text("STATIC original text", encoding="utf-8")
+    controller = WorkspaceController(root, enabled=True)
+    monkeypatch.setattr(workspace_api, "workspace_controller", controller)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        searched = await client.post("/v1/workspace/search", json={"query": "static"})
+        assert searched.status_code == 200
+        assert searched.json()["matches"][0]["path"] == "notes.txt"
+
+        digest = hashlib.sha256(b"STATIC original text").hexdigest()
+        preview = await client.post(
+            "/v1/workspace/preview-edit",
+            json={
+                "path": "notes.txt",
+                "content": "STATIC revised text",
+                "expected_sha256": digest,
+            },
+        )
+        assert preview.status_code == 200
+        assert target.read_text(encoding="utf-8") == "STATIC original text"
+
+        executed = await client.post(
+            "/v1/workspace/execute-edit",
+            json={"token": preview.json()["token"]},
+        )
+        assert executed.status_code == 200
+        assert executed.json()["edited"] is True
+        assert target.read_text(encoding="utf-8") == "STATIC revised text"
