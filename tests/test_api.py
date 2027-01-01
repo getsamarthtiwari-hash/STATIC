@@ -963,3 +963,45 @@ async def test_understand_endpoint_returns_extracted_context_and_clarification(
     assert ambiguous.json()["needs_clarification"] is True
     assert ambiguous.json()["clarifying_question"]
     assert ambiguous.json()["missing_information"] == ["the specific target"]
+
+
+@pytest.mark.asyncio
+async def test_task_progress_endpoint_is_read_only_and_reports_dependency_readiness(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.task_engine import TaskEngine, TaskPlan
+
+    class PlanningAgent:
+        name = "planning"
+
+        async def run(self, request):
+            raise AssertionError("progress endpoint must not invoke agents")
+
+    engine = TaskEngine([PlanningAgent()])
+    task = engine.create(
+        TaskPlan(
+            title="Progress API",
+            steps=[
+                {"step_id": "first", "agent": "planning", "query": "First step"},
+                {
+                    "step_id": "second",
+                    "agent": "planning",
+                    "query": "Second step",
+                    "depends_on": ["first"],
+                },
+            ],
+        )
+    )
+    monkeypatch.setattr("static_core.api.task_engine", engine)
+    before = engine.get(task.task_id).model_dump(mode="json")
+
+    response = await client.get(f"/v1/tasks/{task.task_id}/progress")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["task_id"] == str(task.task_id)
+    assert payload["status"] == "planned"
+    assert payload["ready_step_ids"] == ["first"]
+    assert payload["blocked_step_ids"] == ["second"]
+    assert payload["progress_percent"] == 0
+    assert engine.get(task.task_id).model_dump(mode="json") == before

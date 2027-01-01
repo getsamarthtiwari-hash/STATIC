@@ -59,6 +59,7 @@ from static_core.system_api import activity_log
 from static_core.system_api import router as system_router
 from static_core.task_engine import TaskEngine, TaskEngineError, TaskPlan, TaskRecord
 from static_core.task_planner import TaskPlanner, TaskPlannerError
+from static_core.task_progress import build_task_progress
 from static_core.task_store import SQLiteTaskStore
 from static_core.voice import (
     AudioInput,
@@ -597,6 +598,16 @@ async def clear_tasks() -> dict[str, int]:
 async def get_task(task_id: UUID) -> TaskRecord:
     try:
         return task_engine.get(task_id)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/v1/tasks/{task_id}/progress")
+async def get_task_progress(task_id: UUID) -> dict[str, object]:
+    """Return a read-only projection of task and dependency state."""
+    try:
+        record = task_engine.get(task_id)
+        return build_task_progress(record).model_dump(mode="json")
     except TaskEngineError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
