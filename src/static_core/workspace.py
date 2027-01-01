@@ -205,9 +205,7 @@ class WorkspaceController:
             raise WorkspaceError("Only existing UTF-8 text files can be edited.") from exc
         if not secrets.compare_digest(hashlib.sha256(current).hexdigest(), expected_sha256):
             raise WorkspaceError("The file changed; read it again before preparing an edit.")
-        return self._preview_write(
-            relative_path, content, expected_sha256=expected_sha256, now=now
-        )
+        return self._preview_write(relative_path, content, expected_sha256=expected_sha256, now=now)
 
     def _preview_write(
         self,
@@ -249,9 +247,7 @@ class WorkspaceController:
     def execute_edit(self, token: str, *, now: datetime | None = None) -> dict[str, object]:
         return self._execute_write(token, now=now)
 
-    def _execute_write(
-        self, token: str, *, now: datetime | None
-    ) -> dict[str, object]:
+    def _execute_write(self, token: str, *, now: datetime | None) -> dict[str, object]:
         self._require_enabled()
         current = now or datetime.now(UTC)
         self._expire(current)
@@ -354,9 +350,7 @@ class WorkspaceController:
         if "\x00" in relative_path:
             raise WorkspaceError("Workspace paths cannot contain null characters.")
         pure = PurePosixPath(relative_path.replace("\\", "/"))
-        if pure.is_absolute() or not pure.parts or any(
-            part in {".", ".."} for part in pure.parts
-        ):
+        if pure.is_absolute() or not pure.parts or any(part in {".", ".."} for part in pure.parts):
             raise WorkspaceError("Workspace paths must stay inside the configured workspace.")
         if ":" in pure.parts[0]:
             raise WorkspaceError("Drive-qualified workspace paths are not allowed.")
