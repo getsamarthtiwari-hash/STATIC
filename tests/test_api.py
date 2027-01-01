@@ -1005,3 +1005,50 @@ async def test_task_progress_endpoint_is_read_only_and_reports_dependency_readin
     assert payload["blocked_step_ids"] == ["second"]
     assert payload["progress_percent"] == 0
     assert engine.get(task.task_id).model_dump(mode="json") == before
+
+
+@pytest.mark.asyncio
+async def test_failed_task_retry_endpoint_prepares_but_does_not_execute(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from static_core.agents import AgentOutput
+    from static_core.task_engine import TaskEngine
+
+    class FlakyAgent:
+        name = "planning"
+
+        def __init__(self):
+            self.calls = 0
+
+        async def run(self, request):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("private failure")
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    agent = FlakyAgent()
+    engine = TaskEngine([agent])
+    monkeypatch.setattr("static_core.api.task_engine", engine)
+    created = await client.post(
+        "/v1/tasks",
+        json={"title": "Retry API", "steps": [
+            {"step_id": "research", "agent": "planning", "query": "Research safely"}
+        ]},
+    )
+    task_id = created.json()["task_id"]
+    failed = await client.post(f"/v1/tasks/{task_id}/run")
+    assert failed.json()["status"] == "failed"
+
+    denied = await client.post(f"/v1/tasks/{task_id}/retry/research?confirmed=false")
+    assert denied.status_code == 409
+    assert agent.calls == 1
+
+    prepared = await client.post(f"/v1/tasks/{task_id}/retry/research?confirmed=true")
+    assert prepared.status_code == 200
+    assert prepared.json()["status"] == "planned"
+    assert prepared.json()["steps"][0]["status"] == "pending"
+    assert agent.calls == 1  # retry endpoint only prepares; /run is separate
+
+    completed = await client.post(f"/v1/tasks/{task_id}/run")
+    assert completed.json()["status"] == "completed"
+    assert agent.calls == 2
