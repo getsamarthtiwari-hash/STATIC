@@ -6,6 +6,7 @@ import hashlib
 import os
 import secrets
 import tempfile
+from threading import RLock
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -57,6 +58,7 @@ class WorkspaceController:
         self.max_pending = max_pending
         self._pending: dict[str, _PendingWrite] = {}
         self._stopped = False
+        self._lock = RLock()
 
     def status(self) -> dict[str, object]:
         return {
@@ -224,6 +226,24 @@ class WorkspaceController:
         now: datetime | None,
         original_content: str | None = None,
     ) -> WorkspacePreview:
+        with self._lock:
+            return self._preview_write_locked(
+                relative_path,
+                content,
+                expected_sha256=expected_sha256,
+                now=now,
+                original_content=original_content,
+            )
+
+    def _preview_write_locked(
+        self,
+        relative_path: str,
+        content: str,
+        *,
+        expected_sha256: str | None,
+        now: datetime | None,
+        original_content: str | None = None,
+    ) -> WorkspacePreview:
         self._require_enabled()
         if not isinstance(content, str):
             raise WorkspaceError("Only UTF-8 text content is accepted.")
@@ -346,11 +366,13 @@ class WorkspaceController:
         }
 
     def emergency_stop(self) -> None:
-        self._stopped = True
-        self._pending.clear()
+        with self._lock:
+            self._stopped = True
+            self._pending.clear()
 
     def reset_stop(self) -> None:
-        self._stopped = False
+        with self._lock:
+            self._stopped = False
 
     def _require_enabled(self) -> None:
         if not self.enabled:
