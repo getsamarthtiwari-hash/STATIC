@@ -133,15 +133,13 @@ class WorkspaceController:
             raise WorkspaceError("Search text must contain 1 to 200 characters.")
         if not 1 <= limit <= 100 or not 1 <= max_files <= 200:
             raise WorkspaceError("Search limits are outside the supported range.")
-        root = self._root()
+        self._root()
         needle = query.casefold()
         matches: list[dict[str, object]] = []
         scanned_bytes = 0
-        scanned_files = 0
         for item in self.list_files(limit=max_files):
             if len(matches) >= limit:
                 break
-            scanned_files += 1
             remaining = 2 * 1024 * 1024 - scanned_bytes
             if remaining <= 0:
                 break
