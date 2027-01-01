@@ -39,4 +39,4 @@ The workspace remains an API capability and is not yet wired into natural-langua
 
 ## Validation
 
-Tests cover bounded case-insensitive search, invalid search bounds, preview-before-write, one-use tokens, create refusal on existing files, expected-hash validation, stale-content refusal, binary-file rejection, traversal rejection, expiry, and Emergency Stop invalidation. Automated CI evidence for this new increment will be recorded after GitHub Actions completes. MSI hardware acceptance remains outstanding.
+Tests cover bounded case-insensitive search, invalid search bounds, preview-before-write, one-use tokens, create refusal on existing files, expected-hash validation, stale-content refusal, binary-file rejection, traversal rejection, expiry, Emergency Stop invalidation, and HTTP API search/edit flows. GitHub Actions run 53173267000 passed all four jobs: Linux 335 passed and 1 Windows-only skip; Windows 336 passed; dependency audit passed; complete-history secret scan passed. Ruff lint and format checks passed on both platforms. MSI hardware acceptance remains outstanding.
