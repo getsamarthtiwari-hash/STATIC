@@ -4,8 +4,8 @@
 
 The optional local workspace exposes bounded list, read, and text-search operations, plus preview/confirm flows for creating new UTF-8 text files and editing an existing UTF-8 text file.
 
-- Workspace access is disabled by default. Enable it explicitly with \`STATIC_WORKSPACE_ENABLED=true\`.
-- The default workspace root is the per-user STATIC data directory's \`workspace\` subdirectory; set \`STATIC_WORKSPACE_ROOT\` only when selecting another dedicated directory.
+- Workspace access is disabled by default. Enable it explicitly with `STATIC_WORKSPACE_ENABLED=true`.
+- The default workspace root is the per-user STATIC data directory's `workspace` subdirectory; set `STATIC_WORKSPACE_ROOT` only when selecting another dedicated directory.
 - Each file read or write is limited to 256 KiB by default.
 - Listing walks incrementally, stops at its result limit, and skips symlinks.
 - Text search is case-insensitive and bounded to at most 200 listed files, 2 MiB of scanned content, 100 matches, and 240 characters per excerpt.
@@ -18,14 +18,14 @@ The optional local workspace exposes bounded list, read, and text-search operati
 
 ## API surface
 
-- \`GET /v1/workspace/status\`
-- \`GET /v1/workspace/files?limit=100\`
-- \`POST /v1/workspace/read\`
-- \`POST /v1/workspace/search\`
-- \`POST /v1/workspace/preview-create\`
-- \`POST /v1/workspace/execute-create\`
-- \`POST /v1/workspace/preview-edit\`
-- \`POST /v1/workspace/execute-edit\`
+- `GET /v1/workspace/status`
+- `GET /v1/workspace/files?limit=100`
+- `POST /v1/workspace/read`
+- `POST /v1/workspace/search`
+- `POST /v1/workspace/preview-create`
+- `POST /v1/workspace/execute-create`
+- `POST /v1/workspace/preview-edit`
+- `POST /v1/workspace/execute-edit`
 
 All routes remain protected by the desktop API's per-launch session authentication.
 
