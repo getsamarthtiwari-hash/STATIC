@@ -184,6 +184,8 @@ def test_workspace_edit_requires_matching_hash_and_preview_confirmation(tmp_path
     digest = hashlib.sha256(original.encode("utf-8")).hexdigest()
 
     preview = workspace.preview_edit("notes.txt", "Updated text", expected_sha256=digest)
+    assert preview.original_content == original
+    assert preview.proposed_content == "Updated text"
     assert target.read_text(encoding="utf-8") == original
     result = workspace.execute_edit(preview.token)
     assert result["edited"] is True
@@ -266,6 +268,8 @@ async def test_workspace_api_search_and_confirmed_edit(tmp_path, monkeypatch: py
             },
         )
         assert preview.status_code == 200
+        assert preview.json()["original_content"] == "STATIC original text"
+        assert preview.json()["proposed_content"] == "STATIC revised text"
         assert target.read_text(encoding="utf-8") == "STATIC original text"
 
         executed = await client.post(
