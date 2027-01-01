@@ -295,9 +295,7 @@ class WorkspaceController:
         with self._lock:
             return self._execute_write_locked(token, now=now)
 
-    def _execute_write_locked(
-        self, token: str, *, now: datetime | None
-    ) -> dict[str, object]:
+    def _execute_write_locked(self, token: str, *, now: datetime | None) -> dict[str, object]:
         self._require_enabled()
         current = now or datetime.now(UTC)
         self._expire(current)
