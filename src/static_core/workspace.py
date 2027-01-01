@@ -6,10 +6,10 @@ import hashlib
 import os
 import secrets
 import tempfile
-from threading import RLock
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
+from threading import RLock
 
 from pydantic import BaseModel, ConfigDict
 
@@ -292,6 +292,12 @@ class WorkspaceController:
         }
 
     def _execute_write(self, token: str, *, now: datetime | None) -> dict[str, object]:
+        with self._lock:
+            return self._execute_write_locked(token, now=now)
+
+    def _execute_write_locked(
+        self, token: str, *, now: datetime | None
+    ) -> dict[str, object]:
         self._require_enabled()
         current = now or datetime.now(UTC)
         self._expire(current)
