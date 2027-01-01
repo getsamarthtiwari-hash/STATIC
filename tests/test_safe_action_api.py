@@ -1,7 +1,8 @@
-import httpx
-import pytest
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+
+import httpx
+import pytest
 
 from static_core.api import app
 from static_core.safe_actions import SafeActionExecutor
