@@ -40,9 +40,7 @@ def build_task_progress(record: TaskRecord) -> TaskProgress:
         counts[item.status] += 1
         if item.status is StepStatus.PENDING:
             dependencies = [by_id.get(step_id) for step_id in item.step.depends_on]
-            if all(
-                dep is not None and dep.status is StepStatus.COMPLETED for dep in dependencies
-            ):
+            if all(dep is not None and dep.status is StepStatus.COMPLETED for dep in dependencies):
                 ready.append(item.step.step_id)
             else:
                 blocked.append(item.step.step_id)
