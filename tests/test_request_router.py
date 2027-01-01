@@ -61,14 +61,23 @@ def test_classifier_remains_advisory_and_has_no_authority_fields() -> None:
 
 def test_extracts_explicit_file_path_without_accessing_it() -> None:
     result = understand_request(r"Read C:\Projects\STATIC\README.md")
-    assert any(entity.kind == "file_path" and entity.value.endswith("README.md") for entity in result.entities)
+    assert any(
+        entity.kind == "file_path" and entity.value.endswith("README.md")
+        for entity in result.entities
+    )
     assert result.needs_clarification is False
 
 
 def test_extracts_quoted_target_and_application_name() -> None:
     result = understand_request('Open "Quarterly report" in Excel')
-    assert any(entity.kind == "quoted_target" and entity.value == "Quarterly report" for entity in result.entities)
-    assert any(entity.kind == "application" and entity.value.casefold() == "excel" for entity in result.entities)
+    assert any(
+        entity.kind == "quoted_target" and entity.value == "Quarterly report"
+        for entity in result.entities
+    )
+    assert any(
+        entity.kind == "application" and entity.value.casefold() == "excel"
+        for entity in result.entities
+    )
 
 
 def test_extracts_explicit_constraints() -> None:
