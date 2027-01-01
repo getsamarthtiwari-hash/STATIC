@@ -46,8 +46,8 @@ def _extract_entities(text: str) -> tuple[ExtractedEntity, ...]:
             entities.append(ExtractedEntity(kind=kind, value=cleaned))
 
     path_pattern = (
-        r"(?<![\\w])(?:[A-Za-z]:\\\\(?:[^\\\\/:*?\\"<>|\\r\\n]+\\\\)*"
-        r"[^\\\\/:*?\\"<>|\\r\\n]+|(?:[\\w .-]+/)+[\\w .-]+\\.[A-Za-z0-9]{1,8})"
+        r"(?<![\w])(?:[A-Za-z]:\\(?:[^\\/:*?\"<>|\r\n]+\\)*"
+        r"[^\\/:*?\"<>|\r\n]+|(?:[\w .-]+/)+[\w .-]+\.[A-Za-z0-9]{1,8})"
     )
     for match in re.finditer(path_pattern, text):
         add("file_path", match.group(0))
@@ -68,13 +68,13 @@ def _extract_entities(text: str) -> tuple[ExtractedEntity, ...]:
 def _extract_constraints(text: str) -> tuple[str, ...]:
     patterns = (
         (
-            r"\\b(?:under|at most|no more than|maximum of)\\s+\\d+\\s+"
-            r"(?:words|items|steps|minutes|hours|days)\\b",
+            r"\b(?:under|at most|no more than|maximum of)\s+\d+\s+"
+            r"(?:words|items|steps|minutes|hours|days)\b"
         ),
         r"\b(?:in|as)\s+(?:JSON|CSV|Markdown|PDF|DOCX|TXT)\b",
         (
-            r"\\b(?:by|before|after)\\s+(?:today|tomorrow|Monday|Tuesday|Wednesday|"
-            r"Thursday|Friday|Saturday|Sunday)\\b",
+            r"\b(?:by|before|after)\s+(?:today|tomorrow|Monday|Tuesday|Wednesday|"
+            r"Thursday|Friday|Saturday|Sunday)\b"
         ),
         r"\b(?:for|within)\s+\d+\s+(?:minutes|hours|days|weeks)\b",
     )
@@ -122,31 +122,42 @@ def understand_request(text: str) -> RequestUnderstanding:
     rules: tuple[tuple[Intent, tuple[str, ...], str], ...] = (
         (
             "summarization",
-            (r"\bsummar(?:ize|ise|y)\b", r"\btldr\b", r"\btl;dr\b",
-             r"\bin short\b", r"\bkey points\b", r"\bbrief overview\b"),
+            (
+                r"\bsummar(?:ize|ise|y)\b",
+                r"\btldr\b",
+                r"\btl;dr\b",
+                r"\bin short\b",
+                r"\bkey points\b",
+                r"\bbrief overview\b",
+            ),
             "A summary request phrase was detected.",
         ),
         (
             "coding",
-            (r"\b(?:python|javascript|typescript|code|debug|debugging)\b",
-             r"\btraceback\b", r"\b(?:function|program|script|compiler|syntax error)\b",
-             r"\b(?:review|explain|write|fix) (?:this |the )?(?:code|function|script)\b"),
+            (
+                r"\b(?:python|javascript|typescript|code|debug|debugging)\b",
+                r"\btraceback\b",
+                r"\b(?:function|program|script|compiler|syntax error)\b",
+                r"\b(?:review|explain|write|fix) (?:this |the )?(?:code|function|script)\b",
+            ),
             "A coding-related term or request phrase was detected.",
         ),
         (
             "planning",
-            (r"\b(?:plan|planning|schedule|roadmap|organize|organise)\b",
-             r"\b(?:break|split) .{1,80} into steps\b",
-             r"\b(?:next steps|step-by-step plan)\b"),
+            (
+                r"\b(?:plan|planning|schedule|roadmap|organize|organise)\b",
+                r"\b(?:break|split) .{1,80} into steps\b",
+                r"\b(?:next steps|step-by-step plan)\b",
+            ),
             "A planning-related term or request phrase was detected.",
         ),
         (
             "question",
             (
-                r"^(?:what|why|how|when|where|who|which|whose|can|could|would|should|"
-                r"is|are|does|do)\\b",
+                r"^(?:what|why|how|when|where|who|which|whose|can|could|would|should|is|are|does|do)\b",
+                r"\b(?:explain|define|describe)\b",
+                r"\?$",
             ),
-             r"\b(?:explain|define|describe)\b", r"\?$"),
             "A question or explanation request was detected.",
         ),
     )
