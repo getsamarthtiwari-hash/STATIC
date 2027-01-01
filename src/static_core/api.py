@@ -791,6 +791,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
     response = await call_next(request)
     if path == "/v1/system/emergency-stop" and response.status_code < 400:
         task_engine.cancel_active()
+        safe_action_executor.invalidate_pending()
     if request.method in {"POST", "PUT", "DELETE"}:
         if path == "/v1/chat":
             event = "chat_request"
