@@ -149,3 +149,88 @@ def test_workspace_list_is_incremental_and_does_not_follow_symlinks(tmp_path, mo
     assert len(listed) == 3
     assert all(item["path"].startswith("note-") for item in listed)
     assert all("secret" not in item["path"] for item in listed)
+
+
+def test_workspace_search_is_bounded_and_returns_line_matches(tmp_path):
+    workspace = WorkspaceController(tmp_path / "workspace", enabled=True)
+    first = workspace.preview_create("notes/one.txt", "alpha\nSTATIC is local\nomega")
+    workspace.execute_create(first.token)
+    second = workspace.preview_create("notes/two.txt", "static appears here\nnothing")
+    workspace.execute_create(second.token)
+
+    matches = workspace.search_text("STATIC")
+    assert len(matches) == 2
+    assert {item["path"] for item in matches} == {"notes/one.txt", "notes/two.txt"}
+    assert all(item["line"] in {2, 1} for item in matches)
+    assert all(len(item["excerpt"]) <= 240 for item in matches)
+
+
+def test_workspace_search_rejects_invalid_limits_and_empty_query(tmp_path):
+    workspace = WorkspaceController(tmp_path / "workspace", enabled=True)
+    with pytest.raises(WorkspaceError):
+        workspace.search_text(" ")
+    with pytest.raises(WorkspaceError):
+        workspace.search_text("x", limit=101)
+
+
+def test_workspace_edit_requires_matching_hash_and_preview_confirmation(tmp_path):
+    import hashlib
+
+    workspace = WorkspaceController(tmp_path / "workspace", enabled=True)
+    target = tmp_path / "workspace" / "notes.txt"
+    target.parent.mkdir()
+    original = "Original text"
+    target.write_text(original, encoding="utf-8")
+    digest = hashlib.sha256(original.encode("utf-8")).hexdigest()
+
+    preview = workspace.preview_edit("notes.txt", "Updated text", expected_sha256=digest)
+    assert target.read_text(encoding="utf-8") == original
+    result = workspace.execute_edit(preview.token)
+    assert result["edited"] is True
+    assert target.read_text(encoding="utf-8") == "Updated text"
+    with pytest.raises(WorkspaceError, match="invalid, expired, or already used"):
+        workspace.execute_edit(preview.token)
+
+
+def test_workspace_edit_rejects_stale_content_and_preserves_changed_file(tmp_path):
+    import hashlib
+
+    workspace = WorkspaceController(tmp_path / "workspace", enabled=True)
+    target = tmp_path / "workspace" / "notes.txt"
+    target.parent.mkdir()
+    target.write_text("Original", encoding="utf-8")
+    digest = hashlib.sha256(b"Original").hexdigest()
+    preview = workspace.preview_edit("notes.txt", "STATIC edit", expected_sha256=digest)
+    target.write_text("Changed by user", encoding="utf-8")
+
+    with pytest.raises(WorkspaceError, match="changed after preview"):
+        workspace.execute_edit(preview.token)
+    assert target.read_text(encoding="utf-8") == "Changed by user"
+
+
+def test_workspace_edit_rejects_binary_file(tmp_path):
+    import hashlib
+
+    workspace = WorkspaceController(tmp_path / "workspace", enabled=True)
+    target = tmp_path / "workspace" / "binary.bin"
+    target.parent.mkdir()
+    target.write_bytes(b"\xff\x00")
+    digest = hashlib.sha256(b"\xff\x00").hexdigest()
+    with pytest.raises(WorkspaceError, match="UTF-8 text"):
+        workspace.preview_edit("binary.bin", "replacement", expected_sha256=digest)
+
+
+def test_workspace_emergency_stop_invalidates_edit_preview(tmp_path):
+    import hashlib
+
+    workspace = WorkspaceController(tmp_path / "workspace", enabled=True)
+    target = tmp_path / "workspace" / "note.txt"
+    target.parent.mkdir()
+    target.write_text("before", encoding="utf-8")
+    digest = hashlib.sha256(b"before").hexdigest()
+    preview = workspace.preview_edit("note.txt", "after", expected_sha256=digest)
+    workspace.emergency_stop()
+    workspace.reset_stop()
+    with pytest.raises(WorkspaceError, match="invalid, expired, or already used"):
+        workspace.execute_edit(preview.token)
+    assert target.read_text(encoding="utf-8") == "before"
