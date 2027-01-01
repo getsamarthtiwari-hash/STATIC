@@ -139,8 +139,6 @@ class SafeActionExecutor:
             return count
 
     def _expire(self, now: datetime) -> None:
-        remaining: dict[str, _PendingAction] = {}
-        for token, pending in self._pending.items():
-            if pending.expires_at > now:
-                remaining[token] = pending
-        self._pending = remaining
+        for token in list(self._pending):
+            if self._pending[token].expires_at <= now:
+                del self._pending[token]
