@@ -933,3 +933,33 @@ async def test_assistant_plan_fails_closed_when_no_specialist_is_available(
     )
     assert response.status_code == 422
     assert "No specialist agents" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_understand_endpoint_returns_extracted_context_and_clarification(
+    client: httpx.AsyncClient,
+) -> None:
+    response = await client.post(
+        "/v1/understand",
+        json={"text": 'Open "Quarterly report" in Excel under 20 items'},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["intent"] == "conversation"
+    assert any(
+        entity["kind"] == "quoted_target" and entity["value"] == "Quarterly report"
+        for entity in payload["entities"]
+    )
+    assert any(
+        entity["kind"] == "application" and entity["value"] == "Excel"
+        for entity in payload["entities"]
+    )
+    assert "under 20 items" in payload["constraints"]
+    assert payload["needs_clarification"] is False
+    assert payload["clarifying_question"] is None
+
+    ambiguous = await client.post("/v1/understand", json={"text": "Open that file"})
+    assert ambiguous.status_code == 200
+    assert ambiguous.json()["needs_clarification"] is True
+    assert ambiguous.json()["clarifying_question"]
+    assert ambiguous.json()["missing_information"] == ["the specific target"]
