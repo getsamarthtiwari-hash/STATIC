@@ -269,7 +269,9 @@ class WorkspaceController:
                 with target.open("rb") as stream:
                     current_bytes = stream.read(self.max_file_bytes + 1)
             except OSError as exc:
-                raise WorkspaceError("The file changed after preview; no edit was written.") from exc
+                raise WorkspaceError(
+                    "The file changed after preview; no edit was written."
+                ) from exc
             if not secrets.compare_digest(
                 hashlib.sha256(current_bytes).hexdigest(), pending.expected_sha256
             ):
@@ -299,7 +301,9 @@ class WorkspaceController:
                 if not secrets.compare_digest(
                     hashlib.sha256(latest).hexdigest(), pending.expected_sha256
                 ):
-                    raise WorkspaceError("The file changed before publication; no edit was written.")
+                    raise WorkspaceError(
+                        "The file changed before publication; no edit was written."
+                    )
                 os.replace(temporary, target)
             temporary.unlink(missing_ok=True)
         except FileExistsError as exc:
