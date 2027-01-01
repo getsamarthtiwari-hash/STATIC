@@ -14,10 +14,20 @@ def make_record(plan):
 
 
 def test_progress_marks_dependency_ready_and_blocked_without_mutating_record():
-    record = make_record(TaskPlan(title="Dependency progress", steps=[
-        {"step_id": "first", "agent": "planning", "query": "First step"},
-        {"step_id": "second", "agent": "planning", "query": "Second step", "depends_on": ["first"]},
-    ]))
+    record = make_record(
+        TaskPlan(
+            title="Dependency progress",
+            steps=[
+                {"step_id": "first", "agent": "planning", "query": "First step"},
+                {
+                    "step_id": "second",
+                    "agent": "planning",
+                    "query": "Second step",
+                    "depends_on": ["first"],
+                },
+            ],
+        )
+    )
     before = record.model_dump(mode="json")
     progress = build_task_progress(record)
     assert progress.status is TaskStatus.PLANNED
@@ -57,10 +67,15 @@ def test_progress_reports_approval_checkpoint_and_completed_steps():
 
 
 def test_progress_counts_terminal_failures_and_cancellations():
-    record = make_record(TaskPlan(title="Terminal states", steps=[
-        {"step_id": "failed", "agent": "planning", "query": "Failed step"},
-        {"step_id": "cancelled", "agent": "planning", "query": "Cancelled step"},
-    ]))
+    record = make_record(
+        TaskPlan(
+            title="Terminal states",
+            steps=[
+                {"step_id": "failed", "agent": "planning", "query": "Failed step"},
+                {"step_id": "cancelled", "agent": "planning", "query": "Cancelled step"},
+            ],
+        )
+    )
     record.steps[0].status = StepStatus.FAILED
     record.steps[1].status = StepStatus.CANCELLED
     record.status = TaskStatus.CANCELLED
