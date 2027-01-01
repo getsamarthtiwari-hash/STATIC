@@ -11,7 +11,7 @@ The optional local workspace exposes bounded list, read, and text-search operati
 - Text search is case-insensitive and bounded to at most 200 listed files, 2 MiB of scanned content, 100 matches, and 240 characters per excerpt.
 - Search ignores non-UTF-8 files and files exceeding the per-file read limit.
 - New-file creation requires a short-lived, cryptographically random, one-use preview token. It refuses an existing destination.
-- Editing requires the caller to supply the SHA-256 of the exact current file content. Preview verifies that hash and execution checks it again before publication.
+- Editing requires the caller to supply the SHA-256 of the exact current file content. The preview response includes both the original and proposed UTF-8 text so the caller can inspect the complete change before confirmation. Preview verifies the hash and execution checks it again before publication.
 - Editing also requires a short-lived, one-use preview token. No change is made during preview.
 - Traversal, drive-qualified paths, and symbolic links are rejected.
 - Emergency Stop clears pending create/edit tokens and blocks workspace routes until explicit resume.
