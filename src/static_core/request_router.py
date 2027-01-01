@@ -154,10 +154,7 @@ def understand_request(text: str) -> RequestUnderstanding:
         (
             "question",
             (
-                (
-                    r"^(?:what|why|how|when|where|who|which|whose|can|could|would|should|"
-                    r"is|are|does|do)\\b",
-                ),
+                r"^(?:what|why|how|when|where|who|which|can|could|would|should|is|are|does|do)\b",
                 r"\b(?:explain|define|describe)\b",
                 r"\?$",
             ),
