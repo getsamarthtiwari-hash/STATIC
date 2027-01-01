@@ -513,6 +513,40 @@ async def research(payload: ResearchQuery) -> dict[str, object]:
     }
 
 
+@app.post("/v1/assistant/plan")
+async def assistant_plan(payload: TaskGoalInput) -> dict[str, object]:
+    """Turn a natural-language goal into a validated, preview-only specialist plan.
+
+    This endpoint does not create a task, persist the request, grant permissions,
+    or execute a specialist. The user must inspect the returned plan and use the
+    separate task creation/run flow.
+    """
+    understanding = coordinator.understand(payload.goal)
+    try:
+        plan = await task_planner.propose(
+            payload.goal,
+            available_agents=task_engine.available_agents,
+        )
+    except TaskPlannerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503, detail="Local task planner is not configured."
+        ) from exc
+    return {
+        "understanding": understanding.model_dump(),
+        "plan": plan.model_dump(mode="json"),
+        "preview_only": True,
+        "task_created": False,
+        "execution_started": False,
+        "persisted": False,
+        "permission_granted": False,
+        "next_step": "Review the plan, then create and explicitly start a task separately.",
+    }
+
+
 @app.post("/v1/tasks/plan")
 async def propose_task_plan(payload: TaskGoalInput) -> dict[str, object]:
     try:
@@ -701,7 +735,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
     path = request.url.path
     protected = (
         path in {"/v1/chat", "/v1/vision/chat", "/v1/documents/extract"}
-        or path == "/v1/assistant/respond"
+        or path in {"/v1/assistant/respond", "/v1/assistant/plan"}
         or path == "/v1/research"
         or path == "/v1/windows/inspect"
         or (path.startswith("/v1/tasks") and request.method in {"POST", "PUT", "DELETE"})
