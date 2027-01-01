@@ -57,3 +57,55 @@ def test_classifier_remains_advisory_and_has_no_authority_fields() -> None:
     assert result.intent == "planning"
     assert "permission_granted" not in result.model_dump()
     assert "execution_started" not in result.model_dump()
+
+
+def test_extracts_explicit_file_path_without_accessing_it() -> None:
+    result = understand_request(r"Read C:\Projects\STATIC\README.md")
+    assert any(entity.kind == "file_path" and entity.value.endswith("README.md") for entity in result.entities)
+    assert result.needs_clarification is False
+
+
+def test_extracts_quoted_target_and_application_name() -> None:
+    result = understand_request('Open "Quarterly report" in Excel')
+    assert any(entity.kind == "quoted_target" and entity.value == "Quarterly report" for entity in result.entities)
+    assert any(entity.kind == "application" and entity.value.casefold() == "excel" for entity in result.entities)
+
+
+def test_extracts_explicit_constraints() -> None:
+    result = understand_request("Summarize this in JSON under 200 words by Friday")
+    assert "in JSON" in result.constraints
+    assert "under 200 words" in result.constraints
+    assert "by Friday" in result.constraints
+
+
+def test_flags_unresolved_target_and_asks_one_question() -> None:
+    result = understand_request("Open that file")
+    assert result.needs_clarification is True
+    assert "the specific target" in result.missing_information
+    assert result.clarifying_question
+
+
+def test_flags_conflicting_constraints() -> None:
+    result = understand_request("Make it shorter but keep every word unchanged")
+    assert result.needs_clarification is True
+    assert "which requirement should take priority" in result.missing_information
+
+
+def test_clear_request_does_not_require_clarification() -> None:
+    result = understand_request("Explain how DNS works")
+    assert result.needs_clarification is False
+
+
+def test_entity_extraction_is_explicit_and_deduplicated() -> None:
+    result = understand_request('Open "Notes" and then open "Notes"')
+    matches = [entity for entity in result.entities if entity.kind == "quoted_target"]
+    assert len(matches) == 1
+    assert matches[0].source == "explicit_user_text"
+
+
+def test_extraction_does_not_grant_authority_or_access_files() -> None:
+    result = understand_request(r"Delete C:\Temp\draft.txt")
+    assert any(entity.kind == "file_path" for entity in result.entities)
+    assert result.needs_clarification is False
+    assert "permission_granted" not in result.model_dump()
+    assert "execution_started" not in result.model_dump()
