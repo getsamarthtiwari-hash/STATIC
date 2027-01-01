@@ -934,6 +934,7 @@ async def test_assistant_plan_fails_closed_when_no_specialist_is_available(
     assert response.status_code == 422
     assert "No specialist agents" in response.json()["detail"]
 
+
 @pytest.mark.asyncio
 async def test_understand_endpoint_returns_extracted_context_and_clarification(
     client: httpx.AsyncClient,
