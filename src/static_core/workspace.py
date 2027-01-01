@@ -23,6 +23,8 @@ class WorkspacePreview(BaseModel):
     relative_path: str
     byte_count: int
     expires_at: datetime
+    original_content: str | None = None
+    proposed_content: str
     confirmation_required: bool = True
 
 
@@ -214,6 +216,7 @@ class WorkspaceController:
         *,
         expected_sha256: str | None,
         now: datetime | None,
+        original_content: str | None = None,
     ) -> WorkspacePreview:
         self._require_enabled()
         if not isinstance(content, str):
@@ -239,6 +242,8 @@ class WorkspaceController:
             relative_path=normalized,
             byte_count=len(encoded),
             expires_at=expires,
+            original_content=original_content,
+            proposed_content=content,
         )
 
     def execute_create(self, token: str, *, now: datetime | None = None) -> dict[str, object]:
