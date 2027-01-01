@@ -207,7 +207,13 @@ class WorkspaceController:
             raise WorkspaceError("Only existing UTF-8 text files can be edited.") from exc
         if not secrets.compare_digest(hashlib.sha256(current).hexdigest(), expected_sha256):
             raise WorkspaceError("The file changed; read it again before preparing an edit.")
-        return self._preview_write(relative_path, content, expected_sha256=expected_sha256, now=now)
+        return self._preview_write(
+            relative_path,
+            content,
+            expected_sha256=expected_sha256,
+            now=now,
+            original_content=current.decode("utf-8"),
+        )
 
     def _preview_write(
         self,
@@ -221,7 +227,10 @@ class WorkspaceController:
         self._require_enabled()
         if not isinstance(content, str):
             raise WorkspaceError("Only UTF-8 text content is accepted.")
-        encoded = content.encode("utf-8")
+        try:
+            encoded = content.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise WorkspaceError("Only valid UTF-8 text content is accepted.") from exc
         if len(encoded) > self.max_file_bytes:
             raise WorkspaceError("The file exceeds the workspace size limit.")
         target = self._resolve(relative_path)
