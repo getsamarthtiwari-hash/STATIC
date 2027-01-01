@@ -671,6 +671,19 @@ async def cancel_task(task_id: UUID) -> TaskRecord:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@app.post("/v1/tasks/{task_id}/retry/{step_id}", response_model=TaskRecord)
+async def retry_failed_task(
+    task_id: UUID, step_id: str, confirmed: bool = Query(...)
+) -> TaskRecord:
+    """Prepare one failed advisory step for a separately requested rerun."""
+    if safety_controller.stopped:
+        raise HTTPException(status_code=423, detail="Emergency Stop is active.")
+    try:
+        return task_engine.retry_failed(task_id, step_id, confirmed=confirmed)
+    except TaskEngineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.post("/v1/memory", response_model=MemoryRecord, status_code=201)
 async def create_memory(payload: MemoryCreate) -> MemoryRecord:
     return require_memory().create(payload)
