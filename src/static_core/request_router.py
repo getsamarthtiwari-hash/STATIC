@@ -49,7 +49,7 @@ def _extract_entities(text: str) -> tuple[ExtractedEntity, ...]:
     for match in re.finditer(path_pattern, text):
         add("file_path", match.group(0))
 
-    for match in re.finditer(r"[\\"']([^\\"'\r\n]{1,100})[\\"']", text):
+    for match in re.finditer(r"""["']([^"'\r\n]{1,100})["']""", text):
         add("quoted_target", match.group(1))
 
     app_pattern = (
