@@ -94,7 +94,7 @@ def _ambiguity(text: str) -> tuple[tuple[str, ...], tuple[str, ...], str | None]
     question: str | None = None
 
     unresolved_reference = re.search(
-        r"\b(?:that|this|the)\s+(?:file|document|folder|app|window)\b|"
+        r"\b(?:that|this)\s+(?:file|document|folder|app|window)\b|"
         r"\b(?:open|edit|move|delete|find|send)\s+(?:it|that|there)\b",
         normalized,
     )
@@ -108,7 +108,11 @@ def _ambiguity(text: str) -> tuple[tuple[str, ...], tuple[str, ...], str | None]
     ):
         ambiguities.append("The requested shortening conflicts with keeping the wording unchanged.")
         missing.append("which requirement should take priority")
-        question = "Should I shorten the text, or keep its wording unchanged?"
+        question = (
+            "Could you clarify the target and whether to shorten the text or keep it unchanged?"
+            if unresolved_reference
+            else "Should I shorten the text, or keep its wording unchanged?"
+        )
 
     return tuple(ambiguities), tuple(missing), question
 
