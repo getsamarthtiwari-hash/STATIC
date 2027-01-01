@@ -398,3 +398,53 @@ def test_task_step_limits_dependency_count():
                 }
             ],
         )
+
+
+@pytest.mark.asyncio
+async def test_failed_non_executing_step_can_be_prepared_for_explicit_retry():
+    class FlakyAgent(StubAgent):
+        def __init__(self):
+            super().__init__()
+            self.fail_once = True
+
+        async def run(self, request):
+            self.calls.append(request)
+            if self.fail_once:
+                self.fail_once = False
+                raise RuntimeError("private failure")
+            return AgentOutput(agent=self.name, status="completed", summary=request.query)
+
+    agent = FlakyAgent()
+    engine = TaskEngine([agent])
+    task = engine.create(plan())
+    failed = await engine.run(task.task_id)
+    assert failed.status is TaskStatus.FAILED
+    assert failed.steps[0].status is StepStatus.FAILED
+
+    with pytest.raises(TaskEngineError, match="Explicit confirmation"):
+        engine.retry_failed(task.task_id, "research", confirmed=False)
+
+    prepared = engine.retry_failed(task.task_id, "research", confirmed=True)
+    assert prepared.status is TaskStatus.PLANNED
+    assert prepared.steps[0].status is StepStatus.PENDING
+    assert prepared.steps[0].error is None
+    assert prepared.steps[1].status is StepStatus.PENDING
+    assert len(agent.calls) == 1  # preparation never runs the specialist
+
+    completed = await engine.run(task.task_id)
+    assert completed.status is TaskStatus.COMPLETED
+    assert len(agent.calls) == 3
+
+
+def test_failed_step_retry_rejects_wrong_state_or_unready_dependencies():
+    engine = TaskEngine([StubAgent()])
+    task = engine.create(plan())
+    with pytest.raises(TaskEngineError, match="failed task"):
+        engine.retry_failed(task.task_id, "research", confirmed=True)
+
+    task_record = engine._require(task.task_id)
+    task_record.status = TaskStatus.FAILED
+    task_record.steps[0].status = StepStatus.FAILED
+    task_record.steps[1].status = StepStatus.COMPLETED
+    with pytest.raises(TaskEngineError, match="Later steps"):
+        engine.retry_failed(task.task_id, "research", confirmed=True)
