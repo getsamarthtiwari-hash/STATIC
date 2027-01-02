@@ -82,6 +82,7 @@ def test_workspace_read_and_list_are_bounded(tmp_path):
         "path": "readme.txt",
         "content": "A local note",
         "byte_count": 12,
+        "sha256": hashlib.sha256(b"A local note").hexdigest(),
     }
     assert workspace.list_files() == [{"path": "readme.txt", "byte_count": 12}]
     with pytest.raises(WorkspaceError, match="between 1 and 200"):
