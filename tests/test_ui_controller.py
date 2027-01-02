@@ -519,7 +519,7 @@ def test_workspace_preview_uses_deterministic_api_and_includes_empty_file_conten
 def test_workspace_confirmation_requires_matching_preview_and_user_approval(monkeypatch):
     app = make_app()
     app.workspace_pending_preview = {
-        "token": "one-use-preview-token-123456",
+        "preview": {"token": "one-use-preview-token-123456"},
         "confirmation_endpoint": "/v1/workspace/execute-create",
     }
     app.workspace_confirm_button = DummyWidget()
@@ -545,7 +545,7 @@ def test_workspace_confirmation_requires_matching_preview_and_user_approval(monk
 def test_workspace_confirmation_rejects_unknown_confirmation_endpoint(monkeypatch):
     app = make_app()
     app.workspace_pending_preview = {
-        "token": "one-use-preview-token-123456",
+        "preview": {"token": "one-use-preview-token-123456"},
         "confirmation_endpoint": "/v1/actions/execute",
     }
     app.workspace_confirm_button = DummyWidget()
