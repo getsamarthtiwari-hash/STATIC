@@ -56,9 +56,11 @@ def _extract_entities(text: str) -> tuple[ExtractedEntity, ...]:
         add("quoted_target", match.group(1))
 
     app_pattern = (
-        r"\b(?:in|with|using|open)\s+(Chrome|Edge|Firefox|Notepad|"
-        r"Visual Studio Code|VS Code|Word|Excel|PowerPoint)\b"
+        r"\\b(?:in|with|using|open|launch|start)\\s+"
+        r"(Snipping Tool|File Explorer|Task Manager|Control Panel|Calculator|Paint|"
+        r"Chrome|Edge|Firefox|Notepad|Visual Studio Code|VS Code|Word|Excel|PowerPoint)\\b"
     )
+
     for match in re.finditer(app_pattern, text, flags=re.IGNORECASE):
         add("application", match.group(1))
 
