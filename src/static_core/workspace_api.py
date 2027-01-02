@@ -64,9 +64,10 @@ def _workspace_target(text: str, prefix: str) -> str:
 @router.post("/assistant-preview")
 async def assistant_workspace_preview(payload: AssistantWorkspaceInput) -> dict[str, object]:
     """Interpret a small exact command grammar; never execute a write during preview."""
-    text = " ".join(payload.text.casefold().split())
+    text = " ".join(payload.text.split())
+    folded = text.casefold()
     try:
-        if text == "list workspace files":
+        if folded == "list workspace files":
             return {
                 "operation": "list",
                 "result": {"files": workspace_controller.list_files()},
@@ -74,8 +75,8 @@ async def assistant_workspace_preview(payload: AssistantWorkspaceInput) -> dict[
                 "execution_started": False,
                 "permission_granted": False,
             }
-        if text.startswith("search workspace for "):
-            query = text.removeprefix("search workspace for ").strip()
+        if folded.startswith("search workspace for "):
+            query = text[len("search workspace for "):].strip()
             if not query:
                 raise HTTPException(status_code=422, detail="Provide text to search for.")
             return {
@@ -85,7 +86,7 @@ async def assistant_workspace_preview(payload: AssistantWorkspaceInput) -> dict[
                 "execution_started": False,
                 "permission_granted": False,
             }
-        if text.startswith("read workspace file "):
+        if folded.startswith("read workspace file "):
             path = _workspace_target(text, "read workspace file ")
             return {
                 "operation": "read",
@@ -94,7 +95,7 @@ async def assistant_workspace_preview(payload: AssistantWorkspaceInput) -> dict[
                 "execution_started": False,
                 "permission_granted": False,
             }
-        if text.startswith("create workspace file "):
+        if folded.startswith("create workspace file "):
             if payload.content is None:
                 raise HTTPException(status_code=422, detail="File content is required.")
             path = _workspace_target(text, "create workspace file ")
@@ -107,7 +108,7 @@ async def assistant_workspace_preview(payload: AssistantWorkspaceInput) -> dict[
                 "execution_started": False,
                 "permission_granted": False,
             }
-        if text.startswith("edit workspace file "):
+        if folded.startswith("edit workspace file "):
             if payload.content is None or payload.expected_sha256 is None:
                 raise HTTPException(
                     status_code=422,
