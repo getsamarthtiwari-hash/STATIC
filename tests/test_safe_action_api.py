@@ -80,3 +80,43 @@ async def test_action_api_rejects_unregistered_capabilities(client, monkeypatch)
         },
     )
     assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_natural_language_app_request_returns_preview_without_execution(client, monkeypatch):
+    desktop = FakeDesktop()
+    executor = SafeActionExecutor(desktop, FakeSafety())
+    monkeypatch.setattr("static_core.api.safe_action_executor", executor)
+
+    response = await client.post(
+        "/v1/assistant/action-preview", json={"text": "Open Notepad"}
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["understanding"]["entities"][0]["value"] == "Notepad"
+    assert payload["preview"]["resource"] == "app:notepad"
+    assert payload["execution_started"] is False
+    assert payload["permission_granted"] is False
+    assert desktop.executed == []
+
+
+@pytest.mark.asyncio
+async def test_natural_language_action_preview_rejects_unsupported_or_ambiguous_apps(
+    client, monkeypatch
+):
+    desktop = FakeDesktop()
+    executor = SafeActionExecutor(desktop, FakeSafety())
+    monkeypatch.setattr("static_core.api.safe_action_executor", executor)
+
+    unsupported = await client.post(
+        "/v1/assistant/action-preview", json={"text": "Open Excel"}
+    )
+    assert unsupported.status_code == 403
+
+    ambiguous = await client.post(
+        "/v1/assistant/action-preview",
+        json={"text": "Open Notepad and Calculator"},
+    )
+    assert ambiguous.status_code == 422
+    assert desktop.executed == []
