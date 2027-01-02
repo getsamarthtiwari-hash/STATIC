@@ -796,7 +796,7 @@ class StaticDesktopApp:
         content = self.workspace_content.get("1.0", "end-1c")
         digest = self.workspace_hash_entry.get().strip() if self.workspace_hash_entry else ""
         payload: dict[str, object] = {"text": command}
-        if content:
+        if command.casefold().startswith(("create workspace file ", "edit workspace file ")):
             payload["content"] = content
         if digest:
             payload["expected_sha256"] = digest
