@@ -127,6 +127,7 @@ class WorkspaceController:
             "path": PurePosixPath(relative_path.replace("\\", "/")).as_posix(),
             "content": content,
             "byte_count": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
         }
 
     def search_text(
