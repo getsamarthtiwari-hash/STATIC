@@ -820,7 +820,8 @@ class StaticDesktopApp:
     def confirm_workspace_action(self) -> None:
         if self.safety_stopped or not self.workspace_pending_preview:
             return
-        token = self.workspace_pending_preview.get("token")
+        preview = self.workspace_pending_preview.get("preview", {})
+        token = preview.get("token")
         if not token:
             return
         endpoint = self.workspace_pending_preview.get("confirmation_endpoint")
@@ -2117,13 +2118,17 @@ class StaticDesktopApp:
             elif kind == "workspace_preview":
                 if self.safety_stopped or self.workspace_window is None:
                     continue
-                self.workspace_pending_preview = value.get("preview")
+                self.workspace_pending_preview = value
                 self._set_workspace_result(json.dumps(value, ensure_ascii=False, indent=2))
                 if self.workspace_confirm_button is not None:
                     self.workspace_confirm_button.configure(
                         state=(
                             tk.NORMAL
-                            if self.workspace_pending_preview and value.get("confirmation_endpoint")
+                            if (
+                                self.workspace_pending_preview
+                                and value.get("preview", {}).get("token")
+                                and value.get("confirmation_endpoint")
+                            )
                             else tk.DISABLED
                         )
                     )
