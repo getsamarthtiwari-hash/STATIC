@@ -122,7 +122,7 @@ These are not enabled by desktop software alone:
 | Stage | Main objective | Completion evidence |
 |---|---|---|
 | I | Encrypted local data and protected key management — design documented; implementation pending | Existing-memory migration, encrypted DB/task data, recovery/deletion tests, Windows DPAPI validation |
-| J | Safe Windows file and app workflows | User-selected roots, preview/approval, allowlists, rollback/verification tests |
+| J | Natural-language planning, bounded workspace operations and allowlisted Windows app launches — partial; workspace list/read/search/create/edit API and narrow app-launch preview exist on feature branches | Connect capabilities to the desktop UI and richer intent handling; complete verification, recovery, security review and MSI acceptance |
 | K | Full research and document knowledge | Page/PDF extraction, source verification, injection-resistant retrieval tests |
 | L | Sandboxed coding agent | Workspace boundary, test runner, Git review flow, no unrestricted host execution |
 | M | Productivity integrations | Connected calendar/email/docs, permission scopes, send/change confirmation |
