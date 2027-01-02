@@ -789,7 +789,7 @@ async def preview_natural_language_action(
     if normalized not in allowed_phrases:
         raise HTTPException(
             status_code=422,
-            detail="Use a single, direct open/launch/start request with no additional instructions.",
+            detail="Use one direct open, launch, or start request only.",
         )
     app_ids = {
         "notepad": "notepad",
