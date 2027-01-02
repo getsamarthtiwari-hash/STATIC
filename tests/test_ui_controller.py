@@ -17,7 +17,7 @@ class DummyWidget:
     def configure(self, **kwargs):
         self.options.update(kwargs)
 
-    def get(self):
+    def get(self, *_args):
         return self.value
 
     def delete(self, *_args):
@@ -99,6 +99,11 @@ def make_app(prompt=""):
     app.desktop_app_box = DummyWidget()
     app.workspace_enabled = False
     app.workspace_button = DummyWidget()
+    app.research_enabled = False
+    app.desktop_enabled = False
+    app.memory_enabled = False
+    app.models_available = False
+    app.voice_input_available = False
     app.memory_checkbox = DummyWidget()
     app.history_button = DummyWidget()
     app.export_button = DummyWidget()
