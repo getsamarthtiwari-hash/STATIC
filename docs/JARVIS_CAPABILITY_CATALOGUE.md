@@ -143,3 +143,6 @@ A stage may be marked complete only when the feature is connected end-to-end, te
 
 
 Stage J.10 adds a desktop workspace panel for the Stage J.9 bounded preview and confirmation API; broader desktop automation remains incomplete.
+
+
+Stage J.11 adds SHA-256 to workspace reads and pre-fills hash-checked edit fields in the desktop Workspace panel. Broader desktop automation and hardware acceptance remain incomplete.
