@@ -333,6 +333,15 @@ async def test_assistant_workspace_preview_supports_bounded_commands_and_confirm
         assert read.status_code == 200
         assert read.json()["result"]["content"] == "STATIC original text"
 
+        case_target = root / "CaseNote.txt"
+        case_target.write_text("Case is preserved", encoding="utf-8")
+        case_read = await client.post(
+            "/v1/workspace/assistant-preview",
+            json={"text": "Read workspace file CaseNote.txt"},
+        )
+        assert case_read.status_code == 200
+        assert case_read.json()["result"]["path"] == "CaseNote.txt"
+
         digest = hashlib.sha256(b"STATIC original text").hexdigest()
         preview = await client.post(
             "/v1/workspace/assistant-preview",
