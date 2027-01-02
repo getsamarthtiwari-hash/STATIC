@@ -281,7 +281,6 @@ async def test_workspace_api_search_and_confirmed_edit(tmp_path, monkeypatch: py
         assert target.read_text(encoding="utf-8") == "STATIC revised text"
 
 
-
 def test_workspace_preview_tokens_cannot_cross_create_and_edit_operations(tmp_path):
     import hashlib
 
