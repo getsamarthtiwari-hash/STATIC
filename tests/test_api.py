@@ -1031,9 +1031,10 @@ async def test_failed_task_retry_endpoint_prepares_but_does_not_execute(
     monkeypatch.setattr("static_core.api.task_engine", engine)
     created = await client.post(
         "/v1/tasks",
-        json={"title": "Retry API", "steps": [
-            {"step_id": "research", "agent": "planning", "query": "Research safely"}
-        ]},
+        json={
+            "title": "Retry API",
+            "steps": [{"step_id": "research", "agent": "planning", "query": "Research safely"}],
+        },
     )
     task_id = created.json()["task_id"]
     failed = await client.post(f"/v1/tasks/{task_id}/run")
