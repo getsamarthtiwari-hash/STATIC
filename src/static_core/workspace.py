@@ -307,7 +307,9 @@ class WorkspaceController:
         if pending is None:
             raise WorkspaceError("Preview token is invalid, expired, or already used.")
         if (pending.expected_sha256 is not None) != expected_edit:
-            raise WorkspaceError("Preview token does not match the requested create or edit operation.")
+            raise WorkspaceError(
+                "Preview token does not match the requested create or edit operation."
+            )
         self._pending.pop(token)
         target = self._resolve(pending.relative_path)
         if pending.expected_sha256 is None:
