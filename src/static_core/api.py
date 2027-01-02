@@ -774,7 +774,10 @@ async def preview_natural_language_action(
     normalized = " ".join(payload.text.casefold().split())
     if understanding.needs_clarification:
         raise HTTPException(status_code=422, detail=understanding.clarifying_question)
-    targets = [entity.value.casefold() for entity in understanding.entities if entity.kind == "application"]
+    application_entities = [
+        entity for entity in understanding.entities if entity.kind == "application"
+    ]
+    targets = [entity.value.casefold() for entity in application_entities]
     if len(targets) != 1:
         raise HTTPException(
             status_code=422,
@@ -788,7 +791,10 @@ async def preview_natural_language_action(
     if normalized not in allowed_phrases:
         raise HTTPException(
             status_code=422,
-            detail="Use a single, direct open/launch/start request with no additional instructions.",
+            detail=(
+                "Use a single, direct open/launch/start request "
+                "with no additional instructions."
+            ),
         )
     app_ids = {
         "notepad": "notepad",
