@@ -41,6 +41,102 @@ class ExecuteInput(BaseModel):
     token: str = Field(min_length=20, max_length=128)
 
 
+class AssistantWorkspaceInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=3, max_length=700)
+    content: str | None = Field(default=None, max_length=256 * 1024)
+    expected_sha256: str | None = Field(
+        default=None, min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$"
+    )
+
+
+def _workspace_target(text: str, prefix: str) -> str:
+    target = text[len(prefix):].strip()
+    if not target or any(character.isspace() for character in target):
+        raise HTTPException(
+            status_code=422,
+            detail="Use one workspace command with a single relative file path.",
+        )
+    return target
+
+
+
+@router.post("/assistant-preview")
+async def assistant_workspace_preview(payload: AssistantWorkspaceInput) -> dict[str, object]:
+    """Interpret a small exact command grammar; never execute a write during preview."""
+    text = " ".join(payload.text.casefold().split())
+    try:
+        if text == "list workspace files":
+            return {
+                "operation": "list",
+                "result": {"files": workspace_controller.list_files()},
+                "preview_only": True,
+                "execution_started": False,
+                "permission_granted": False,
+            }
+        if text.startswith("search workspace for "):
+            query = text.removeprefix("search workspace for ").strip()
+            if not query:
+                raise HTTPException(status_code=422, detail="Provide text to search for.")
+            return {
+                "operation": "search",
+                "result": {"matches": workspace_controller.search_text(query)},
+                "preview_only": True,
+                "execution_started": False,
+                "permission_granted": False,
+            }
+        if text.startswith("read workspace file "):
+            path = _workspace_target(text, "read workspace file ")
+            return {
+                "operation": "read",
+                "result": workspace_controller.read_text(path),
+                "preview_only": True,
+                "execution_started": False,
+                "permission_granted": False,
+            }
+        if text.startswith("create workspace file "):
+            if payload.content is None:
+                raise HTTPException(status_code=422, detail="File content is required.")
+            path = _workspace_target(text, "create workspace file ")
+            preview = workspace_controller.preview_create(path, payload.content)
+            return {
+                "operation": "create",
+                "preview": preview.model_dump(mode="json"),
+                "confirmation_endpoint": "/v1/workspace/execute-create",
+                "preview_only": True,
+                "execution_started": False,
+                "permission_granted": False,
+            }
+        if text.startswith("edit workspace file "):
+            if payload.content is None or payload.expected_sha256 is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Edited content and the current file SHA-256 are required.",
+                )
+            path = _workspace_target(text, "edit workspace file ")
+            preview = workspace_controller.preview_edit(
+                path, payload.content, expected_sha256=payload.expected_sha256
+            )
+            return {
+                "operation": "edit",
+                "preview": preview.model_dump(mode="json"),
+                "confirmation_endpoint": "/v1/workspace/execute-edit",
+                "preview_only": True,
+                "execution_started": False,
+                "permission_granted": False,
+            }
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Supported commands: list workspace files; search workspace for <text>; "
+                "read workspace file <path>; create workspace file <path>; "
+                "edit workspace file <path>."
+            ),
+        )
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @router.get("/status")
 async def workspace_status() -> dict[str, object]:
     return workspace_controller.status()
