@@ -781,11 +781,7 @@ async def preview_natural_language_action(
         )
     if understanding.needs_clarification:
         raise HTTPException(status_code=422, detail=understanding.clarifying_question)
-    targets = [
-        entity.value.casefold()
-        for entity in understanding.entities
-        if entity.kind == "application"
-    ]
+    targets = [entity.value.casefold() for entity in understanding.entities if entity.kind == "application"]
     if len(targets) != 1:
         raise HTTPException(
             status_code=422,
