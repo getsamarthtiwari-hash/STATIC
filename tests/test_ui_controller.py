@@ -564,7 +564,6 @@ def test_workspace_confirmation_rejects_unknown_confirmation_endpoint(monkeypatc
     assert app.workspace_pending_preview is not None
 
 
-
 def test_workspace_preview_event_keeps_token_and_confirmation_endpoint_together():
     app = make_app()
     app.root = DummyWidget()
