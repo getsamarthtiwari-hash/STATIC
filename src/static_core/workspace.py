@@ -276,7 +276,7 @@ class WorkspaceController:
         )
 
     def execute_create(self, token: str, *, now: datetime | None = None) -> dict[str, object]:
-        result = self._execute_write(token, now=now)
+        result = self._execute_write(token, now=now, expected_edit=False)
         return {
             "created": True,
             "path": result["path"],
@@ -284,24 +284,31 @@ class WorkspaceController:
         }
 
     def execute_edit(self, token: str, *, now: datetime | None = None) -> dict[str, object]:
-        result = self._execute_write(token, now=now)
+        result = self._execute_write(token, now=now, expected_edit=True)
         return {
             "edited": True,
             "path": result["path"],
             "byte_count": result["byte_count"],
         }
 
-    def _execute_write(self, token: str, *, now: datetime | None) -> dict[str, object]:
+    def _execute_write(
+        self, token: str, *, now: datetime | None, expected_edit: bool
+    ) -> dict[str, object]:
         with self._lock:
-            return self._execute_write_locked(token, now=now)
+            return self._execute_write_locked(token, now=now, expected_edit=expected_edit)
 
-    def _execute_write_locked(self, token: str, *, now: datetime | None) -> dict[str, object]:
+    def _execute_write_locked(
+        self, token: str, *, now: datetime | None, expected_edit: bool
+    ) -> dict[str, object]:
         self._require_enabled()
         current = now or datetime.now(UTC)
         self._expire(current)
-        pending = self._pending.pop(token, None)
+        pending = self._pending.get(token)
         if pending is None:
             raise WorkspaceError("Preview token is invalid, expired, or already used.")
+        if (pending.expected_sha256 is not None) != expected_edit:
+            raise WorkspaceError("Preview token does not match the requested create or edit operation.")
+        self._pending.pop(token)
         target = self._resolve(pending.relative_path)
         if pending.expected_sha256 is None:
             if target.exists():
