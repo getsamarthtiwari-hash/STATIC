@@ -584,3 +584,43 @@ def test_workspace_preview_event_keeps_token_and_confirmation_endpoint_together(
 
     assert app.workspace_pending_preview == response
     assert app.workspace_confirm_button.options["state"] == tk.NORMAL
+
+
+
+def test_workspace_read_result_prepares_hash_checked_edit_fields():
+    app = make_app()
+    app.root = DummyWidget()
+    app.workspace_window = DummyWidget()
+    app.workspace_result = DummyWidget()
+    app.workspace_confirm_button = DummyWidget()
+    app.workspace_command_entry = DummyWidget()
+    app.workspace_content = DummyWidget()
+    app.workspace_hash_entry = DummyWidget()
+    digest = "a" * 64
+    app.events.put(
+        (
+            "workspace_preview",
+            {
+                "operation": "read",
+                "result": {
+                    "path": "notes/CaseSensitive.txt",
+                    "content": "Original contents",
+                    "sha256": digest,
+                    "byte_count": 17,
+                },
+                "preview_only": True,
+                "execution_started": False,
+                "permission_granted": False,
+            },
+        )
+    )
+
+    StaticDesktopApp._drain_events(app)
+
+    assert app.workspace_command_entry.inserted[-1] == (
+        0,
+        "edit workspace file notes/CaseSensitive.txt",
+    )
+    assert app.workspace_content.inserted[-1] == ("1.0", "Original contents")
+    assert app.workspace_hash_entry.inserted[-1] == (0, digest)
+    assert app.workspace_confirm_button.options["state"] == tk.DISABLED
