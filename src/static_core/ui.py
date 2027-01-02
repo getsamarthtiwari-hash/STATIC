@@ -2096,7 +2096,8 @@ class StaticDesktopApp:
                     self._set_workspace_result(
                         "Workspace is enabled." if self.workspace_enabled
                         else "Workspace is disabled. Enable STATIC_WORKSPACE_ENABLED and choose "
-                        "a dedicated STATIC_WORKSPACE_ROOT in the local .env file, then restart STATIC."
+                        "a dedicated STATIC_WORKSPACE_ROOT in the local .env file, "
+                        "then restart STATIC."
                     )
             elif kind == "workspace_preview":
                 if self.safety_stopped or self.workspace_window is None:
