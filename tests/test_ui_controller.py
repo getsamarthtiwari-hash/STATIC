@@ -473,7 +473,6 @@ def test_discard_active_voice_stops_capture_and_local_session():
     assert app.requests[-1][0] == "/v1/voice/session/active-session/stop"
 
 
-
 def test_workspace_button_remains_discoverable_but_emergency_stop_disables_it():
     app = make_app()
     app.workspace_enabled = False
