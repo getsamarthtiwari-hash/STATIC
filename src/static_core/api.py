@@ -783,18 +783,13 @@ async def preview_natural_language_action(
             status_code=422,
             detail="Name exactly one supported Windows application.",
         )
-    allowed_phrases = {
-        f"{verb} {targets[0]}" for verb in ("open", "launch", "start")
-    } | {
+    allowed_phrases = {f"{verb} {targets[0]}" for verb in ("open", "launch", "start")} | {
         f"please {verb} {targets[0]}" for verb in ("open", "launch", "start")
     }
     if normalized not in allowed_phrases:
         raise HTTPException(
             status_code=422,
-            detail=(
-                "Use a single, direct open/launch/start request "
-                "with no additional instructions."
-            ),
+            detail="Use a single, direct open/launch/start request with no additional instructions.",
         )
     app_ids = {
         "notepad": "notepad",
