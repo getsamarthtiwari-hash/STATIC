@@ -2120,6 +2120,27 @@ class StaticDesktopApp:
                     continue
                 self.workspace_pending_preview = value
                 self._set_workspace_result(json.dumps(value, ensure_ascii=False, indent=2))
+                if value.get("operation") == "read":
+                    result = value.get("result", {})
+                    file_path = result.get("path")
+                    file_content = result.get("content")
+                    file_hash = result.get("sha256")
+                    if (
+                        isinstance(file_path, str)
+                        and isinstance(file_content, str)
+                        and isinstance(file_hash, str)
+                        and self.workspace_command_entry is not None
+                        and self.workspace_content is not None
+                        and self.workspace_hash_entry is not None
+                    ):
+                        self.workspace_command_entry.delete(0, tk.END)
+                        self.workspace_command_entry.insert(
+                            0, f"edit workspace file {file_path}"
+                        )
+                        self.workspace_content.delete("1.0", tk.END)
+                        self.workspace_content.insert("1.0", file_content)
+                        self.workspace_hash_entry.delete(0, tk.END)
+                        self.workspace_hash_entry.insert(0, file_hash)
                 if self.workspace_confirm_button is not None:
                     self.workspace_confirm_button.configure(
                         state=(
