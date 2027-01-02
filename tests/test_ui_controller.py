@@ -97,6 +97,8 @@ def make_app(prompt=""):
     app.model_button = DummyWidget()
     app.model_box = DummyWidget()
     app.desktop_app_box = DummyWidget()
+    app.workspace_enabled = False
+    app.workspace_button = DummyWidget()
     app.memory_checkbox = DummyWidget()
     app.history_button = DummyWidget()
     app.export_button = DummyWidget()
@@ -469,3 +471,84 @@ def test_discard_active_voice_stops_capture_and_local_session():
     assert kind == "voice_stop"
     operation()
     assert app.requests[-1][0] == "/v1/voice/session/active-session/stop"
+
+
+
+def test_workspace_button_remains_discoverable_but_emergency_stop_disables_it():
+    app = make_app()
+    app.workspace_enabled = False
+    app._sync_controls = StaticDesktopApp._sync_controls.__get__(app)
+
+    app._sync_controls()
+    assert app.workspace_button.options["state"] == tk.NORMAL
+
+    app.safety_stopped = True
+    app._sync_controls()
+    assert app.workspace_button.options["state"] == tk.DISABLED
+
+
+def test_workspace_preview_uses_deterministic_api_and_includes_empty_file_content():
+    app = make_app()
+    app.workspace_enabled = True
+    app.workspace_command_entry = DummyWidget("create workspace file empty.txt")
+    app.workspace_content = DummyWidget("")
+    app.workspace_hash_entry = DummyWidget("")
+    app.workspace_confirm_button = DummyWidget()
+    app.workspace_result = DummyWidget()
+    app.workspace_pending_preview = {"token": "old-token"}
+    app.preview_workspace_command = StaticDesktopApp.preview_workspace_command.__get__(app)
+
+    app.preview_workspace_command()
+
+    assert app.workspace_pending_preview is None
+    assert app.workspace_confirm_button.options["state"] == tk.DISABLED
+    kind, operation = app.calls[-1]
+    assert kind == "workspace_preview"
+    operation()
+    assert app.requests[-1][0] == "/v1/workspace/assistant-preview"
+    assert app.requests[-1][1] == {
+        "text": "create workspace file empty.txt",
+        "content": "",
+    }
+
+
+def test_workspace_confirmation_requires_matching_preview_and_user_approval(monkeypatch):
+    app = make_app()
+    app.workspace_pending_preview = {
+        "token": "one-use-preview-token-123456",
+        "confirmation_endpoint": "/v1/workspace/execute-create",
+    }
+    app.workspace_confirm_button = DummyWidget()
+    app.workspace_window = None
+    app.confirm_workspace_action = StaticDesktopApp.confirm_workspace_action.__get__(app)
+
+    monkeypatch.setattr("static_core.ui.messagebox.askyesno", lambda *_args, **_kwargs: False)
+    app.confirm_workspace_action()
+    assert app.workspace_pending_preview is not None
+    assert app.calls == []
+
+    monkeypatch.setattr("static_core.ui.messagebox.askyesno", lambda *_args, **_kwargs: True)
+    app.confirm_workspace_action()
+    assert app.workspace_pending_preview is None
+    assert app.workspace_confirm_button.options["state"] == tk.DISABLED
+    kind, operation = app.calls[-1]
+    assert kind == "workspace_execute"
+    operation()
+    assert app.requests[-1][0] == "/v1/workspace/execute-create"
+    assert app.requests[-1][1] == {"token": "one-use-preview-token-123456"}
+
+
+def test_workspace_confirmation_rejects_unknown_confirmation_endpoint(monkeypatch):
+    app = make_app()
+    app.workspace_pending_preview = {
+        "token": "one-use-preview-token-123456",
+        "confirmation_endpoint": "/v1/actions/execute",
+    }
+    app.workspace_confirm_button = DummyWidget()
+    app.confirm_workspace_action = StaticDesktopApp.confirm_workspace_action.__get__(app)
+
+    monkeypatch.setattr("static_core.ui.messagebox.askyesno", lambda *_args, **_kwargs: True)
+    app.confirm_workspace_action()
+
+    assert app.calls == []
+    assert app.workspace_pending_preview is not None
