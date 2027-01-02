@@ -102,3 +102,14 @@ See [Stage F Windows integration](STAGE_F_WINDOWS_INTEGRATION.md). The original 
 | J.1 | Unified natural-language planning preview | A user goal is classified and converted by the local planner into a strictly validated plan using registered specialists only; response is explicitly preview-only and creates no task, grants no permission, persists no content, and executes nothing; Emergency Stop blocks the route; malformed plans and unavailable specialists fail closed; Linux and Windows CI pass |
 
 The `/v1/assistant/plan` endpoint is a planning interface, not general-purpose execution. The user must inspect the proposal and separately create and start a task. Arbitrary shell, generated code execution, unrestricted file mutation, and unbounded desktop control remain out of scope.
+
+
+### Stage J.2 / J.6 / J.9 — bounded workspace operations
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| J.2 | Opt-in workspace listing/reading and preview-confirm creation of new UTF-8 text files | Configured root only; 256 KiB file bound; traversal and symlinks rejected; no overwrite/delete/move/rename; one-use expiring token; Emergency Stop invalidates pending tokens |
+| J.6 | Bounded text search and preview-confirm edit of existing UTF-8 text files | 200-file / 2 MiB / 100-match search caps; expected SHA-256; full before/after preview; stale-content refusal; one-use token |
+| J.9 | Deterministic natural-language workspace command preview | Exact list/search/read/create/edit command grammar; no write during preview; create/edit require separate one-use confirmation; tokens bound to operation type; Emergency Stop and opt-in defaults preserved |
+
+See [Stage J.2 workspace implementation](STAGE_J2_WORKSPACE.md) and [Stage J.9 natural-language workspace preview](STAGE_J9_NATURAL_LANGUAGE_WORKSPACE.md). This is a bounded API integration, not a general natural-language executor or desktop UI integration.
