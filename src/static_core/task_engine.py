@@ -324,9 +324,7 @@ class TaskEngine:
         self._persist(record)
         return record.model_copy(deep=True)
 
-    def retry_failed(
-        self, task_id: UUID, step_id: str, *, confirmed: bool
-    ) -> TaskRecord:
+    def retry_failed(self, task_id: UUID, step_id: str, *, confirmed: bool) -> TaskRecord:
         """Reset one failed non-executing specialist step; never starts it."""
         if not confirmed:
             raise TaskEngineError("Explicit confirmation is required to retry a failed step.")
@@ -336,9 +334,7 @@ class TaskEngine:
         step_record = self._step(record, step_id)
         if step_record.status is not StepStatus.FAILED:
             raise TaskEngineError("The selected step is not failed.")
-        index = next(
-            position for position, item in enumerate(record.steps) if item is step_record
-        )
+        index = next(position for position, item in enumerate(record.steps) if item is step_record)
         if any(item.status is not StepStatus.COMPLETED for item in record.steps[:index]):
             raise TaskEngineError("Earlier steps must remain completed before retry.")
         if any(item.status is not StepStatus.PENDING for item in record.steps[index + 1 :]):
