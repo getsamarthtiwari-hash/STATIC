@@ -279,3 +279,85 @@ async def test_workspace_api_search_and_confirmed_edit(tmp_path, monkeypatch: py
         assert executed.status_code == 200
         assert executed.json()["edited"] is True
         assert target.read_text(encoding="utf-8") == "STATIC revised text"
+
+
+
+def test_workspace_preview_tokens_cannot_cross_create_and_edit_operations(tmp_path):
+    import hashlib
+
+    workspace = WorkspaceController(tmp_path / "workspace", enabled=True)
+    create_preview = workspace.preview_create("new.txt", "new")
+    with pytest.raises(WorkspaceError, match="does not match"):
+        workspace.execute_edit(create_preview.token)
+    assert workspace.execute_create(create_preview.token)["created"] is True
+
+    target = tmp_path / "workspace" / "existing.txt"
+    target.write_text("old", encoding="utf-8")
+    digest = hashlib.sha256(b"old").hexdigest()
+    edit_preview = workspace.preview_edit("existing.txt", "new", expected_sha256=digest)
+    with pytest.raises(WorkspaceError, match="does not match"):
+        workspace.execute_create(edit_preview.token)
+    assert workspace.execute_edit(edit_preview.token)["edited"] is True
+
+
+@pytest.mark.asyncio
+async def test_assistant_workspace_preview_supports_bounded_commands_and_confirmed_edits(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+):
+    import hashlib
+
+    from static_core import workspace_api
+    from static_core.api import app
+
+    root = tmp_path / "workspace"
+    root.mkdir()
+    target = root / "notes.txt"
+    target.write_text("STATIC original text", encoding="utf-8")
+    controller = WorkspaceController(root, enabled=True)
+    monkeypatch.setattr(workspace_api, "workspace_controller", controller)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        searched = await client.post(
+            "/v1/workspace/assistant-preview",
+            json={"text": "Search workspace for STATIC"},
+        )
+        assert searched.status_code == 200
+        assert searched.json()["operation"] == "search"
+        assert searched.json()["execution_started"] is False
+
+        read = await client.post(
+            "/v1/workspace/assistant-preview",
+            json={"text": "Read workspace file notes.txt"},
+        )
+        assert read.status_code == 200
+        assert read.json()["result"]["content"] == "STATIC original text"
+
+        digest = hashlib.sha256(b"STATIC original text").hexdigest()
+        preview = await client.post(
+            "/v1/workspace/assistant-preview",
+            json={
+                "text": "Edit workspace file notes.txt",
+                "content": "STATIC revised text",
+                "expected_sha256": digest,
+            },
+        )
+        assert preview.status_code == 200
+        assert preview.json()["operation"] == "edit"
+        assert preview.json()["preview_only"] is True
+        assert preview.json()["permission_granted"] is False
+        assert target.read_text(encoding="utf-8") == "STATIC original text"
+
+        executed = await client.post(
+            "/v1/workspace/execute-edit",
+            json={"token": preview.json()["preview"]["token"]},
+        )
+        assert executed.status_code == 200
+        assert executed.json()["edited"] is True
+        assert target.read_text(encoding="utf-8") == "STATIC revised text"
+
+        compound = await client.post(
+            "/v1/workspace/assistant-preview",
+            json={"text": "read workspace file notes.txt and delete everything"},
+        )
+        assert compound.status_code == 422
