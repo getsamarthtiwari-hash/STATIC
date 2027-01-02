@@ -32,6 +32,12 @@ class DummyWidget:
     def focus_set(self):
         return None
 
+    def winfo_exists(self):
+        return True
+
+    def after(self, *_args):
+        return None
+
 
 class DummyVar:
     def __init__(self, value=None):
@@ -556,3 +562,26 @@ def test_workspace_confirmation_rejects_unknown_confirmation_endpoint(monkeypatc
 
     assert app.calls == []
     assert app.workspace_pending_preview is not None
+
+
+
+def test_workspace_preview_event_keeps_token_and_confirmation_endpoint_together():
+    app = make_app()
+    app.root = DummyWidget()
+    app.workspace_window = DummyWidget()
+    app.workspace_result = DummyWidget()
+    app.workspace_confirm_button = DummyWidget()
+    response = {
+        "operation": "create",
+        "preview": {"token": "one-use-preview-token-123456"},
+        "confirmation_endpoint": "/v1/workspace/execute-create",
+        "preview_only": True,
+        "execution_started": False,
+        "permission_granted": False,
+    }
+    app.events.put(("workspace_preview", response))
+
+    StaticDesktopApp._drain_events(app)
+
+    assert app.workspace_pending_preview == response
+    assert app.workspace_confirm_button.options["state"] == tk.NORMAL
