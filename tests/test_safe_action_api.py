@@ -83,16 +83,12 @@ async def test_action_api_rejects_unregistered_capabilities(client, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_natural_language_app_request_returns_preview_without_execution(
-    client, monkeypatch
-):
+async def test_natural_language_app_request_returns_preview_without_execution(client, monkeypatch):
     desktop = FakeDesktop()
     executor = SafeActionExecutor(desktop, FakeSafety())
     monkeypatch.setattr("static_core.api.safe_action_executor", executor)
 
-    response = await client.post(
-        "/v1/assistant/action-preview", json={"text": "Open Notepad"}
-    )
+    response = await client.post("/v1/assistant/action-preview", json={"text": "Open Notepad"})
 
     assert response.status_code == 200
     payload = response.json()
@@ -111,9 +107,7 @@ async def test_natural_language_action_preview_rejects_unsupported_or_ambiguous_
     executor = SafeActionExecutor(desktop, FakeSafety())
     monkeypatch.setattr("static_core.api.safe_action_executor", executor)
 
-    unsupported = await client.post(
-        "/v1/assistant/action-preview", json={"text": "Open Excel"}
-    )
+    unsupported = await client.post("/v1/assistant/action-preview", json={"text": "Open Excel"})
     assert unsupported.status_code == 403
 
     ambiguous = await client.post(
