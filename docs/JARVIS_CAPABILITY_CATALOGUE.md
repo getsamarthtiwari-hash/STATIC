@@ -140,3 +140,6 @@ These are not enabled by desktop software alone:
 STATIC's end state is a capable, dependable, local-first digital assistant inspired by JARVIS—not a literal reproduction of a fictional system. Every requested lawful capability remains on the target list. Unsafe or illegal capabilities are excluded, and safety is not traded for convenience.
 
 A stage may be marked complete only when the feature is connected end-to-end, tests pass on Linux and Windows, security boundaries are documented, the UI reports failures honestly, and the target Windows 11 laptop passes the relevant acceptance tests. Hardware-dependent features additionally require their real hardware.
+
+
+Stage J.10 adds a desktop workspace panel for the Stage J.9 bounded preview and confirmation API; broader desktop automation remains incomplete.

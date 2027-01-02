@@ -184,6 +184,14 @@ class StaticDesktopApp:
         self.task_plan_payload: dict | None = None
         self.task_history_enabled = False
         self.task_history_label: ttk.Label | None = None
+        self.workspace_enabled = False
+        self.workspace_window: tk.Toplevel | None = None
+        self.workspace_command_entry: ttk.Entry | None = None
+        self.workspace_content: tk.Text | None = None
+        self.workspace_hash_entry: ttk.Entry | None = None
+        self.workspace_result: tk.Text | None = None
+        self.workspace_confirm_button: ttk.Button | None = None
+        self.workspace_pending_preview: dict | None = None
         self.conversation_window: tk.Toplevel | None = None
         self.conversation_listbox: tk.Listbox | None = None
         self._ptt_held = False
@@ -426,6 +434,8 @@ class StaticDesktopApp:
         )
         self.tasks_button = ttk.Button(footer, text="Tasks", command=self.open_tasks)
         self.tasks_button.pack(side=tk.LEFT, padx=(8, 0))
+        self.workspace_button = ttk.Button(footer, text="Workspace", command=self.open_workspace)
+        self.workspace_button.pack(side=tk.LEFT, padx=(8, 0))
         self.history_button = ttk.Button(
             footer,
             text="Conversations",
@@ -513,6 +523,7 @@ class StaticDesktopApp:
         self._background("voice_status", lambda: self.client.request("/v1/voice/status"))
         self._background("desktop_status", lambda: self.client.request("/v1/desktop/status"))
         self._background("windows_status", lambda: self.client.request("/v1/windows/status"))
+        self._background("workspace_status", lambda: self.client.request("/v1/workspace/status"))
 
     def _sync_controls(self) -> None:
         if hasattr(self, "new_chat_button"):
@@ -628,6 +639,9 @@ class StaticDesktopApp:
             memory_state = tk.NORMAL
         self.history_button.configure(state=memory_state)
         self.export_button.configure(state=memory_state)
+        workspace_button = getattr(self, "workspace_button", None)
+        if workspace_button is not None:
+            workspace_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
         tasks_button = getattr(self, "tasks_button", None)
         if tasks_button is not None:
             tasks_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
@@ -640,6 +654,7 @@ class StaticDesktopApp:
             self._close_screenshot_preview()
             self._close_document_preview()
             self._close_task_window()
+            self._close_workspace_window()
             inspection_window = getattr(self, "windows_inspection_window", None)
             if inspection_window is not None:
                 try:
@@ -681,6 +696,168 @@ class StaticDesktopApp:
                 "voice_stop",
                 lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
             )
+
+    def open_workspace(self) -> None:
+        """Open the isolated workspace command and confirmation panel."""
+        if self.safety_stopped:
+            return
+        if self.workspace_window is not None and self.workspace_window.winfo_exists():
+            self.workspace_window.lift()
+            return
+        window = tk.Toplevel(self.root)
+        self.workspace_window = window
+        window.title("STATIC | Workspace")
+        window.geometry("820x700")
+        window.configure(background="#0b1020")
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(frame, text="WORKSPACE", font=("Segoe UI", 14, "bold")).pack(anchor=tk.W)
+        ttk.Label(
+            frame,
+            text=(
+                "Commands: list workspace files; search workspace for <text>; "
+                "read workspace file <path>; create workspace file <path>; "
+                "edit workspace file <path>. Writes always require a separate confirmation."
+            ),
+            style="Subtle.TLabel",
+            wraplength=760,
+        ).pack(anchor=tk.W, pady=(4, 10))
+        ttk.Label(frame, text="Command").pack(anchor=tk.W)
+        self.workspace_command_entry = ttk.Entry(frame)
+        self.workspace_command_entry.pack(fill=tk.X, pady=(3, 8))
+        ttk.Label(frame, text="New / replacement UTF-8 text (create or edit only)").pack(
+            anchor=tk.W
+        )
+        self.workspace_content = tk.Text(
+            frame,
+            height=7,
+            wrap=tk.WORD,
+            background="#101a2c",
+            foreground="#dbe4f0",
+            insertbackground="#e2e8f0",
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
+        )
+        self.workspace_content.pack(fill=tk.X, pady=(3, 8))
+        ttk.Label(frame, text="Expected current file SHA-256 (edit only)").pack(anchor=tk.W)
+        self.workspace_hash_entry = ttk.Entry(frame)
+        self.workspace_hash_entry.pack(fill=tk.X, pady=(3, 8))
+        actions = ttk.Frame(frame)
+        actions.pack(fill=tk.X, pady=(0, 8))
+        self.workspace_preview_button = ttk.Button(
+            actions,
+            text="Preview command",
+            command=self.preview_workspace_command,
+            state=tk.NORMAL if self.workspace_enabled else tk.DISABLED,
+        )
+        self.workspace_preview_button.pack(side=tk.LEFT)
+        self.workspace_confirm_button = ttk.Button(
+            actions,
+            text="Confirm reviewed write",
+            command=self.confirm_workspace_action,
+            state=tk.DISABLED,
+        )
+        self.workspace_confirm_button.pack(side=tk.LEFT, padx=(8, 0))
+        ttk.Button(actions, text="Close", command=self._close_workspace_window).pack(side=tk.RIGHT)
+        self.workspace_result = tk.Text(
+            frame,
+            wrap=tk.WORD,
+            height=16,
+            background="#101a2c",
+            foreground="#cbd5e1",
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
+        )
+        self.workspace_result.pack(fill=tk.BOTH, expand=True)
+        self._set_workspace_result(
+            "Workspace is enabled. Enter one supported command. No write occurs during preview."
+            if self.workspace_enabled
+            else "Workspace is disabled. Enable STATIC_WORKSPACE_ENABLED and set a dedicated "
+            "STATIC_WORKSPACE_ROOT in .env, then restart STATIC."
+        )
+        window.protocol("WM_DELETE_WINDOW", self._close_workspace_window)
+
+    def _set_workspace_result(self, value: str) -> None:
+        widget = getattr(self, "workspace_result", None)
+        if widget is None:
+            return
+        try:
+            if not widget.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        widget.configure(state=tk.NORMAL)
+        widget.delete("1.0", tk.END)
+        widget.insert("1.0", value)
+        widget.configure(state=tk.DISABLED)
+
+    def preview_workspace_command(self) -> None:
+        if self.safety_stopped or not self.workspace_enabled:
+            return
+        if self.workspace_command_entry is None or self.workspace_content is None:
+            return
+        command = self.workspace_command_entry.get().strip()
+        if len(command) < 3:
+            messagebox.showinfo("Workspace command", "Enter one supported workspace command.")
+            return
+        content = self.workspace_content.get("1.0", "end-1c")
+        digest = self.workspace_hash_entry.get().strip() if self.workspace_hash_entry else ""
+        payload: dict[str, object] = {"text": command}
+        if command.casefold().startswith(("create workspace file ", "edit workspace file ")):
+            payload["content"] = content
+        if digest:
+            payload["expected_sha256"] = digest
+        self.workspace_pending_preview = None
+        if self.workspace_confirm_button is not None:
+            self.workspace_confirm_button.configure(state=tk.DISABLED)
+        self._background(
+            "workspace_preview",
+            lambda: self.client.request("/v1/workspace/assistant-preview", payload),
+        )
+
+    def confirm_workspace_action(self) -> None:
+        if self.safety_stopped or not self.workspace_pending_preview:
+            return
+        preview = self.workspace_pending_preview.get("preview", {})
+        token = preview.get("token")
+        if not token:
+            return
+        endpoint = self.workspace_pending_preview.get("confirmation_endpoint")
+        if endpoint not in {"/v1/workspace/execute-create", "/v1/workspace/execute-edit"}:
+            return
+        if not messagebox.askyesno(
+            "Confirm workspace write",
+            "Apply the reviewed workspace change? This action is limited to the configured "
+            "STATIC workspace and cannot be automatically undone.",
+            parent=self.workspace_window,
+        ):
+            return
+        self.workspace_pending_preview = None
+        if self.workspace_confirm_button is not None:
+            self.workspace_confirm_button.configure(state=tk.DISABLED)
+        self._background(
+            "workspace_execute",
+            lambda: self.client.request(endpoint, {"token": token}),
+        )
+
+    def _close_workspace_window(self) -> None:
+        window = getattr(self, "workspace_window", None)
+        self.workspace_window = None
+        self.workspace_command_entry = None
+        self.workspace_content = None
+        self.workspace_hash_entry = None
+        self.workspace_result = None
+        self.workspace_confirm_button = None
+        self.workspace_preview_button = None
+        self.workspace_pending_preview = None
+        if window is not None:
+            try:
+                if window.winfo_exists():
+                    window.destroy()
+            except tk.TclError:
+                pass
 
     def open_tasks(self) -> None:
         """Open the explicit plan-review and task-control workspace."""
@@ -1916,6 +2093,52 @@ class StaticDesktopApp:
                     else tk.DISABLED
                 )
                 self._append("Desktop inspection", f"Could not inspect desktop: {value}")
+            elif kind == "workspace_status":
+                self.workspace_enabled = bool(value.get("enabled"))
+                self._sync_controls()
+                preview_button = getattr(self, "workspace_preview_button", None)
+                if preview_button is not None:
+                    preview_button.configure(
+                        state=(
+                            tk.NORMAL
+                            if self.workspace_enabled and not self.safety_stopped
+                            else tk.DISABLED
+                        )
+                    )
+                if self.workspace_result is not None and self.workspace_result.winfo_exists():
+                    self._set_workspace_result(
+                        "Workspace is enabled."
+                        if self.workspace_enabled
+                        else (
+                            "Workspace is disabled. Enable STATIC_WORKSPACE_ENABLED and choose "
+                            "a dedicated STATIC_WORKSPACE_ROOT in the local .env file, "
+                            "then restart STATIC."
+                        )
+                    )
+            elif kind == "workspace_preview":
+                if self.safety_stopped or self.workspace_window is None:
+                    continue
+                self.workspace_pending_preview = value
+                self._set_workspace_result(json.dumps(value, ensure_ascii=False, indent=2))
+                if self.workspace_confirm_button is not None:
+                    self.workspace_confirm_button.configure(
+                        state=(
+                            tk.NORMAL
+                            if (
+                                self.workspace_pending_preview
+                                and value.get("preview", {}).get("token")
+                                and value.get("confirmation_endpoint")
+                            )
+                            else tk.DISABLED
+                        )
+                    )
+                self._append("Workspace", f"Preview ready: {value.get('operation', 'operation')}.")
+            elif kind == "workspace_execute":
+                self.workspace_pending_preview = None
+                if self.workspace_confirm_button is not None:
+                    self.workspace_confirm_button.configure(state=tk.DISABLED)
+                self._set_workspace_result(json.dumps(value, ensure_ascii=False, indent=2))
+                self._append("Workspace", "Confirmed workspace operation completed.")
             elif kind == "desktop_status":
                 apps = value.get("available_apps", [])
                 self.desktop_enabled = bool(value.get("enabled")) and bool(apps)
