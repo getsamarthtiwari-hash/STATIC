@@ -772,13 +772,6 @@ async def preview_natural_language_action(
     """Interpret a narrow app-launch request and return a non-executing preview."""
     understanding = understand_request(payload.text)
     normalized = " ".join(payload.text.casefold().split())
-    if not normalized.startswith(
-        ("open ", "launch ", "start ", "please open ", "please launch ", "please start ")
-    ):
-        raise HTTPException(
-            status_code=422,
-            detail="Only explicit open/launch/start requests are supported.",
-        )
     if understanding.needs_clarification:
         raise HTTPException(status_code=422, detail=understanding.clarifying_question)
     targets = [entity.value.casefold() for entity in understanding.entities if entity.kind == "application"]
@@ -786,6 +779,16 @@ async def preview_natural_language_action(
         raise HTTPException(
             status_code=422,
             detail="Name exactly one supported Windows application.",
+        )
+    allowed_phrases = {
+        f"{verb} {targets[0]}" for verb in ("open", "launch", "start")
+    } | {
+        f"please {verb} {targets[0]}" for verb in ("open", "launch", "start")
+    }
+    if normalized not in allowed_phrases:
+        raise HTTPException(
+            status_code=422,
+            detail="Use a single, direct open/launch/start request with no additional instructions.",
         )
     app_ids = {
         "notepad": "notepad",
