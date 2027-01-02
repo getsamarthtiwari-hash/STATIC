@@ -60,7 +60,6 @@ def _workspace_target(text: str, prefix: str) -> str:
     return target
 
 
-
 @router.post("/assistant-preview")
 async def assistant_workspace_preview(payload: AssistantWorkspaceInput) -> dict[str, object]:
     """Interpret a small exact command grammar; never execute a write during preview."""
