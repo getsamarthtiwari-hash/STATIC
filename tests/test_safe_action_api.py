@@ -83,7 +83,9 @@ async def test_action_api_rejects_unregistered_capabilities(client, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_natural_language_app_request_returns_preview_without_execution(client, monkeypatch):
+async def test_natural_language_app_request_returns_preview_without_execution(
+    client, monkeypatch
+):
     desktop = FakeDesktop()
     executor = SafeActionExecutor(desktop, FakeSafety())
     monkeypatch.setattr("static_core.api.safe_action_executor", executor)
