@@ -115,4 +115,10 @@ async def test_natural_language_action_preview_rejects_unsupported_or_ambiguous_
         json={"text": "Open Notepad and Calculator"},
     )
     assert ambiguous.status_code == 422
+
+    compound = await client.post(
+        "/v1/assistant/action-preview",
+        json={"text": "Open Notepad and delete all files"},
+    )
+    assert compound.status_code == 422
     assert desktop.executed == []
