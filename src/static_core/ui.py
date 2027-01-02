@@ -2134,9 +2134,7 @@ class StaticDesktopApp:
                         and self.workspace_hash_entry is not None
                     ):
                         self.workspace_command_entry.delete(0, tk.END)
-                        self.workspace_command_entry.insert(
-                            0, f"edit workspace file {file_path}"
-                        )
+                        self.workspace_command_entry.insert(0, f"edit workspace file {file_path}")
                         self.workspace_content.delete("1.0", tk.END)
                         self.workspace_content.insert("1.0", file_content)
                         self.workspace_hash_entry.delete(0, tk.END)
