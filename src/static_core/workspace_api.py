@@ -51,7 +51,7 @@ class AssistantWorkspaceInput(BaseModel):
 
 
 def _workspace_target(text: str, prefix: str) -> str:
-    target = text[len(prefix):].strip()
+    target = text[len(prefix) :].strip()
     if not target or any(character.isspace() for character in target):
         raise HTTPException(
             status_code=422,
@@ -76,7 +76,7 @@ async def assistant_workspace_preview(payload: AssistantWorkspaceInput) -> dict[
                 "permission_granted": False,
             }
         if folded.startswith("search workspace for "):
-            query = text[len("search workspace for "):].strip()
+            query = text[len("search workspace for ") :].strip()
             if not query:
                 raise HTTPException(status_code=422, detail="Provide text to search for.")
             return {
