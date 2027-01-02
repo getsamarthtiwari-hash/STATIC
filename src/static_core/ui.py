@@ -434,9 +434,7 @@ class StaticDesktopApp:
         )
         self.tasks_button = ttk.Button(footer, text="Tasks", command=self.open_tasks)
         self.tasks_button.pack(side=tk.LEFT, padx=(8, 0))
-        self.workspace_button = ttk.Button(
-            footer, text="Workspace", command=self.open_workspace
-        )
+        self.workspace_button = ttk.Button(footer, text="Workspace", command=self.open_workspace)
         self.workspace_button.pack(side=tk.LEFT, padx=(8, 0))
         self.history_button = ttk.Button(
             footer,
@@ -643,9 +641,7 @@ class StaticDesktopApp:
         self.export_button.configure(state=memory_state)
         workspace_button = getattr(self, "workspace_button", None)
         if workspace_button is not None:
-            workspace_button.configure(
-                state=tk.DISABLED if self.safety_stopped else tk.NORMAL
-            )
+            workspace_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
         tasks_button = getattr(self, "tasks_button", None)
         if tasks_button is not None:
             tasks_button.configure(state=tk.DISABLED if self.safety_stopped else tk.NORMAL)
@@ -701,7 +697,6 @@ class StaticDesktopApp:
                 lambda: self.client.request(f"/v1/voice/session/{session_id}/stop", {}),
             )
 
-
     def open_workspace(self) -> None:
         """Open the isolated workspace command and confirmation panel."""
         if self.safety_stopped:
@@ -734,9 +729,15 @@ class StaticDesktopApp:
             anchor=tk.W
         )
         self.workspace_content = tk.Text(
-            frame, height=7, wrap=tk.WORD, background="#101a2c",
-            foreground="#dbe4f0", insertbackground="#e2e8f0",
-            relief=tk.FLAT, padx=10, pady=8,
+            frame,
+            height=7,
+            wrap=tk.WORD,
+            background="#101a2c",
+            foreground="#dbe4f0",
+            insertbackground="#e2e8f0",
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
         )
         self.workspace_content.pack(fill=tk.X, pady=(3, 8))
         ttk.Label(frame, text="Expected current file SHA-256 (edit only)").pack(anchor=tk.W)
@@ -745,21 +746,29 @@ class StaticDesktopApp:
         actions = ttk.Frame(frame)
         actions.pack(fill=tk.X, pady=(0, 8))
         self.workspace_preview_button = ttk.Button(
-            actions, text="Preview command", command=self.preview_workspace_command,
+            actions,
+            text="Preview command",
+            command=self.preview_workspace_command,
             state=tk.NORMAL if self.workspace_enabled else tk.DISABLED,
         )
         self.workspace_preview_button.pack(side=tk.LEFT)
         self.workspace_confirm_button = ttk.Button(
-            actions, text="Confirm reviewed write", command=self.confirm_workspace_action,
+            actions,
+            text="Confirm reviewed write",
+            command=self.confirm_workspace_action,
             state=tk.DISABLED,
         )
         self.workspace_confirm_button.pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(actions, text="Close", command=self._close_workspace_window).pack(
-            side=tk.RIGHT
-        )
+        ttk.Button(actions, text="Close", command=self._close_workspace_window).pack(side=tk.RIGHT)
         self.workspace_result = tk.Text(
-            frame, wrap=tk.WORD, height=16, background="#101a2c",
-            foreground="#cbd5e1", relief=tk.FLAT, padx=10, pady=8,
+            frame,
+            wrap=tk.WORD,
+            height=16,
+            background="#101a2c",
+            foreground="#cbd5e1",
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
         )
         self.workspace_result.pack(fill=tk.BOTH, expand=True)
         self._set_workspace_result(
@@ -2089,15 +2098,21 @@ class StaticDesktopApp:
                 preview_button = getattr(self, "workspace_preview_button", None)
                 if preview_button is not None:
                     preview_button.configure(
-                        state=tk.NORMAL if self.workspace_enabled and not self.safety_stopped
-                        else tk.DISABLED
+                        state=(
+                            tk.NORMAL
+                            if self.workspace_enabled and not self.safety_stopped
+                            else tk.DISABLED
+                        )
                     )
                 if self.workspace_result is not None and self.workspace_result.winfo_exists():
                     self._set_workspace_result(
-                        "Workspace is enabled." if self.workspace_enabled
-                        else "Workspace is disabled. Enable STATIC_WORKSPACE_ENABLED and choose "
-                        "a dedicated STATIC_WORKSPACE_ROOT in the local .env file, "
-                        "then restart STATIC."
+                        "Workspace is enabled."
+                        if self.workspace_enabled
+                        else (
+                            "Workspace is disabled. Enable STATIC_WORKSPACE_ENABLED and choose "
+                            "a dedicated STATIC_WORKSPACE_ROOT in the local .env file, "
+                            "then restart STATIC."
+                        )
                     )
             elif kind == "workspace_preview":
                 if self.safety_stopped or self.workspace_window is None:
