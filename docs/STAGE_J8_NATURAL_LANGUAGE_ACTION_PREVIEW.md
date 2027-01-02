@@ -7,7 +7,7 @@
 - Maps only seven native Windows targets to the existing fixed desktop allowlist: Notepad, Calculator, Paint, File Explorer, Task Manager, Snipping Tool, and Control Panel.
 - Returns the existing short-lived, one-use safe-action preview; it never launches the application.
 - The normal `/v1/actions/execute` endpoint remains a separate confirmation-gated step.
-- Unsupported applications, ambiguous multiple targets, non-launch phrasing, and unresolved requests are rejected.
+- Unsupported applications, ambiguous multiple targets, non-launch phrasing, unresolved requests, and compound instructions are rejected.
 
 ## Safety boundaries
 
@@ -19,7 +19,7 @@
 
 ## Validation
 
-Tests cover a valid Notepad preview with no launch, rejection of unsupported Excel, and rejection of multiple app targets. CI evidence will be recorded after workflows complete.
+Tests cover a valid Notepad preview with no launch, rejection of unsupported Excel, multiple app targets, and compound instructions. CI evidence will be recorded after workflows complete.
 
 ## Remaining acceptance
 
