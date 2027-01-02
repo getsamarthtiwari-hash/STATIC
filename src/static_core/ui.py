@@ -644,11 +644,7 @@ class StaticDesktopApp:
         workspace_button = getattr(self, "workspace_button", None)
         if workspace_button is not None:
             workspace_button.configure(
-                state=(
-                    tk.NORMAL
-                    if self.workspace_enabled and not self.safety_stopped
-                    else tk.DISABLED
-                )
+                state=tk.DISABLED if self.safety_stopped else tk.NORMAL
             )
         tasks_button = getattr(self, "tasks_button", None)
         if tasks_button is not None:
@@ -749,7 +745,8 @@ class StaticDesktopApp:
         actions = ttk.Frame(frame)
         actions.pack(fill=tk.X, pady=(0, 8))
         self.workspace_preview_button = ttk.Button(
-            actions, text="Preview command", command=self.preview_workspace_command
+            actions, text="Preview command", command=self.preview_workspace_command,
+            state=tk.NORMAL if self.workspace_enabled else tk.DISABLED,
         )
         self.workspace_preview_button.pack(side=tk.LEFT)
         self.workspace_confirm_button = ttk.Button(
@@ -827,7 +824,6 @@ class StaticDesktopApp:
             parent=self.workspace_window,
         ):
             return
-        preview = dict(self.workspace_pending_preview)
         self.workspace_pending_preview = None
         if self.workspace_confirm_button is not None:
             self.workspace_confirm_button.configure(state=tk.DISABLED)
@@ -844,6 +840,7 @@ class StaticDesktopApp:
         self.workspace_hash_entry = None
         self.workspace_result = None
         self.workspace_confirm_button = None
+        self.workspace_preview_button = None
         self.workspace_pending_preview = None
         if window is not None:
             try:
@@ -2089,6 +2086,12 @@ class StaticDesktopApp:
             elif kind == "workspace_status":
                 self.workspace_enabled = bool(value.get("enabled"))
                 self._sync_controls()
+                preview_button = getattr(self, "workspace_preview_button", None)
+                if preview_button is not None:
+                    preview_button.configure(
+                        state=tk.NORMAL if self.workspace_enabled and not self.safety_stopped
+                        else tk.DISABLED
+                    )
                 if self.workspace_result is not None and self.workspace_result.winfo_exists():
                     self._set_workspace_result(
                         "Workspace is enabled." if self.workspace_enabled
