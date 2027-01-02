@@ -775,12 +775,22 @@ async def preview_natural_language_action(
     if not normalized.startswith(
         ("open ", "launch ", "start ", "please open ", "please launch ", "please start ")
     ):
-        raise HTTPException(status_code=422, detail="Only explicit open/launch/start requests are supported.")
+        raise HTTPException(
+            status_code=422,
+            detail="Only explicit open/launch/start requests are supported.",
+        )
     if understanding.needs_clarification:
         raise HTTPException(status_code=422, detail=understanding.clarifying_question)
-    targets = [entity.value.casefold() for entity in understanding.entities if entity.kind == "application"]
+    targets = [
+        entity.value.casefold()
+        for entity in understanding.entities
+        if entity.kind == "application"
+    ]
     if len(targets) != 1:
-        raise HTTPException(status_code=422, detail="Name exactly one supported Windows application.")
+        raise HTTPException(
+            status_code=422,
+            detail="Name exactly one supported Windows application.",
+        )
     app_ids = {
         "notepad": "notepad",
         "calculator": "calculator",
@@ -792,7 +802,10 @@ async def preview_natural_language_action(
     }
     app_id = app_ids.get(targets[0])
     if app_id is None:
-        raise HTTPException(status_code=403, detail="That application is not in the bounded desktop-launch registry.")
+        raise HTTPException(
+            status_code=403,
+            detail="That application is not in the bounded desktop-launch registry.",
+        )
     action = ActionRequest(
         capability="desktop.launch",
         operation="launch",
