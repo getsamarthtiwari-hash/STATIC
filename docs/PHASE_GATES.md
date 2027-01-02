@@ -122,3 +122,12 @@ See [Stage J.2 workspace implementation](STAGE_J2_WORKSPACE.md) and [Stage J.9 n
 | J.10 | Desktop Workspace window for the J.9 deterministic command API | Disabled-by-default status is visible; preview is non-mutating; create/edit requires separate UI confirmation; only workspace confirmation endpoints accepted; Emergency Stop closes the panel and clears pending preview; UI tests and Windows/Linux CI pass |
 
 See [Stage J.10 desktop workspace UI](STAGE_J10_WORKSPACE_DESKTOP_UI.md). This is an interface to the bounded workspace API, not general desktop automation.
+
+
+### Stage J.11 — read-to-edit assistance
+
+| Increment | Scope | Acceptance gate |
+|---|---|---|
+| J.11 | Reads return SHA-256 and the desktop panel prepares hash-checked edits from read results | Digest matches exact returned bytes; UI pre-fills case-preserving path/content/hash; preview remains non-mutating; stale content is rejected; explicit confirmation remains separate; Windows/Linux tests pass |
+
+See [Stage J.11 workspace edit assistance](STAGE_J11_WORKSPACE_EDIT_ASSIST.md).
