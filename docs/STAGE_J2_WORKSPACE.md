@@ -35,7 +35,7 @@ Editing is deliberately limited to existing UTF-8 text files within the configur
 
 The expected-content hash detects stale previews and ordinary concurrent edits. Workspace writes and Emergency Stop token invalidation are serialized inside the controller, so an Emergency Stop response does not race past a write already inside its publication section; a write already in progress may finish before the stop response is returned. Publication is atomic, but Python's portable filesystem APIs do not provide a cross-platform compare-and-swap operation for arbitrary files. A separate process could still change a file in the narrow interval between the final hash check and replacement. Therefore this is not a claim of complete protection against hostile concurrent filesystem races; users should avoid editing the same file simultaneously in another application.
 
-The workspace remains an API capability and is not yet wired into natural-language plan execution or the desktop UI. A model response cannot approve or execute an edit by itself.
+Stage J.9 adds a narrow deterministic natural-language command route for list, search, read, create-preview, and edit-preview operations. It is not connected to model-generated task plans or the desktop UI. A model response cannot approve or execute an edit by itself.
 
 ## Validation
 
