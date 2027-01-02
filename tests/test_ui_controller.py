@@ -586,7 +586,6 @@ def test_workspace_preview_event_keeps_token_and_confirmation_endpoint_together(
     assert app.workspace_confirm_button.options["state"] == tk.NORMAL
 
 
-
 def test_workspace_read_result_prepares_hash_checked_edit_fields():
     app = make_app()
     app.root = DummyWidget()
