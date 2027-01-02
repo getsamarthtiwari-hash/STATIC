@@ -46,7 +46,7 @@ from static_core.model_manager import ModelManager
 from static_core.models import ActionRequest, PermissionGrant, PolicyDecision
 from static_core.providers.base import ChatMessage, ProviderError
 from static_core.providers.ollama import OllamaProvider
-from static_core.request_router import RequestUnderstanding
+from static_core.request_router import RequestUnderstanding, understand_request
 from static_core.research import (
     DuckDuckGoSearchBackend,
     FileHunter,
@@ -144,6 +144,11 @@ class TaskGoalInput(BaseModel):
 class ActionPreviewInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: ActionRequest
+
+
+class AssistantActionPreviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=3, max_length=1000)
 
 
 class ActionExecuteInput(BaseModel):
@@ -760,6 +765,65 @@ async def evaluate_policy(payload: PolicyEvaluationInput) -> PolicyDecision:
     return coordinator.evaluate(payload.action, payload.grant, confirmed=payload.confirmed)
 
 
+@app.post("/v1/assistant/action-preview")
+async def preview_natural_language_action(
+    payload: AssistantActionPreviewInput,
+) -> dict[str, object]:
+    """Interpret a narrow app-launch request and return a non-executing preview."""
+    understanding = understand_request(payload.text)
+    normalized = " ".join(payload.text.casefold().split())
+    if understanding.needs_clarification:
+        raise HTTPException(status_code=422, detail=understanding.clarifying_question)
+    application_entities = [
+        entity for entity in understanding.entities if entity.kind == "application"
+    ]
+    targets = [entity.value.casefold() for entity in application_entities]
+    if len(targets) != 1:
+        raise HTTPException(
+            status_code=422,
+            detail="Name exactly one supported Windows application.",
+        )
+    allowed_phrases = {f"{verb} {targets[0]}" for verb in ("open", "launch", "start")} | {
+        f"please {verb} {targets[0]}" for verb in ("open", "launch", "start")
+    }
+    if normalized not in allowed_phrases:
+        raise HTTPException(
+            status_code=422,
+            detail="Use one direct open, launch, or start request only.",
+        )
+    app_ids = {
+        "notepad": "notepad",
+        "calculator": "calculator",
+        "paint": "paint",
+        "file explorer": "file_explorer",
+        "task manager": "task_manager",
+        "snipping tool": "snipping_tool",
+        "control panel": "control_panel",
+    }
+    app_id = app_ids.get(targets[0])
+    if app_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="That application is not in the bounded desktop-launch registry.",
+        )
+    action = ActionRequest(
+        capability="desktop.launch",
+        operation="launch",
+        resource=f"app:{app_id}",
+        risk="medium",
+    )
+    try:
+        preview = safe_action_executor.preview(action)
+    except SafeActionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return {
+        "understanding": understanding.model_dump(mode="json"),
+        "preview": preview.model_dump(mode="json"),
+        "execution_started": False,
+        "permission_granted": False,
+    }
+
+
 @app.post("/v1/actions/preview")
 async def preview_safe_action(payload: ActionPreviewInput) -> dict[str, object]:
     try:
@@ -788,7 +852,7 @@ async def safety_and_activity_middleware(request: Request, call_next):
     path = request.url.path
     protected = (
         path in {"/v1/chat", "/v1/vision/chat", "/v1/documents/extract"}
-        or path in {"/v1/assistant/respond", "/v1/assistant/plan"}
+        or path in {"/v1/assistant/respond", "/v1/assistant/plan", "/v1/assistant/action-preview"}
         or path == "/v1/research"
         or path == "/v1/windows/inspect"
         or (path.startswith("/v1/tasks") and request.method in {"POST", "PUT", "DELETE"})
